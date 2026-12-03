@@ -204,6 +204,7 @@
     })();
 
     const DEFAULT_SPOTIFY_TRACK = "https://open.spotify.com/track/4xJ0lzdFBB8LV7VZUYTqoZ";
+    let currentSpotifyTrack = null;
 
     function normalizeSpotifyTrackUrl(value) {
       try {
@@ -218,11 +219,14 @@
       const card = document.getElementById("musicCard");
       const frame = document.getElementById("spotifyPlayer");
       if (!normalized) {
+        currentSpotifyTrack = null;
         card.classList.add("hidden");
         frame.classList.add("hidden");
         frame.removeAttribute("src");
         return;
       }
+      if (normalized === currentSpotifyTrack) return;
+      currentSpotifyTrack = normalized;
       frame.src = normalized.replace("open.spotify.com/track/", "open.spotify.com/embed/track/") + "?utm_source=generator&theme=0&autoplay=1";
       frame.classList.remove("hidden");
       card.classList.remove("hidden");
@@ -853,6 +857,10 @@
 
     loadAnnouncements();
     loadMusicSettings();
+
+    // Poll as a fallback so track changes propagate even if Supabase Realtime
+    // is not enabled for site_settings in the project's publication.
+    setInterval(loadMusicSettings, 5000);
 
     initializeAdminSdk()
       .then(() => startAnnouncementUpdates())
