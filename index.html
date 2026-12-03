@@ -95,6 +95,11 @@
 
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script>
+    if (!window.supabase) {
+      document.write('<script src="https://unpkg.com/@supabase/supabase-js@2"><\\/script>');
+    }
+  </script>
+  <script>
     const SUPABASE_URL = "https://rpihduffjazxxgzaalvd.supabase.co";
     const SUPABASE_ANON_KEY = "sb_publishable_PsLg0z4u3y6YHUA20XsB8g_E8zgLQXW";
 
@@ -208,6 +213,11 @@
         hideAdmin();
       }
     });
+
+    if (!window.supabase || !window.supabase.createClient) {
+      posts.innerHTML = '<div class="empty">The announcements service could not start. Please reload the page.</div>';
+      throw new Error("Supabase library failed to load from both CDNs.");
+    }
 
     supabase = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
       auth: {
