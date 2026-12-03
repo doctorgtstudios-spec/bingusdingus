@@ -23,6 +23,10 @@
   <style>
     *{box-sizing:border-box}body{margin:0;background:#101010;color:#f4f4f4;font-family:Arial,Helvetica,sans-serif}
     #snowCanvas{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:20}
+    .live-members{position:fixed;top:18px;right:20px;z-index:50;display:flex;align-items:center;gap:8px;padding:9px 13px;background:rgba(20,20,20,.92);border:1px solid #303030;border-radius:22px;color:#ddd;font-size:12px;box-shadow:0 5px 22px rgba(0,0,0,.25);backdrop-filter:blur(10px)}
+    .live-members-dot{width:8px;height:8px;border-radius:50%;background:#23a55a;box-shadow:0 0 9px rgba(35,165,90,.65);flex:0 0 auto}
+    .live-members strong{font-size:13px;color:#fff}
+    @media(max-width:520px){.live-members{top:12px;right:12px;padding:7px 10px;font-size:11px}}
 
     header{padding:76px 20px 54px;text-align:center;border-bottom:1px solid #252525;background:radial-gradient(ellipse at top,#202020 0%,#101010 68%)}
     .discord-card{max-width:620px;margin:0 auto;display:flex;align-items:center;justify-content:center;gap:22px;text-align:left;background:rgba(20,20,20,.78);border:1px solid #303030;border-radius:18px;padding:26px;box-shadow:0 16px 55px rgba(0,0,0,.24)}
@@ -82,6 +86,7 @@
 </head>
 <body>
   <canvas id="snowCanvas" aria-hidden="true"></canvas>
+  <div class="live-members" aria-live="polite"><span class="live-members-dot"></span><strong id="liveMemberCount">—</strong><span>online</span></div>
   <div id="customCursor" aria-hidden="true"></div>
   <header>
     <section class="discord-card" aria-label="Discord profile">
@@ -591,6 +596,34 @@
     }
     trackVisit();
     setInterval(trackVisit,60000);
+
+    // Online member presence: each browser refreshes its heartbeat, and stale
+    // heartbeats expire from the count automatically.
+    async function updateOnlineMembers() {
+      const count = document.getElementById("liveMemberCount");
+      try {
+        const heartbeat = await fetch(SUPABASE_URL + "/rest/v1/online_members?on_conflict=visitor_id", {
+          method: "POST",
+          headers: { apikey: SUPABASE_ANON_KEY, "Content-Type": "application/json", Prefer: "resolution=merge-duplicates,return=minimal" },
+          body: JSON.stringify({ visitor_id: visitorId, last_seen: new Date().toISOString() }),
+          cache: "no-store"
+        });
+        if (!heartbeat.ok) throw new Error("Online member table is not configured");
+        const cutoff = new Date(Date.now() - 45000).toISOString();
+        const response = await fetch(SUPABASE_URL + "/rest/v1/online_members?select=visitor_id&last_seen=gt." + encodeURIComponent(cutoff), {
+          headers: { apikey: SUPABASE_ANON_KEY, Accept: "application/json" },
+          cache: "no-store"
+        });
+        if (!response.ok) throw new Error("Could not read online members");
+        const members = await response.json();
+        count.textContent = members.length.toLocaleString();
+      } catch (error) {
+        count.textContent = "—";
+        console.warn("Live member count unavailable:", error);
+      }
+    }
+    updateOnlineMembers();
+    setInterval(updateOnlineMembers, 15000);
 
     async function loadGuestbook(){
       const box=document.getElementById("guestbookEntries");
