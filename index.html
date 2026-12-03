@@ -93,13 +93,29 @@
     </section>
   </section>
 
-  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script>
-    if (!window.supabase) {
-      document.write('<script src="https://unpkg.com/@supabase/supabase-js@2"><\\/script>');
-    }
-  </script>
-  <script>
+    (async function () {
+      function loadSupabaseLibrary(source) {
+        return new Promise((resolve, reject) => {
+          const script = document.createElement("script");
+          script.src = source;
+          script.onload = resolve;
+          script.onerror = () => reject(new Error("Could not load " + source));
+          document.head.appendChild(script);
+        });
+      }
+
+      try {
+        await loadSupabaseLibrary("https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2");
+      } catch (firstError) {
+        try {
+          await loadSupabaseLibrary("https://unpkg.com/@supabase/supabase-js@2");
+        } catch (secondError) {
+          document.getElementById("posts").innerHTML = '<div class="empty">Could not load the announcements service. Check your connection and reload.</div>';
+          return;
+        }
+      }
+
     const SUPABASE_URL = "https://rpihduffjazxxgzaalvd.supabase.co";
     const SUPABASE_ANON_KEY = "sb_publishable_PsLg0z4u3y6YHUA20XsB8g_E8zgLQXW";
 
@@ -159,11 +175,20 @@
         return;
       }
 
-      const { data, error } = await supabase
-        .from("announcements")
-        .select("id,title,body,image_url,created_at")
-        .order("created_at", { ascending: false });
+      let request;
+      try {
+        request = await Promise.race([
+          supabase.from("announcements")
+            .select("id,title,body,image_url,created_at")
+            .order("created_at", { ascending: false }),
+          new Promise((_, reject) => setTimeout(() => reject(new Error("The database request timed out. Check your Supabase project status and connection.")), 12000))
+        ]);
+      } catch (requestError) {
+        posts.innerHTML = '<div class="empty">' + requestError.message + '</div>';
+        return;
+      }
 
+      const { data, error } = request;
       if (error) {
         posts.innerHTML = '<div class="empty">Could not load announcements right now.</div>';
         return;
@@ -407,6 +432,7 @@
 
     loadAnnouncements();
     startAnnouncementUpdates();
+    })();
   </script>
 </body>
 </html>
