@@ -167,7 +167,19 @@
         row.append(info,del);box.append(row);
       });
     }
+    // Keep announcements synchronized across visitors without manual refresh.
+    let announcementChannel=null;
+    function startAnnouncementUpdates(){
+      if(!db||announcementChannel)return;
+      announcementChannel=db.channel("public-announcements-live")
+        .on("postgres_changes",{event:"*",schema:"public",table:"announcements"},()=>{
+          loadAnnouncements();
+          if(!dashboard.classList.contains("hidden"))loadAdminPosts();
+        })
+        .subscribe();
+    }
     loadAnnouncements();
+    startAnnouncementUpdates();
   </script>
 </body>
 </html>
