@@ -16,21 +16,82 @@
     .post img{display:block;width:100%;max-height:430px;object-fit:contain;background:#0d0d0d;border-radius:9px;margin-top:16px}
     .date{display:block;color:#777;font-size:12px;margin-top:15px}.empty{color:#888;border:1px dashed #333;padding:30px;border-radius:12px;text-align:center}
     footer{text-align:center;color:#666;font-size:12px;padding:24px;border-top:1px solid #222}
+    footer button{background:none;border:0;color:#777;text-decoration:underline;cursor:pointer;font:inherit;margin-left:10px}
+    .hidden{display:none!important}.admin-wrap{max-width:760px;margin:0 auto;padding:0 20px 60px}
+    .panel{background:#171717;border:1px solid #2b2b2b;border-radius:12px;padding:24px;margin:0 0 18px}
+    .panel h2{font-size:18px;margin:0 0 18px}.admin-top{display:flex;justify-content:space-between;align-items:center;gap:12px}
+    label{display:block;font-size:13px;color:#bbb;margin:15px 0 7px}
+    input,textarea{width:100%;background:#0e0e0e;border:1px solid #363636;border-radius:7px;color:#fff;padding:12px;font:inherit;outline:none}
+    input:focus,textarea:focus{border-color:#888}textarea{min-height:125px;resize:vertical}
+    .action{border:0;border-radius:7px;padding:11px 16px;background:#eee;color:#111;font-weight:700;cursor:pointer;margin-top:16px}
+    .action:hover{background:#ccc}.secondary{background:#292929;color:#eee}.danger{background:#422020;color:#ffbaba}
+    .status{font-size:13px;color:#aaa;margin-top:12px;min-height:18px}.postrow{border-top:1px solid #303030;padding:15px 0;display:flex;justify-content:space-between;gap:15px;align-items:center}
+    .postrow strong{display:block;margin-bottom:5px}.postrow small,.filehint{color:#888;font-size:12px}.postrow .action{margin:0;white-space:nowrap}
+    @media(max-width:520px){header{padding:60px 16px 42px}.panel{padding:18px}.admin-top{align-items:flex-start}}
   </style>
 </head>
 <body>
   <header><h1>Bingus Dingus</h1><p class="tagline">Welcome to my website!</p></header>
   <main><h2 class="section-title">Announcements</h2><section id="posts"><div class="empty">Loading announcements...</div></section></main>
-  <footer>Bingus Dingus</footer>
+  <footer>Bingus Dingus <button id="adminToggle" type="button">Admin</button></footer>
+
+  <section class="admin-wrap hidden" id="adminArea">
+    <section class="panel" id="loginPanel">
+      <h2>Admin login</h2>
+      <form id="loginForm">
+        <label for="email">Email</label><input id="email" type="email" autocomplete="username" required>
+        <label for="password">Password</label><input id="password" type="password" autocomplete="current-password" required>
+        <button class="action" type="submit">Log in</button>
+      </form>
+      <div class="status" id="loginStatus"></div>
+    </section>
+    <section id="dashboard" class="hidden">
+      <section class="panel">
+        <div class="admin-top"><h2>New announcement</h2><button class="action secondary" id="logoutBtn" type="button">Log out</button></div>
+        <form id="postForm">
+          <label for="title">Title</label><input id="title" maxlength="100" required>
+          <label for="body">Message</label><textarea id="body" maxlength="5000" required></textarea>
+          <label for="image">Image (optional)</label><input id="image" type="file" accept="image/png,image/jpeg,image/webp,image/gif">
+          <div class="filehint">Maximum image size: 5 MB. JPG, PNG, WEBP or GIF.</div>
+          <button class="action" type="submit" id="publishBtn">Publish announcement</button>
+        </form>
+        <div class="status" id="postStatus"></div>
+      </section>
+      <section class="panel"><h2>Published announcements</h2><div id="adminPosts" class="status">Loading...</div></section>
+    </section>
+  </section>
+
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script>
+    // Replace these two values with the URL and anon/public key from your Supabase project.
     const SUPABASE_URL = "YOUR_SUPABASE_URL";
     const SUPABASE_ANON_KEY = "YOUR_SUPABASE_ANON_KEY";
-    const posts = document.getElementById("posts");
+    const posts=document.getElementById("posts");
+    const adminArea=document.getElementById("adminArea");
+    const loginPanel=document.getElementById("loginPanel");
+    const dashboard=document.getElementById("dashboard");
+    const loginStatus=document.getElementById("loginStatus");
+    const postStatus=document.getElementById("postStatus");
+    let db=null;
+
+    function setStatus(element,message){element.textContent=message;}
+    function showLogin(){adminArea.classList.remove("hidden");loginPanel.classList.remove("hidden");dashboard.classList.add("hidden");}
+    function hideAdmin(){adminArea.classList.add("hidden");}
+    async function checkAdmin(session){
+      if(!session){loginPanel.classList.remove("hidden");dashboard.classList.add("hidden");return;}
+      const {data,error}=await db.from("admin_users").select("user_id").eq("user_id",session.user.id).maybeSingle();
+      if(error||!data){
+        await db.auth.signOut();
+        loginPanel.classList.remove("hidden");dashboard.classList.add("hidden");
+        setStatus(loginStatus,"This account is not an administrator.");
+        return;
+      }
+      loginPanel.classList.add("hidden");dashboard.classList.remove("hidden");loadAdminPosts();
+    }
+
     async function loadAnnouncements(){
-      if(SUPABASE_URL.startsWith("YOUR_")){posts.innerHTML='<div class="empty">Announcements will appear here soon.</div>';return;}
-      const client=window.supabase.createClient(SUPABASE_URL,SUPABASE_ANON_KEY);
-      const {data,error}=await client.from("announcements").select("id,title,body,image_url,created_at").order("created_at",{ascending:false});
+      if(!db){posts.innerHTML='<div class="empty">Announcements will appear here soon.</div>';return;}
+      const {data,error}=await db.from("announcements").select("id,title,body,image_url,created_at").order("created_at",{ascending:false});
       if(error){posts.innerHTML='<div class="empty">Could not load announcements right now.</div>';return;}
       if(!data.length){posts.innerHTML='<div class="empty">Nothing announced yet. Check back soon.</div>';return;}
       posts.innerHTML="";
@@ -42,6 +103,68 @@
         if(item.image_url){const img=document.createElement("img");img.src=item.image_url;img.alt="Announcement image";img.loading="lazy";article.append(img);}
         const date=document.createElement("time");date.className="date";date.textContent=new Date(item.created_at).toLocaleString();article.append(date);
         posts.append(article);
+      });
+    }
+
+    document.getElementById("adminToggle").addEventListener("click",()=>{
+      if(adminArea.classList.contains("hidden")){showLogin();adminArea.scrollIntoView({behavior:"smooth"});}
+      else hideAdmin();
+    });
+
+    if(!SUPABASE_URL.startsWith("YOUR_")&&!SUPABASE_ANON_KEY.startsWith("YOUR_")){
+      db=window.supabase.createClient(SUPABASE_URL,SUPABASE_ANON_KEY);
+      db.auth.getSession().then(({data})=>{if(data.session)checkAdmin(data.session);});
+      db.auth.onAuthStateChange((_event,session)=>{if(session)checkAdmin(session);else{loginPanel.classList.remove("hidden");dashboard.classList.add("hidden");}});
+    }else{
+      setStatus(loginStatus,"Supabase setup is not finished. Add your project URL and anon key.");
+    }
+
+    document.getElementById("loginForm").addEventListener("submit",async e=>{
+      e.preventDefault();if(!db)return;
+      setStatus(loginStatus,"Signing in...");
+      const {error}=await db.auth.signInWithPassword({email:document.getElementById("email").value,password:document.getElementById("password").value});
+      if(error)setStatus(loginStatus,error.message);
+    });
+    document.getElementById("logoutBtn").addEventListener("click",()=>db&&db.auth.signOut());
+
+    document.getElementById("postForm").addEventListener("submit",async e=>{
+      e.preventDefault();if(!db)return;
+      const button=document.getElementById("publishBtn"),file=document.getElementById("image").files[0];
+      if(file&&file.size>5*1024*1024){setStatus(postStatus,"That image is larger than 5 MB.");return;}
+      button.disabled=true;setStatus(postStatus,"Publishing...");
+      try{
+        let image_url=null;
+        if(file){
+          const ext=file.name.split(".").pop().toLowerCase().replace(/[^a-z0-9]/g,"")||"jpg";
+          const path=crypto.randomUUID()+"."+ext;
+          const {error:uploadError}=await db.storage.from("announcements").upload(path,file,{upsert:false,contentType:file.type});
+          if(uploadError)throw uploadError;
+          image_url=db.storage.from("announcements").getPublicUrl(path).data.publicUrl;
+        }
+        const {error}=await db.from("announcements").insert({title:document.getElementById("title").value.trim(),body:document.getElementById("body").value.trim(),image_url});
+        if(error)throw error;
+        e.target.reset();setStatus(postStatus,"Announcement published.");loadAnnouncements();loadAdminPosts();
+      }catch(err){setStatus(postStatus,err.message||"Could not publish announcement.");}
+      finally{button.disabled=false;}
+    });
+
+    async function loadAdminPosts(){
+      if(!db)return;
+      const box=document.getElementById("adminPosts");
+      const {data,error}=await db.from("announcements").select("id,title,created_at").order("created_at",{ascending:false});
+      if(error){box.textContent=error.message;return;}
+      box.innerHTML="";
+      if(!data.length){box.textContent="No announcements have been published.";return;}
+      data.forEach(item=>{
+        const row=document.createElement("div");row.className="postrow";
+        const info=document.createElement("div"),title=document.createElement("strong"),date=document.createElement("small"),del=document.createElement("button");
+        title.textContent=item.title;date.textContent=new Date(item.created_at).toLocaleString();info.append(title,date);
+        del.textContent="Delete";del.className="action danger";del.addEventListener("click",async()=>{
+          if(!confirm("Delete this announcement?"))return;
+          const {error}=await db.from("announcements").delete().eq("id",item.id);
+          if(error)alert(error.message);else{loadAdminPosts();loadAnnouncements();}
+        });
+        row.append(info,del);box.append(row);
       });
     }
     loadAnnouncements();
