@@ -63,7 +63,6 @@
 
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script>
-    // Replace these two values with the URL and anon/public key from your Supabase project.
     const SUPABASE_URL = "https://rpihduffjazxxgzaalvd.supabase.co";
     const SUPABASE_ANON_KEY = "sb_publishable_PsLg0z4u3y6YHUA20XsB8g_E8zgLQXW";
     const posts=document.getElementById("posts");
@@ -167,7 +166,6 @@
         row.append(info,del);box.append(row);
       });
     }
-    // Keep announcements synchronized across visitors without manual refresh.
     let announcementChannel=null;
     function startAnnouncementUpdates(){
       if(!db||announcementChannel)return;
