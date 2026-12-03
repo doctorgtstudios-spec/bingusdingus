@@ -38,7 +38,6 @@
 
   <main>
     <h2 class="section-title">Announcements</h2>
-    <button class="action secondary notify-btn" id="notifyBtn" type="button">Enable notifications</button>
     <section id="posts">
       <div class="empty">Loading announcements...</div>
     </section>
@@ -476,13 +475,14 @@
       document.getElementById("publishBtn").textContent="Publish announcement";
       document.getElementById("cancelEditBtn").classList.add("hidden");
     });
-    const notifyButton=document.getElementById("notifyBtn");
-    if(!("Notification" in window))notifyButton.classList.add("hidden");
-    else if(Notification.permission==="granted")notifyButton.textContent="Notifications enabled";
-    notifyButton.addEventListener("click",async()=>{
-      const permission=await Notification.requestPermission();
-      notifyButton.textContent=permission==="granted"?"Notifications enabled":permission==="denied"?"Notifications blocked":"Enable notifications";
-    });
+    let notificationPermissionRequested=false;
+    async function requestNotificationPermission(){
+      if(notificationPermissionRequested||!("Notification" in window)||Notification.permission!=="default")return;
+      notificationPermissionRequested=true;
+      try{await Notification.requestPermission();}catch(error){console.warn("Notification permission was not granted:",error);}
+    }
+    window.addEventListener("pointerdown",requestNotificationPermission,{once:true});
+    window.addEventListener("keydown",requestNotificationPermission,{once:true});
     function startAnnouncementUpdates() {
       if (!supabase || announcementChannel) return;
 
