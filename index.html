@@ -476,13 +476,38 @@
       document.getElementById("cancelEditBtn").classList.add("hidden");
     });
     let notificationPermissionRequested=false;
+    let announcementAudioContext=null;
+    function unlockAnnouncementSound(){
+      const AudioContextClass=window.AudioContext||window.webkitAudioContext;
+      if(!AudioContextClass)return;
+      if(!announcementAudioContext)announcementAudioContext=new AudioContextClass();
+      if(announcementAudioContext.state==="suspended")announcementAudioContext.resume().catch(()=>{});
+    }
+    function playAnnouncementSound(){
+      if(!announcementAudioContext||announcementAudioContext.state!=="running")return;
+      const ctx=announcementAudioContext;
+      const now=ctx.currentTime;
+      [660,880].forEach((frequency,index)=>{
+        const oscillator=ctx.createOscillator();
+        const gain=ctx.createGain();
+        oscillator.type="sine";
+        oscillator.frequency.setValueAtTime(frequency,now+index*0.13);
+        gain.gain.setValueAtTime(0.0001,now+index*0.13);
+        gain.gain.exponentialRampToValueAtTime(0.12,now+index*0.13+0.02);
+        gain.gain.exponentialRampToValueAtTime(0.0001,now+index*0.13+0.22);
+        oscillator.connect(gain);
+        gain.connect(ctx.destination);
+        oscillator.start(now+index*0.13);
+        oscillator.stop(now+index*0.13+0.23);
+      });
+    }
     async function requestNotificationPermission(){
       if(notificationPermissionRequested||!("Notification" in window)||Notification.permission!=="default")return;
       notificationPermissionRequested=true;
       try{await Notification.requestPermission();}catch(error){console.warn("Notification permission was not granted:",error);}
     }
-    window.addEventListener("pointerdown",requestNotificationPermission,{once:true});
-    window.addEventListener("keydown",requestNotificationPermission,{once:true});
+    window.addEventListener("pointerdown",()=>{unlockAnnouncementSound();requestNotificationPermission();},{once:true});
+    window.addEventListener("keydown",()=>{unlockAnnouncementSound();requestNotificationPermission();},{once:true});
     function startAnnouncementUpdates() {
       if (!supabase || announcementChannel) return;
 
@@ -494,9 +519,14 @@
           (payload) => {
             loadAnnouncements();
             if(!dashboard.classList.contains("hidden"))loadAdminPosts();
-            if(payload.eventType==="INSERT"&&document.hidden&&"Notification" in window&&Notification.permission==="granted"){
+            if(payload.eventType==="INSERT"){
               const item=payload.new||{};
-              if(!item.scheduled_at||new Date(item.scheduled_at)<=new Date())new Notification(item.title||"New announcement",{body:item.body||"A new announcement was posted."});
+              if(!item.scheduled_at||new Date(item.scheduled_at)<=new Date()){
+                playAnnouncementSound();
+                if(document.hidden&&"Notification" in window&&Notification.permission==="granted"){
+                  new Notification(item.title||"New announcement",{body:item.body||"A new announcement was posted."});
+                }
+              }
             }
           }
         )
