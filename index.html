@@ -26,7 +26,7 @@
     .live-members{position:fixed;top:18px;right:20px;z-index:50;display:flex;align-items:center;gap:7px;padding:9px 13px;background:rgba(20,20,20,.92);border:1px solid #303030;border-radius:9px;color:#aaa;font-size:12px;box-shadow:0 5px 22px rgba(0,0,0,.2);backdrop-filter:blur(10px)}
     .live-members strong{font-size:13px;color:#eee;font-weight:600}
     .live-members-separator{color:#555;margin:0 2px}
-    .site-status{max-width:620px;margin:12px auto 0;color:#999;font-size:12px}
+    .site-status{max-width:900px;margin:0 auto 28px;padding:14px 18px;text-align:left;color:#d0d0d0;font-size:13px;line-height:1.5;background:linear-gradient(110deg,rgba(35,35,35,.9),rgba(22,22,22,.86));border:1px solid #333;border-left:3px solid #777;border-radius:10px;box-shadow:0 10px 30px rgba(0,0,0,.16)}.site-status:empty{display:none}.site-status:not(:empty)::before{content:"SITE STATUS";display:block;margin-bottom:4px;color:#888;font-size:9px;font-weight:700;letter-spacing:1.4px}
     @media(max-width:520px){.live-members{top:12px;right:12px;padding:8px 10px;font-size:11px}}
 
     header{padding:76px 20px 54px;text-align:center;border-bottom:1px solid #252525;background:radial-gradient(ellipse at top,#202020 0%,#101010 68%)}
@@ -110,11 +110,11 @@
       </div>
       <a id="musicOpen" class="music-open" href="#" target="_blank" rel="noopener noreferrer">Spotify</a>
     </div>
-    <div id="siteStatus" class="site-status"></div>
     <iframe id="spotifyPlayer" class="spotify-frame hidden" title="Spotify music player" allow="autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture" loading="eager"></iframe>
   </header>
 
   <main>
+    <div id="siteStatus" class="site-status"></div>
     <h2 class="section-title">Announcements</h2>
     <input id="announcementSearch" class="search-input" type="search" placeholder="Search announcements..." aria-label="Search announcements">
     <section id="posts">
