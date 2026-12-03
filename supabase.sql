@@ -14,6 +14,11 @@ create table if not exists public.admin_users (
 alter table public.announcements enable row level security;
 alter table public.admin_users enable row level security;
 
+create policy "Admins can read their own admin record"
+on public.admin_users for select
+to authenticated
+using (user_id = auth.uid());
+
 create policy "Anyone can read announcements"
 on public.announcements for select
 to anon, authenticated using (true);
