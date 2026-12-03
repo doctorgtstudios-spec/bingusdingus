@@ -149,55 +149,79 @@
     }
 
     async function loadAnnouncements() {
-      if (!supabase) {
-        posts.innerHTML = '<div class="empty">Announcements will appear here soon.</div>';
-        return;
-      }
+      posts.innerHTML = '<div class="empty">Loading announcements...</div>';
 
-      const { data, error } = await supabase
-        .from("announcements")
-        .select("id,title,body,image_url,created_at")
-        .order("created_at", { ascending: false });
+      try {
+        const url = SUPABASE_URL +
+          "/rest/v1/announcements?select=id,title,body,image_url,created_at&order=created_at.desc&apikey=" +
+          encodeURIComponent(SUPABASE_ANON_KEY);
+        const controller = new AbortController();
+        const timeout = setTimeout(() => controller.abort(), 15000);
 
-      if (error) {
-        posts.innerHTML = '<div class="empty">Could not load announcements right now.</div>';
-        return;
-      }
-
-      if (!data.length) {
-        posts.innerHTML = '<div class="empty">Nothing announced yet. Check back soon.</div>';
-        return;
-      }
-
-      posts.innerHTML = "";
-
-      data.forEach((announcement) => {
-        const article = document.createElement("article");
-        article.className = "post";
-
-        const title = document.createElement("h3");
-        title.textContent = announcement.title;
-
-        const message = document.createElement("p");
-        message.textContent = announcement.body;
-
-        article.append(title, message);
-
-        if (announcement.image_url) {
-          const image = document.createElement("img");
-          image.src = announcement.image_url;
-          image.alt = "Announcement image";
-          image.loading = "lazy";
-          article.append(image);
+        let response;
+        try {
+          response = await fetch(url, {
+            method: "GET",
+            headers: { "Accept": "application/json" },
+            signal: controller.signal,
+            cache: "no-store"
+          });
+        } finally {
+          clearTimeout(timeout);
         }
 
-        const date = document.createElement("time");
-        date.className = "date";
-        date.textContent = new Date(announcement.created_at).toLocaleString();
-        article.append(date);
+        if (!response.ok) {
+          throw new Error("Request failed: " + response.status);
+        }
 
-        posts.append(article);
-      });
+        const data = await response.json();
+
+        if (!Array.isArray(data)) {
+          throw new Error("Unexpected response from the announcements service.");
+        }
+
+        if (!data.length) {
+          posts.innerHTML = '<div class="empty">Nothing announced yet. Check back soon.</div>';
+          return;
+        }
+
+        posts.innerHTML = "";
+
+        data.forEach((announcement) => {
+          const article = document.createElement("article");
+          article.className = "post";
+
+          const title = document.createElement("h3");
+          title.textContent = announcement.title;
+
+          const message = document.createElement("p");
+          message.textContent = announcement.body;
+
+          article.append(title, message);
+
+          if (announcement.image_url) {
+            const image = document.createElement("img");
+            image.src = announcement.image_url;
+            image.alt = "Announcement image";
+            image.loading = "lazy";
+            article.append(image);
+          }
+
+          const date = document.createElement("time");
+          date.className = "date";
+          date.textContent = new Date(announcement.created_at).toLocaleString();
+          article.append(date);
+
+          posts.append(article);
+        });
+      } catch (error) {
+        console.error("Announcement loading failed:", error);
+        const message = error.name === "AbortError"
+          ? "Loading took too long. Please try refreshing."
+          : "Could not load announcements. Please refresh to try again.";
+        posts.innerHTML = '<div class="empty"></div>';
+        posts.firstElementChild.textContent = message;
+      }
     }
 
     document.getElementById("adminToggle").addEventListener("click", () => {
@@ -209,28 +233,34 @@
       }
     });
 
-    supabase = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
-      auth: {
-        persistSession: true,
-        autoRefreshToken: true,
-        detectSessionInUrl: true
-      }
-    });
+    if (window.supabase && typeof window.supabase.createClient === "function") {
+      supabase = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
+        auth: {
+          persistSession: true,
+          autoRefreshToken: true,
+          detectSessionInUrl: true
+        }
+      });
 
-    supabase.auth.getSession().then(({ data }) => {
-      if (data.session) {
-        checkAdmin(data.session);
-      }
-    });
+      supabase.auth.getSession().then(({ data }) => {
+        if (data.session) {
+          checkAdmin(data.session);
+        }
+      }).catch((error) => {
+        console.error("Could not restore admin session:", error);
+      });
 
-    supabase.auth.onAuthStateChange((_event, session) => {
-      if (session) {
-        checkAdmin(session);
-      } else {
-        loginPanel.classList.remove("hidden");
-        dashboard.classList.add("hidden");
-      }
-    });
+      supabase.auth.onAuthStateChange((_event, session) => {
+        if (session) {
+          checkAdmin(session);
+        } else {
+          loginPanel.classList.remove("hidden");
+          dashboard.classList.add("hidden");
+        }
+      });
+    } else {
+      console.error("Supabase admin SDK did not load. Public announcements will still work.");
+    }
 
     document.getElementById("loginForm").addEventListener("submit", async (event) => {
       event.preventDefault();
