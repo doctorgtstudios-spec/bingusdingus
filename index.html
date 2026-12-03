@@ -364,7 +364,10 @@
         const labels = { online: "Online", idle: "Idle", dnd: "Do Not Disturb", offline: "Offline" };
         statusText.textContent = labels[status] || "Offline";
         const game = (data.activities || []).find(item => item.type === 0);
-        const custom = (data.activities || []).find(item => item.type === 4 && item.state);
+        const custom = (data.activities || []).find(item =>
+          item.type === 4 && item.state &&
+          !/thinking about what to do|tharatiopointvr/i.test(item.state)
+        );
         if (game) {
           activityText.textContent = "Playing " + game.name + (game.details ? " · " + game.details : "") + (game.state ? " · " + game.state : "");
         } else if (data.listening_to_spotify && data.spotify) {
