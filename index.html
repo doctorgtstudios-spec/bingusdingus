@@ -488,7 +488,12 @@
     }
 
     loadAnnouncements();
-    startAnnouncementUpdates();
+
+    initializeAdminSdk()
+      .then(() => startAnnouncementUpdates())
+      .catch((error) => {
+        console.error("Live announcement updates could not start:", error);
+      });
   </script>
 </body>
 </html>
