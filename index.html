@@ -8,6 +8,8 @@
   <title>Bingus Dingus</title>
   <style>
     *{box-sizing:border-box}body{margin:0;background:#101010;color:#f4f4f4;font-family:Arial,Helvetica,sans-serif}
+    #snowCanvas{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:20}
+
     header{padding:76px 20px 54px;text-align:center;border-bottom:1px solid #252525;background:radial-gradient(ellipse at top,#202020 0%,#101010 68%)}
     .discord-card{max-width:620px;margin:0 auto;display:flex;align-items:center;justify-content:center;gap:22px;text-align:left;background:rgba(20,20,20,.78);border:1px solid #303030;border-radius:18px;padding:26px;box-shadow:0 16px 55px rgba(0,0,0,.24)}
     .discord-avatar-wrap{position:relative;flex:0 0 auto}.discord-avatar{display:block;width:112px;height:112px;border-radius:50%;object-fit:cover;background:#252525;border:3px solid #333}
@@ -37,6 +39,7 @@
   </style>
 </head>
 <body>
+  <canvas id="snowCanvas" aria-hidden="true"></canvas>
   <header>
     <section class="discord-card" aria-label="Discord profile">
       <div class="discord-avatar-wrap">
@@ -117,6 +120,55 @@
     const SUPABASE_ANON_KEY = "sb_publishable_PsLg0z4u3y6YHUA20XsB8g_E8zgLQXW";
 
     const DISCORD_USER_ID = "1373579197208985742";
+
+    // Lightweight decorative snowfall; respects reduced-motion preferences.
+    (() => {
+      const canvas = document.getElementById("snowCanvas");
+      const ctx = canvas && canvas.getContext("2d");
+      if (!ctx || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+
+      let width = 0, height = 0, flakes = [];
+      const amount = Math.min(110, Math.max(35, Math.floor(window.innerWidth / 12)));
+      function resizeSnow() {
+        const dpr = Math.min(window.devicePixelRatio || 1, 2);
+        width = window.innerWidth;
+        height = window.innerHeight;
+        canvas.width = Math.floor(width * dpr);
+        canvas.height = Math.floor(height * dpr);
+        canvas.style.width = width + "px";
+        canvas.style.height = height + "px";
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        flakes = Array.from({ length: amount }, () => ({
+          x: Math.random() * width,
+          y: Math.random() * height,
+          radius: Math.random() * 2.1 + 0.6,
+          speed: Math.random() * 0.8 + 0.35,
+          drift: (Math.random() - 0.5) * 0.45,
+          opacity: Math.random() * 0.55 + 0.2
+        }));
+      }
+      function drawSnow() {
+        ctx.clearRect(0, 0, width, height);
+        for (const flake of flakes) {
+          ctx.beginPath();
+          ctx.arc(flake.x, flake.y, flake.radius, 0, Math.PI * 2);
+          ctx.fillStyle = "rgba(255,255,255," + flake.opacity + ")";
+          ctx.fill();
+          flake.y += flake.speed;
+          flake.x += flake.drift + Math.sin(flake.y * 0.012) * 0.18;
+          if (flake.y > height + 5) {
+            flake.y = -5;
+            flake.x = Math.random() * width;
+          }
+          if (flake.x < -5) flake.x = width + 5;
+          if (flake.x > width + 5) flake.x = -5;
+        }
+        requestAnimationFrame(drawSnow);
+      }
+      resizeSnow();
+      window.addEventListener("resize", resizeSnow, { passive: true });
+      drawSnow();
+    })();
 
     function renderDiscordPresence(data) {
       const name = document.getElementById("discordName");
