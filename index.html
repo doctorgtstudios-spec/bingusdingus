@@ -112,7 +112,7 @@
     });
 
     if(!SUPABASE_URL.startsWith("YOUR_")&&!SUPABASE_ANON_KEY.startsWith("YOUR_")){
-      db=window.supabase.createClient(SUPABASE_URL,SUPABASE_ANON_KEY);
+      db=window.supabase.createClient(SUPABASE_URL,SUPABASE_ANON_KEY,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}});
       db.auth.getSession().then(({data})=>{if(data.session)checkAdmin(data.session);});
       db.auth.onAuthStateChange((_event,session)=>{if(session)checkAdmin(session);else{loginPanel.classList.remove("hidden");dashboard.classList.add("hidden");}});
     }else{
