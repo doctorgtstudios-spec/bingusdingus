@@ -78,7 +78,7 @@
       </div>
       <a id="musicOpen" class="music-open" href="#" target="_blank" rel="noopener noreferrer">Spotify</a>
     </div>
-    <iframe id="spotifyPlayer" class="spotify-frame hidden" title="Spotify music player" allow="autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture" loading="lazy"></iframe>
+    <iframe id="spotifyPlayer" class="spotify-frame hidden" title="Spotify music player" allow="autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture" loading="eager"></iframe>
   </header>
 
   <main>
@@ -223,7 +223,7 @@
         frame.removeAttribute("src");
         return;
       }
-      frame.src = normalized.replace("open.spotify.com/track/", "open.spotify.com/embed/track/") + "?utm_source=generator&theme=0";
+      frame.src = normalized.replace("open.spotify.com/track/", "open.spotify.com/embed/track/") + "?utm_source=generator&theme=0&autoplay=1";
       frame.classList.remove("hidden");
       card.classList.remove("hidden");
       document.getElementById("musicTitle").textContent = "Loading track...";
@@ -835,6 +835,16 @@
                   new Notification(item.title||"New announcement",{body:item.body||"A new announcement was posted."});
                 }
               }
+            }
+          }
+        )
+        .on(
+          "postgres_changes",
+          { event: "*", schema: "public", table: "site_settings", filter: "setting_key=eq.spotify_track_url" },
+          (payload) => {
+            const updatedUrl = payload.new && payload.new.setting_value;
+            if (updatedUrl && normalizeSpotifyTrackUrl(updatedUrl)) {
+              renderSpotifyTrack(updatedUrl);
             }
           }
         )
