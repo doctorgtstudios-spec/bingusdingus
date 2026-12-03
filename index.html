@@ -9,7 +9,13 @@
   <style>
     *{box-sizing:border-box}body{margin:0;background:#101010;color:#f4f4f4;font-family:Arial,Helvetica,sans-serif}
     header{padding:76px 20px 54px;text-align:center;border-bottom:1px solid #252525;background:radial-gradient(ellipse at top,#202020 0%,#101010 68%)}
-    h1{font-size:clamp(42px,8vw,64px);letter-spacing:-2px;margin:0 0 12px}.tagline{color:#aaa;margin:0;font-size:16px}
+    .discord-card{max-width:620px;margin:0 auto;display:flex;align-items:center;justify-content:center;gap:22px;text-align:left;background:rgba(20,20,20,.78);border:1px solid #303030;border-radius:18px;padding:26px;box-shadow:0 16px 55px rgba(0,0,0,.24)}
+    .discord-avatar-wrap{position:relative;flex:0 0 auto}.discord-avatar{display:block;width:112px;height:112px;border-radius:50%;object-fit:cover;background:#252525;border:3px solid #333}
+    .discord-status-dot{position:absolute;width:23px;height:23px;right:2px;bottom:2px;border:4px solid #171717;border-radius:50%;background:#747f8d}
+    .discord-status-dot.online{background:#23a55a}.discord-status-dot.idle{background:#f0b232}.discord-status-dot.dnd{background:#f23f43}.discord-status-dot.offline{background:#747f8d}
+    .discord-profile-info{min-width:0}.discord-profile-info h1{font-size:clamp(27px,5vw,39px);letter-spacing:-1.3px;margin:0 0 7px;overflow-wrap:anywhere}
+    .tagline{color:#aaa;margin:0;font-size:14px}.discord-activity{color:#ddd;font-size:13px;line-height:1.5;margin:12px 0 0;min-height:18px}
+    .discord-link{display:inline-block;color:#999;font-size:12px;margin-top:12px;text-decoration:none}.discord-link:hover{color:#fff;text-decoration:underline}
     main{max-width:850px;margin:0 auto;padding:42px 20px 80px}.section-title{font-size:23px;margin:0 0 20px}
     #posts{display:grid;gap:16px}.post{background:#171717;border:1px solid #2a2a2a;border-radius:12px;padding:22px;text-align:left}
     .post h3{margin:0 0 10px;font-size:20px}.post p{color:#ccc;line-height:1.6;white-space:pre-wrap;margin:0}
@@ -32,8 +38,18 @@
 </head>
 <body>
   <header>
-    <h1>Bingus Dingus</h1>
-    <p class="tagline">Welcome to my website!</p>
+    <section class="discord-card" aria-label="Discord profile">
+      <div class="discord-avatar-wrap">
+        <img id="discordAvatar" class="discord-avatar" alt="Discord profile picture" src="https://cdn.discordapp.com/embed/avatars/0.png">
+        <span id="discordStatusDot" class="discord-status-dot offline"></span>
+      </div>
+      <div class="discord-profile-info">
+        <h1 id="discordName">Loading Discord profile...</h1>
+        <p id="discordStatus" class="tagline">Connecting to Discord presence</p>
+        <p id="discordActivity" class="discord-activity"> </p>
+        <a id="discordLink" class="discord-link" href="https://discord.com" target="_blank" rel="noopener noreferrer">Discord profile</a>
+      </div>
+    </section>
   </header>
 
   <main>
@@ -99,6 +115,60 @@
   <script>
     const SUPABASE_URL = "https://rpihduffjazxxgzaalvd.supabase.co";
     const SUPABASE_ANON_KEY = "sb_publishable_PsLg0z4u3y6YHUA20XsB8g_E8zgLQXW";
+
+    const DISCORD_USER_ID = "1373579197208985742";
+
+    async function updateDiscordProfile() {
+      const name = document.getElementById("discordName");
+      const statusText = document.getElementById("discordStatus");
+      const activityText = document.getElementById("discordActivity");
+      const avatar = document.getElementById("discordAvatar");
+      const statusDot = document.getElementById("discordStatusDot");
+      const profileLink = document.getElementById("discordLink");
+      try {
+        const response = await fetch("https://api.lanyard.rest/v1/users/" + DISCORD_USER_ID, { cache: "no-store" });
+        if (!response.ok) throw new Error("Discord presence unavailable");
+        const result = await response.json();
+        if (!result.success || !result.data) throw new Error("Discord presence unavailable");
+        const data = result.data;
+        const user = data.discord_user || {};
+        name.textContent = user.global_name || user.display_name || user.username || "Discord user";
+        profileLink.href = "https://discord.com/users/" + DISCORD_USER_ID;
+        if (user.avatar) {
+          const format = user.avatar.startsWith("a_") ? "gif" : "png";
+          avatar.src = "https://cdn.discordapp.com/avatars/" + DISCORD_USER_ID + "/" + user.avatar + "." + format + "?size=256";
+        } else {
+          const defaultIndex = user.discriminator && user.discriminator !== "0"
+            ? Number(user.discriminator) % 5
+            : Number((BigInt(DISCORD_USER_ID) >> 22n) % 6n);
+          avatar.src = "https://cdn.discordapp.com/embed/avatars/" + defaultIndex + ".png";
+        }
+        const status = data.discord_status || "offline";
+        statusDot.className = "discord-status-dot " + (["online","idle","dnd"].includes(status) ? status : "offline");
+        const labels = { online: "Online", idle: "Idle", dnd: "Do Not Disturb", offline: "Offline" };
+        statusText.textContent = labels[status] || "Offline";
+        const game = (data.activities || []).find(item => item.type === 0);
+        const custom = (data.activities || []).find(item => item.type === 4 && item.state);
+        if (game) {
+          activityText.textContent = "Playing " + game.name + (game.details ? " · " + game.details : "") + (game.state ? " · " + game.state : "");
+        } else if (data.listening_to_spotify && data.spotify) {
+          activityText.textContent = "Listening to " + data.spotify.song + " by " + data.spotify.artist;
+        } else if (custom) {
+          activityText.textContent = custom.state;
+        } else {
+          activityText.textContent = "No activity";
+        }
+      } catch (error) {
+        name.textContent = "Discord profile";
+        statusText.textContent = "Presence unavailable";
+        activityText.textContent = "Join the Lanyard Discord server and enable presence sharing to show live status and activity.";
+        statusDot.className = "discord-status-dot offline";
+        profileLink.href = "https://discord.com/users/" + DISCORD_USER_ID;
+      }
+    }
+
+    updateDiscordProfile();
+    setInterval(updateDiscordProfile, 30000);
 
     const posts = document.getElementById("posts");
     const adminArea = document.getElementById("adminArea");
