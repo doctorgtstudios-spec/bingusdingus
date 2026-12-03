@@ -860,7 +860,7 @@
 
     // Poll as a fallback so track changes propagate even if Supabase Realtime
     // is not enabled for site_settings in the project's publication.
-    setInterval(loadMusicSettings, 5000);
+    setInterval(loadMusicSettings, 1000);
 
     initializeAdminSdk()
       .then(() => startAnnouncementUpdates())
