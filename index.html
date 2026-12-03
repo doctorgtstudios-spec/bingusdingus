@@ -14,7 +14,7 @@
     #posts{display:grid;gap:16px}.post{background:#171717;border:1px solid #2a2a2a;border-radius:12px;padding:22px;text-align:left}
     .post h3{margin:0 0 10px;font-size:20px}.post p{color:#ccc;line-height:1.6;white-space:pre-wrap;margin:0}
     .post img,.post video{display:block;width:100%;max-height:430px;object-fit:contain;background:#0d0d0d;border-radius:9px;margin-top:16px}.post audio{display:block;width:100%;margin-top:16px}
-    .date{display:block;color:#777;font-size:12px;margin-top:15px}.empty{color:#888;border:1px dashed #333;padding:30px;border-radius:12px;text-align:center}
+    .date{display:block;color:#777;font-size:12px;margin-top:15px}.empty{color:#888;border:1px dashed #333;padding:30px;border-radius:12px;text-align:center}.pin-badge{display:inline-block;color:#bbb;border:1px solid #444;border-radius:20px;padding:4px 9px;font-size:11px;margin:0 0 12px}.media-grid{display:grid;gap:12px}.notify-btn{margin:0 0 20px}.postrow-actions{display:flex;gap:8px;flex-wrap:wrap}.postrow-actions .action{margin:0}
     footer{text-align:center;color:#666;font-size:12px;padding:24px;border-top:1px solid #222}
     footer button{background:none;border:0;color:#777;text-decoration:underline;cursor:pointer;font:inherit;margin-left:10px}
     .hidden{display:none!important}.admin-wrap{max-width:760px;margin:0 auto;padding:0 20px 60px}
@@ -38,6 +38,7 @@
 
   <main>
     <h2 class="section-title">Announcements</h2>
+    <button class="action secondary notify-btn" id="notifyBtn" type="button">Enable notifications</button>
     <section id="posts">
       <div class="empty">Loading announcements...</div>
     </section>
@@ -77,11 +78,14 @@
           <label for="body">Message</label>
           <textarea id="body" maxlength="5000" required></textarea>
 
-          <label for="image">Image, video or audio (optional)</label>
-          <input id="image" type="file" accept="image/png,image/jpeg,image/webp,image/gif,video/mp4,video/webm,video/ogg,audio/mpeg,audio/mp3,audio/wav,audio/x-wav,audio/ogg,audio/mp4,audio/aac,audio/webm,audio/flac,audio/x-m4a">
-
-          <div class="filehint">Images up to 5 MB. Videos and audio up to 25 MB. Supported: JPG, PNG, WEBP, GIF, MP4, WEBM, OGG, MP3, WAV, M4A, AAC and FLAC.</div>
+          <label for="image">Images, videos or audio (optional)</label>
+          <input id="image" type="file" multiple accept="image/*,video/*,audio/*">
+          <div class="filehint">Up to 5 MB per image and 25 MB per audio/video file. Selecting files while editing replaces the existing attachments.</div>
+          <label for="scheduleAt">Publish at (optional)</label>
+          <input id="scheduleAt" type="datetime-local">
           <button class="action" type="submit" id="publishBtn">Publish announcement</button>
+          <button class="action secondary hidden" type="button" id="cancelEditBtn">Cancel edit</button>
+          <input id="editingId" type="hidden">
         </form>
         <div class="status" id="postStatus"></div>
       </section>
@@ -194,7 +198,7 @@
 
       try {
         const url = SUPABASE_URL +
-          "/rest/v1/announcements?select=id,title,body,image_url,created_at&order=created_at.desc&apikey=" +
+          "/rest/v1/announcements?select=id,title,body,image_url,media_urls,is_pinned,scheduled_at,created_at&or=(scheduled_at.is.null,scheduled_at.lte." + encodeURIComponent(new Date().toISOString()) + ")&order=is_pinned.desc,created_at.desc&apikey=" +
           encodeURIComponent(SUPABASE_ANON_KEY);
         const controller = new AbortController();
         const timeout = setTimeout(() => controller.abort(), 15000);
@@ -239,36 +243,32 @@
           message.textContent = announcement.body;
 
           article.append(title, message);
-
-          if (announcement.image_url) {
-            const mediaPath = new URL(announcement.image_url, window.location.href).pathname.toLowerCase();
-            const isAudio = /\\.(mp3|wav|m4a|aac|flac|oga|opus)$/.test(mediaPath);
-            const isVideo = /\\.(mp4|webm|ogv|mov|m4v)$/.test(mediaPath);
-
-            if (isAudio) {
-              const audio = document.createElement("audio");
-              audio.src = announcement.image_url;
-              audio.controls = true;
-              audio.preload = "metadata";
-              audio.setAttribute("aria-label", "Announcement audio");
-              article.append(audio);
-            } else if (isVideo || /\\.ogg$/.test(mediaPath)) {
-              const media = document.createElement(isVideo || /\\.ogg$/.test(mediaPath) ? "video" : "img");
-              if (media.tagName === "VIDEO") {
-                media.src = announcement.image_url;
-                media.controls = true;
-                media.playsInline = true;
-                media.preload = "metadata";
-                media.setAttribute("aria-label", "Announcement video");
-              }
-              article.append(media);
-            } else {
-              const image = document.createElement("img");
-              image.src = announcement.image_url;
-              image.alt = "Announcement image";
-              image.loading = "lazy";
-              article.append(image);
-            }
+          if (announcement.is_pinned) {
+            const badge=document.createElement("span");
+            badge.className="pin-badge";
+            badge.textContent="Pinned";
+            article.append(badge);
+          }
+          const mediaItems=Array.isArray(announcement.media_urls)&&announcement.media_urls.length
+            ? announcement.media_urls
+            : (announcement.image_url?[{url:announcement.image_url,type:""}]:[]);
+          if(mediaItems.length){
+            const grid=document.createElement("div");
+            grid.className="media-grid";
+            mediaItems.forEach(item=>{
+              const mediaUrl=typeof item==="string"?item:item.url;
+              const type=typeof item==="object"?(item.type||""):"";
+              if(!mediaUrl)return;
+              const path=new URL(mediaUrl,location.href).pathname.toLowerCase();
+              const isAudio=type.startsWith("audio/")||/\\.(mp3|wav|m4a|aac|flac|oga|opus)$/.test(path);
+              const isVideo=type.startsWith("video/")||/\\.(mp4|webm|ogv|mov|m4v|ogg)$/.test(path);
+              const el=document.createElement(isAudio?"audio":isVideo?"video":"img");
+              el.src=mediaUrl;
+              if(isAudio||isVideo){el.controls=true;el.preload="metadata";if(isVideo)el.playsInline=true;}
+              else{el.alt="Announcement image";el.loading="lazy";}
+              grid.append(el);
+            });
+            article.append(grid);
           }
 
           const date = document.createElement("time");
@@ -338,68 +338,48 @@
       if (!supabase) return;
 
       const publishButton = document.getElementById("publishBtn");
-      const imageFile = document.getElementById("image").files[0];
-      const isVideoFile = imageFile && imageFile.type.startsWith("video/");
-      const isAudioFile = imageFile && imageFile.type.startsWith("audio/");
-      const isLargeMedia = isVideoFile || isAudioFile;
-      const allowedTypes = [
-        "image/png", "image/jpeg", "image/webp", "image/gif",
-        "video/mp4", "video/webm", "video/ogg",
-        "audio/mpeg", "audio/mp3", "audio/wav", "audio/x-wav",
-        "audio/ogg", "audio/mp4", "audio/aac", "audio/webm",
-        "audio/flac", "audio/x-m4a"
-      ];
-
-      if (imageFile && !allowedTypes.includes(imageFile.type)) {
-        setStatus(postStatus, "Unsupported file type. Choose a supported image, video or audio file.");
-        return;
-      }
-
-      if (imageFile && imageFile.size > (isLargeMedia ? 25 : 5) * 1024 * 1024) {
-        setStatus(postStatus, isAudioFile ? "That audio file is larger than 25 MB." : isVideoFile ? "That video is larger than 25 MB." : "That image is larger than 5 MB.");
-        return;
+      const files=Array.from(document.getElementById("image").files);
+      const editingId=document.getElementById("editingId").value;
+      const scheduleValue=document.getElementById("scheduleAt").value;
+      const allowedTypes=["image/png","image/jpeg","image/webp","image/gif","video/mp4","video/webm","video/ogg","audio/mpeg","audio/mp3","audio/wav","audio/x-wav","audio/ogg","audio/mp4","audio/aac","audio/webm","audio/flac","audio/x-m4a"];
+      for(const file of files){
+        const ext=file.name.split(".").pop().toLowerCase();
+        const valid=allowedTypes.includes(file.type)||/^(jpg|jpeg|png|webp|gif|mp4|webm|ogv|ogg|mp3|wav|m4a|aac|flac)$/.test(ext);
+        if(!valid){setStatus(postStatus,"Unsupported file type: "+file.name);return;}
+        const large=file.type.startsWith("video/")||file.type.startsWith("audio/")||/^(mp4|webm|ogv|ogg|mp3|wav|m4a|aac|flac)$/.test(ext);
+        if(file.size>(large?25:5)*1024*1024){setStatus(postStatus,file.name+" is too large.");return;}
       }
 
       publishButton.disabled = true;
       setStatus(postStatus, "Publishing...");
 
       try {
-        let imageUrl = null;
-
-        if (imageFile) {
-          const extension = imageFile.name
-            .split(".")
-            .pop()
-            .toLowerCase()
-            .replace(/[^a-z0-9]/g, "") || (isVideoFile ? "mp4" : "jpg");
-
-          const fileName = crypto.randomUUID() + "." + extension;
-
-          const { error: uploadError } = await supabase.storage
-            .from("announcements")
-            .upload(fileName, imageFile, {
-              upsert: false,
-              contentType: imageFile.type
-            });
-
-          if (uploadError) throw uploadError;
-
-          imageUrl = supabase.storage
-            .from("announcements")
-            .getPublicUrl(fileName).data.publicUrl;
+        let mediaItems=[];
+        if(editingId && files.length===0){
+          const {data:existing,error:existingError}=await supabase.from("announcements").select("media_urls,image_url").eq("id",editingId).single();
+          if(existingError)throw existingError;
+          mediaItems=Array.isArray(existing.media_urls)?existing.media_urls:(existing.image_url?[{url:existing.image_url,type:""}]:[]);
         }
-
-        const title = document.getElementById("title").value.trim();
-        const message = document.getElementById("body").value.trim();
-
-        const { error } = await supabase
-          .from("announcements")
-          .insert({ title, body: message, image_url: imageUrl });
-
-        if (error) throw error;
-
+        for(const file of files){
+          const ext=file.name.split(".").pop().toLowerCase().replace(/[^a-z0-9]/g,"")||"bin";
+          const fileName=crypto.randomUUID()+"."+ext;
+          const {error:uploadError}=await supabase.storage.from("announcements").upload(fileName,file,{upsert:false,contentType:file.type||undefined});
+          if(uploadError)throw uploadError;
+          mediaItems.push({url:supabase.storage.from("announcements").getPublicUrl(fileName).data.publicUrl,type:file.type||""});
+        }
+        const title=document.getElementById("title").value.trim();
+        const message=document.getElementById("body").value.trim();
+        const scheduled_at=scheduleValue?new Date(scheduleValue).toISOString():null;
+        const payload={title,body:message,media_urls:mediaItems,scheduled_at,image_url:mediaItems.length?(typeof mediaItems[0]==="string"?mediaItems[0]:mediaItems[0].url):null};
+        const result=editingId
+          ?await supabase.from("announcements").update(payload).eq("id",editingId)
+          :await supabase.from("announcements").insert(payload);
+        if(result.error)throw result.error;
         event.target.reset();
-        setStatus(postStatus, "Announcement published.");
+        document.getElementById("editingId").value="";
+        document.getElementById("cancelEditBtn").classList.add("hidden");
+        publishButton.textContent="Publish announcement";
+        setStatus(postStatus,editingId?"Announcement updated.":"Announcement saved.");
         loadAnnouncements();
         loadAdminPosts();
       } catch (error) {
@@ -416,7 +396,7 @@
 
       const { data, error } = await supabase
         .from("announcements")
-        .select("id,title,created_at")
+        .select("id,title,body,created_at,is_pinned,scheduled_at")
         .order("created_at", { ascending: false });
 
       if (error) {
@@ -439,11 +419,32 @@
         const title = document.createElement("strong");
         const date = document.createElement("small");
         const deleteButton = document.createElement("button");
+        const actions=document.createElement("div"); actions.className="postrow-actions";
+        const editButton=document.createElement("button");
+        const pinButton=document.createElement("button");
 
         title.textContent = announcement.title;
         date.textContent = new Date(announcement.created_at).toLocaleString();
         info.append(title, date);
 
+        editButton.textContent="Edit";
+        editButton.className="action secondary";
+        editButton.addEventListener("click",()=>{
+          document.getElementById("title").value=announcement.title||"";
+          document.getElementById("body").value=announcement.body||"";
+          document.getElementById("scheduleAt").value=announcement.scheduled_at?new Date(announcement.scheduled_at).toISOString().slice(0,16):"";
+          document.getElementById("editingId").value=announcement.id;
+          document.getElementById("image").value="";
+          document.getElementById("publishBtn").textContent="Save changes";
+          document.getElementById("cancelEditBtn").classList.remove("hidden");
+          document.getElementById("postForm").scrollIntoView({behavior:"smooth"});
+        });
+        pinButton.textContent=announcement.is_pinned?"Unpin":"Pin";
+        pinButton.className="action secondary";
+        pinButton.addEventListener("click",async()=>{
+          const {error}=await supabase.from("announcements").update({is_pinned:!announcement.is_pinned}).eq("id",announcement.id);
+          if(error)alert(error.message);else{loadAdminPosts();loadAnnouncements();}
+        });
         deleteButton.textContent = "Delete";
         deleteButton.className = "action danger";
 
@@ -463,11 +464,25 @@
           }
         });
 
-        row.append(info, deleteButton);
+        actions.append(editButton,pinButton,deleteButton);
+        row.append(info,actions);
         postList.append(row);
       });
     }
 
+    document.getElementById("cancelEditBtn").addEventListener("click",()=>{
+      document.getElementById("postForm").reset();
+      document.getElementById("editingId").value="";
+      document.getElementById("publishBtn").textContent="Publish announcement";
+      document.getElementById("cancelEditBtn").classList.add("hidden");
+    });
+    const notifyButton=document.getElementById("notifyBtn");
+    if(!("Notification" in window))notifyButton.classList.add("hidden");
+    else if(Notification.permission==="granted")notifyButton.textContent="Notifications enabled";
+    notifyButton.addEventListener("click",async()=>{
+      const permission=await Notification.requestPermission();
+      notifyButton.textContent=permission==="granted"?"Notifications enabled":permission==="denied"?"Notifications blocked":"Enable notifications";
+    });
     function startAnnouncementUpdates() {
       if (!supabase || announcementChannel) return;
 
@@ -476,11 +491,12 @@
         .on(
           "postgres_changes",
           { event: "*", schema: "public", table: "announcements" },
-          () => {
+          (payload) => {
             loadAnnouncements();
-
-            if (!dashboard.classList.contains("hidden")) {
-              loadAdminPosts();
+            if(!dashboard.classList.contains("hidden"))loadAdminPosts();
+            if(payload.eventType==="INSERT"&&document.hidden&&"Notification" in window&&Notification.permission==="granted"){
+              const item=payload.new||{};
+              if(!item.scheduled_at||new Date(item.scheduled_at)<=new Date())new Notification(item.title||"New announcement",{body:item.body||"A new announcement was posted."});
             }
           }
         )
