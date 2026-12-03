@@ -93,7 +93,6 @@
     </section>
   </section>
 
-  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script>
     const SUPABASE_URL = "https://rpihduffjazxxgzaalvd.supabase.co";
     const SUPABASE_ANON_KEY = "sb_publishable_PsLg0z4u3y6YHUA20XsB8g_E8zgLQXW";
@@ -107,6 +106,52 @@
 
     let supabase = null;
     let announcementChannel = null;
+    let adminSdkPromise = null;
+
+    function initializeAdminSdk() {
+      if (supabase) return Promise.resolve(supabase);
+      if (adminSdkPromise) return adminSdkPromise;
+
+      adminSdkPromise = new Promise((resolve, reject) => {
+        if (window.supabase && typeof window.supabase.createClient === "function") {
+          supabase = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
+            auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true }
+          });
+          resolve(supabase);
+          return;
+        }
+
+        const script = document.createElement("script");
+        script.src = "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2";
+        script.onload = () => {
+          if (!window.supabase || typeof window.supabase.createClient !== "function") {
+            reject(new Error("Admin login service could not be initialized."));
+            return;
+          }
+          supabase = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
+            auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true }
+          });
+          supabase.auth.getSession().then(({ data }) => {
+            if (data.session) checkAdmin(data.session);
+          }).catch(error => console.error("Could not restore admin session:", error));
+          supabase.auth.onAuthStateChange((_event, session) => {
+            if (session) checkAdmin(session);
+            else {
+              loginPanel.classList.remove("hidden");
+              dashboard.classList.add("hidden");
+            }
+          });
+          resolve(supabase);
+        };
+        script.onerror = () => reject(new Error("Could not load the admin login service. Check your connection and try again."));
+        document.head.appendChild(script);
+      }).catch(error => {
+        adminSdkPromise = null;
+        throw error;
+      });
+
+      return adminSdkPromise;
+    }
 
     function setStatus(element, message) {
       element.textContent = message;
@@ -224,50 +269,33 @@
       }
     }
 
-    document.getElementById("adminToggle").addEventListener("click", () => {
+    document.getElementById("adminToggle").addEventListener("click", async () => {
       if (adminArea.classList.contains("hidden")) {
         showLogin();
         adminArea.scrollIntoView({ behavior: "smooth" });
+        setStatus(loginStatus, "Loading admin login...");
+        try {
+          await initializeAdminSdk();
+          setStatus(loginStatus, "");
+        } catch (error) {
+          setStatus(loginStatus, error.message);
+        }
       } else {
         hideAdmin();
       }
     });
 
-    if (window.supabase && typeof window.supabase.createClient === "function") {
-      supabase = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
-        auth: {
-          persistSession: true,
-          autoRefreshToken: true,
-          detectSessionInUrl: true
-        }
-      });
-
-      supabase.auth.getSession().then(({ data }) => {
-        if (data.session) {
-          checkAdmin(data.session);
-        }
-      }).catch((error) => {
-        console.error("Could not restore admin session:", error);
-      });
-
-      supabase.auth.onAuthStateChange((_event, session) => {
-        if (session) {
-          checkAdmin(session);
-        } else {
-          loginPanel.classList.remove("hidden");
-          dashboard.classList.add("hidden");
-        }
-      });
-    } else {
-      console.error("Supabase admin SDK did not load. Public announcements will still work.");
-    }
 
     document.getElementById("loginForm").addEventListener("submit", async (event) => {
       event.preventDefault();
 
-      if (!supabase) return;
-
       setStatus(loginStatus, "Signing in...");
+      try {
+        await initializeAdminSdk();
+      } catch (error) {
+        setStatus(loginStatus, error.message);
+        return;
+      }
 
       const email = document.getElementById("email").value;
       const password = document.getElementById("password").value;
