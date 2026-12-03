@@ -31,33 +31,65 @@
   </style>
 </head>
 <body>
-  <header><h1>Bingus Dingus</h1><p class="tagline">Welcome to my website!</p></header>
-  <main><h2 class="section-title">Announcements</h2><section id="posts"><div class="empty">Loading announcements...</div></section></main>
-  <footer>Bingus Dingus <button id="adminToggle" type="button">Admin</button></footer>
+  <header>
+    <h1>Bingus Dingus</h1>
+    <p class="tagline">Welcome to my website!</p>
+  </header>
+
+  <main>
+    <h2 class="section-title">Announcements</h2>
+    <section id="posts">
+      <div class="empty">Loading announcements...</div>
+    </section>
+  </main>
+
+  <footer>
+    Bingus Dingus
+    <button id="adminToggle" type="button">Admin</button>
+  </footer>
 
   <section class="admin-wrap hidden" id="adminArea">
     <section class="panel" id="loginPanel">
       <h2>Admin login</h2>
       <form id="loginForm">
-        <label for="email">Email</label><input id="email" type="email" autocomplete="username" required>
-        <label for="password">Password</label><input id="password" type="password" autocomplete="current-password" required>
+        <label for="email">Email</label>
+        <input id="email" type="email" autocomplete="username" required>
+
+        <label for="password">Password</label>
+        <input id="password" type="password" autocomplete="current-password" required>
+
         <button class="action" type="submit">Log in</button>
       </form>
       <div class="status" id="loginStatus"></div>
     </section>
+
     <section id="dashboard" class="hidden">
       <section class="panel">
-        <div class="admin-top"><h2>New announcement</h2><button class="action secondary" id="logoutBtn" type="button">Log out</button></div>
+        <div class="admin-top">
+          <h2>New announcement</h2>
+          <button class="action secondary" id="logoutBtn" type="button">Log out</button>
+        </div>
+
         <form id="postForm">
-          <label for="title">Title</label><input id="title" maxlength="100" required>
-          <label for="body">Message</label><textarea id="body" maxlength="5000" required></textarea>
-          <label for="image">Image (optional)</label><input id="image" type="file" accept="image/png,image/jpeg,image/webp,image/gif">
+          <label for="title">Title</label>
+          <input id="title" maxlength="100" required>
+
+          <label for="body">Message</label>
+          <textarea id="body" maxlength="5000" required></textarea>
+
+          <label for="image">Image (optional)</label>
+          <input id="image" type="file" accept="image/png,image/jpeg,image/webp,image/gif">
+
           <div class="filehint">Maximum image size: 5 MB. JPG, PNG, WEBP or GIF.</div>
           <button class="action" type="submit" id="publishBtn">Publish announcement</button>
         </form>
         <div class="status" id="postStatus"></div>
       </section>
-      <section class="panel"><h2>Published announcements</h2><div id="adminPosts" class="status">Loading...</div></section>
+
+      <section class="panel">
+        <h2>Published announcements</h2>
+        <div id="adminPosts" class="status">Loading...</div>
+      </section>
     </section>
   </section>
 
@@ -65,117 +97,304 @@
   <script>
     const SUPABASE_URL = "https://rpihduffjazxxgzaalvd.supabase.co";
     const SUPABASE_ANON_KEY = "sb_publishable_PsLg0z4u3y6YHUA20XsB8g_E8zgLQXW";
-    const posts=document.getElementById("posts");
-    const adminArea=document.getElementById("adminArea");
-    const loginPanel=document.getElementById("loginPanel");
-    const dashboard=document.getElementById("dashboard");
-    const loginStatus=document.getElementById("loginStatus");
-    const postStatus=document.getElementById("postStatus");
-    let db=null;
 
-    function setStatus(element,message){element.textContent=message;}
-    function showLogin(){adminArea.classList.remove("hidden");loginPanel.classList.remove("hidden");dashboard.classList.add("hidden");}
-    function hideAdmin(){adminArea.classList.add("hidden");}
-    async function checkAdmin(session){
-      if(!session){loginPanel.classList.remove("hidden");dashboard.classList.add("hidden");return;}
-      const {data,error}=await db.from("admin_users").select("user_id").eq("user_id",session.user.id).maybeSingle();
-      if(error||!data){
-        await db.auth.signOut();
-        loginPanel.classList.remove("hidden");dashboard.classList.add("hidden");
-        setStatus(loginStatus,"This account is not an administrator.");
-        return;
-      }
-      loginPanel.classList.add("hidden");dashboard.classList.remove("hidden");loadAdminPosts();
+    const posts = document.getElementById("posts");
+    const adminArea = document.getElementById("adminArea");
+    const loginPanel = document.getElementById("loginPanel");
+    const dashboard = document.getElementById("dashboard");
+    const loginStatus = document.getElementById("loginStatus");
+    const postStatus = document.getElementById("postStatus");
+
+    let supabase = null;
+    let announcementChannel = null;
+
+    function setStatus(element, message) {
+      element.textContent = message;
     }
 
-    async function loadAnnouncements(){
-      if(!db){posts.innerHTML='<div class="empty">Announcements will appear here soon.</div>';return;}
-      const {data,error}=await db.from("announcements").select("id,title,body,image_url,created_at").order("created_at",{ascending:false});
-      if(error){posts.innerHTML='<div class="empty">Could not load announcements right now.</div>';return;}
-      if(!data.length){posts.innerHTML='<div class="empty">Nothing announced yet. Check back soon.</div>';return;}
-      posts.innerHTML="";
-      data.forEach(item=>{
-        const article=document.createElement("article");article.className="post";
-        const title=document.createElement("h3");title.textContent=item.title;
-        const body=document.createElement("p");body.textContent=item.body;
-        article.append(title,body);
-        if(item.image_url){const img=document.createElement("img");img.src=item.image_url;img.alt="Announcement image";img.loading="lazy";article.append(img);}
-        const date=document.createElement("time");date.className="date";date.textContent=new Date(item.created_at).toLocaleString();article.append(date);
+    function showLogin() {
+      adminArea.classList.remove("hidden");
+      loginPanel.classList.remove("hidden");
+      dashboard.classList.add("hidden");
+    }
+
+    function hideAdmin() {
+      adminArea.classList.add("hidden");
+    }
+
+    async function checkAdmin(session) {
+      if (!session) {
+        loginPanel.classList.remove("hidden");
+        dashboard.classList.add("hidden");
+        return;
+      }
+
+      const { data, error } = await supabase
+        .from("admin_users")
+        .select("user_id")
+        .eq("user_id", session.user.id)
+        .maybeSingle();
+
+      if (error || !data) {
+        await supabase.auth.signOut();
+        loginPanel.classList.remove("hidden");
+        dashboard.classList.add("hidden");
+        setStatus(loginStatus, "This account is not an administrator.");
+        return;
+      }
+
+      loginPanel.classList.add("hidden");
+      dashboard.classList.remove("hidden");
+      loadAdminPosts();
+    }
+
+    async function loadAnnouncements() {
+      if (!supabase) {
+        posts.innerHTML = '<div class="empty">Announcements will appear here soon.</div>';
+        return;
+      }
+
+      const { data, error } = await supabase
+        .from("announcements")
+        .select("id,title,body,image_url,created_at")
+        .order("created_at", { ascending: false });
+
+      if (error) {
+        posts.innerHTML = '<div class="empty">Could not load announcements right now.</div>';
+        return;
+      }
+
+      if (!data.length) {
+        posts.innerHTML = '<div class="empty">Nothing announced yet. Check back soon.</div>';
+        return;
+      }
+
+      posts.innerHTML = "";
+
+      data.forEach((announcement) => {
+        const article = document.createElement("article");
+        article.className = "post";
+
+        const title = document.createElement("h3");
+        title.textContent = announcement.title;
+
+        const message = document.createElement("p");
+        message.textContent = announcement.body;
+
+        article.append(title, message);
+
+        if (announcement.image_url) {
+          const image = document.createElement("img");
+          image.src = announcement.image_url;
+          image.alt = "Announcement image";
+          image.loading = "lazy";
+          article.append(image);
+        }
+
+        const date = document.createElement("time");
+        date.className = "date";
+        date.textContent = new Date(announcement.created_at).toLocaleString();
+        article.append(date);
+
         posts.append(article);
       });
     }
 
-    document.getElementById("adminToggle").addEventListener("click",()=>{
-      if(adminArea.classList.contains("hidden")){showLogin();adminArea.scrollIntoView({behavior:"smooth"});}
-      else hideAdmin();
+    document.getElementById("adminToggle").addEventListener("click", () => {
+      if (adminArea.classList.contains("hidden")) {
+        showLogin();
+        adminArea.scrollIntoView({ behavior: "smooth" });
+      } else {
+        hideAdmin();
+      }
     });
 
-    if(!SUPABASE_URL.startsWith("YOUR_")&&!SUPABASE_ANON_KEY.startsWith("YOUR_")){
-      db=window.supabase.createClient(SUPABASE_URL,SUPABASE_ANON_KEY,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}});
-      db.auth.getSession().then(({data})=>{if(data.session)checkAdmin(data.session);});
-      db.auth.onAuthStateChange((_event,session)=>{if(session)checkAdmin(session);else{loginPanel.classList.remove("hidden");dashboard.classList.add("hidden");}});
-    }else{
-      setStatus(loginStatus,"Supabase setup is not finished. Add your project URL and anon key.");
-    }
-
-    document.getElementById("loginForm").addEventListener("submit",async e=>{
-      e.preventDefault();if(!db)return;
-      setStatus(loginStatus,"Signing in...");
-      const {error}=await db.auth.signInWithPassword({email:document.getElementById("email").value,password:document.getElementById("password").value});
-      if(error)setStatus(loginStatus,error.message);
+    supabase = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
+      auth: {
+        persistSession: true,
+        autoRefreshToken: true,
+        detectSessionInUrl: true
+      }
     });
-    document.getElementById("logoutBtn").addEventListener("click",()=>db&&db.auth.signOut());
 
-    document.getElementById("postForm").addEventListener("submit",async e=>{
-      e.preventDefault();if(!db)return;
-      const button=document.getElementById("publishBtn"),file=document.getElementById("image").files[0];
-      if(file&&file.size>5*1024*1024){setStatus(postStatus,"That image is larger than 5 MB.");return;}
-      button.disabled=true;setStatus(postStatus,"Publishing...");
-      try{
-        let image_url=null;
-        if(file){
-          const ext=file.name.split(".").pop().toLowerCase().replace(/[^a-z0-9]/g,"")||"jpg";
-          const path=crypto.randomUUID()+"."+ext;
-          const {error:uploadError}=await db.storage.from("announcements").upload(path,file,{upsert:false,contentType:file.type});
-          if(uploadError)throw uploadError;
-          image_url=db.storage.from("announcements").getPublicUrl(path).data.publicUrl;
+    supabase.auth.getSession().then(({ data }) => {
+      if (data.session) {
+        checkAdmin(data.session);
+      }
+    });
+
+    supabase.auth.onAuthStateChange((_event, session) => {
+      if (session) {
+        checkAdmin(session);
+      } else {
+        loginPanel.classList.remove("hidden");
+        dashboard.classList.add("hidden");
+      }
+    });
+
+    document.getElementById("loginForm").addEventListener("submit", async (event) => {
+      event.preventDefault();
+
+      if (!supabase) return;
+
+      setStatus(loginStatus, "Signing in...");
+
+      const email = document.getElementById("email").value;
+      const password = document.getElementById("password").value;
+
+      const { error } = await supabase.auth.signInWithPassword({ email, password });
+
+      if (error) {
+        setStatus(loginStatus, error.message);
+      }
+    });
+
+    document.getElementById("logoutBtn").addEventListener("click", () => {
+      if (supabase) {
+        supabase.auth.signOut();
+      }
+    });
+
+    document.getElementById("postForm").addEventListener("submit", async (event) => {
+      event.preventDefault();
+
+      if (!supabase) return;
+
+      const publishButton = document.getElementById("publishBtn");
+      const imageFile = document.getElementById("image").files[0];
+
+      if (imageFile && imageFile.size > 5 * 1024 * 1024) {
+        setStatus(postStatus, "That image is larger than 5 MB.");
+        return;
+      }
+
+      publishButton.disabled = true;
+      setStatus(postStatus, "Publishing...");
+
+      try {
+        let imageUrl = null;
+
+        if (imageFile) {
+          const extension = imageFile.name
+            .split(".")
+            .pop()
+            .toLowerCase()
+            .replace(/[^a-z0-9]/g, "") || "jpg";
+
+          const fileName = crypto.randomUUID() + "." + extension;
+
+          const { error: uploadError } = await supabase.storage
+            .from("announcements")
+            .upload(fileName, imageFile, {
+              upsert: false,
+              contentType: imageFile.type
+            });
+
+          if (uploadError) throw uploadError;
+
+          imageUrl = supabase.storage
+            .from("announcements")
+            .getPublicUrl(fileName).data.publicUrl;
         }
-        const {error}=await db.from("announcements").insert({title:document.getElementById("title").value.trim(),body:document.getElementById("body").value.trim(),image_url});
-        if(error)throw error;
-        e.target.reset();setStatus(postStatus,"Announcement published.");loadAnnouncements();loadAdminPosts();
-      }catch(err){setStatus(postStatus,err.message||"Could not publish announcement.");}
-      finally{button.disabled=false;}
+
+        const title = document.getElementById("title").value.trim();
+        const message = document.getElementById("body").value.trim();
+
+        const { error } = await supabase
+          .from("announcements")
+          .insert({ title, body: message, image_url: imageUrl });
+
+        if (error) throw error;
+
+        event.target.reset();
+        setStatus(postStatus, "Announcement published.");
+        loadAnnouncements();
+        loadAdminPosts();
+      } catch (error) {
+        setStatus(postStatus, error.message || "Could not publish announcement.");
+      } finally {
+        publishButton.disabled = false;
+      }
     });
 
-    async function loadAdminPosts(){
-      if(!db)return;
-      const box=document.getElementById("adminPosts");
-      const {data,error}=await db.from("announcements").select("id,title,created_at").order("created_at",{ascending:false});
-      if(error){box.textContent=error.message;return;}
-      box.innerHTML="";
-      if(!data.length){box.textContent="No announcements have been published.";return;}
-      data.forEach(item=>{
-        const row=document.createElement("div");row.className="postrow";
-        const info=document.createElement("div"),title=document.createElement("strong"),date=document.createElement("small"),del=document.createElement("button");
-        title.textContent=item.title;date.textContent=new Date(item.created_at).toLocaleString();info.append(title,date);
-        del.textContent="Delete";del.className="action danger";del.addEventListener("click",async()=>{
-          if(!confirm("Delete this announcement?"))return;
-          const {error}=await db.from("announcements").delete().eq("id",item.id);
-          if(error)alert(error.message);else{loadAdminPosts();loadAnnouncements();}
+    async function loadAdminPosts() {
+      if (!supabase) return;
+
+      const postList = document.getElementById("adminPosts");
+
+      const { data, error } = await supabase
+        .from("announcements")
+        .select("id,title,created_at")
+        .order("created_at", { ascending: false });
+
+      if (error) {
+        postList.textContent = error.message;
+        return;
+      }
+
+      postList.innerHTML = "";
+
+      if (!data.length) {
+        postList.textContent = "No announcements have been published.";
+        return;
+      }
+
+      data.forEach((announcement) => {
+        const row = document.createElement("div");
+        row.className = "postrow";
+
+        const info = document.createElement("div");
+        const title = document.createElement("strong");
+        const date = document.createElement("small");
+        const deleteButton = document.createElement("button");
+
+        title.textContent = announcement.title;
+        date.textContent = new Date(announcement.created_at).toLocaleString();
+        info.append(title, date);
+
+        deleteButton.textContent = "Delete";
+        deleteButton.className = "action danger";
+
+        deleteButton.addEventListener("click", async () => {
+          if (!confirm("Delete this announcement?")) return;
+
+          const { error: deleteError } = await supabase
+            .from("announcements")
+            .delete()
+            .eq("id", announcement.id);
+
+          if (deleteError) {
+            alert(deleteError.message);
+          } else {
+            loadAdminPosts();
+            loadAnnouncements();
+          }
         });
-        row.append(info,del);box.append(row);
+
+        row.append(info, deleteButton);
+        postList.append(row);
       });
     }
-    let announcementChannel=null;
-    function startAnnouncementUpdates(){
-      if(!db||announcementChannel)return;
-      announcementChannel=db.channel("public-announcements-live")
-        .on("postgres_changes",{event:"*",schema:"public",table:"announcements"},()=>{
-          loadAnnouncements();
-          if(!dashboard.classList.contains("hidden"))loadAdminPosts();
-        })
+
+    function startAnnouncementUpdates() {
+      if (!supabase || announcementChannel) return;
+
+      announcementChannel = supabase
+        .channel("public-announcements-live")
+        .on(
+          "postgres_changes",
+          { event: "*", schema: "public", table: "announcements" },
+          () => {
+            loadAnnouncements();
+
+            if (!dashboard.classList.contains("hidden")) {
+              loadAdminPosts();
+            }
+          }
+        )
         .subscribe();
     }
+
     loadAnnouncements();
     startAnnouncementUpdates();
   </script>
