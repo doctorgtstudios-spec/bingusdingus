@@ -122,10 +122,10 @@
         }
 
         const script = document.createElement("script");
-        script.src = "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2";
+        script.src = "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js";
         script.onload = () => {
           if (!window.supabase || typeof window.supabase.createClient !== "function") {
-            reject(new Error("Admin login service could not be initialized."));
+            reject(new Error("Supabase loaded, but its browser client was not found. Please refresh and try again."));
             return;
           }
           supabase = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
