@@ -108,32 +108,28 @@
     let announcementChannel = null;
     let adminSdkPromise = null;
 
-    function initializeAdminSdk() {
-      if (supabase) return Promise.resolve(supabase);
+    async function initializeAdminSdk() {
+      if (supabase) return supabase;
       if (adminSdkPromise) return adminSdkPromise;
 
-      adminSdkPromise = new Promise((resolve, reject) => {
-        if (window.supabase && typeof window.supabase.createClient === "function") {
-          supabase = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
-            auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true }
-          });
-          resolve(supabase);
-          return;
-        }
-
-        const script = document.createElement("script");
-        script.src = "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js";
-        script.onload = () => {
-          if (!window.supabase || typeof window.supabase.createClient !== "function") {
-            reject(new Error("Supabase loaded, but its browser client was not found. Please refresh and try again."));
-            return;
+      adminSdkPromise = import("https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm")
+        .then((supabaseModule) => {
+          if (typeof supabaseModule.createClient !== "function") {
+            throw new Error("The Supabase module loaded, but createClient was missing.");
           }
-          supabase = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
-            auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true }
+
+          supabase = supabaseModule.createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
+            auth: {
+              persistSession: true,
+              autoRefreshToken: true,
+              detectSessionInUrl: true
+            }
           });
+
           supabase.auth.getSession().then(({ data }) => {
             if (data.session) checkAdmin(data.session);
           }).catch(error => console.error("Could not restore admin session:", error));
+
           supabase.auth.onAuthStateChange((_event, session) => {
             if (session) checkAdmin(session);
             else {
@@ -141,14 +137,14 @@
               dashboard.classList.add("hidden");
             }
           });
-          resolve(supabase);
-        };
-        script.onerror = () => reject(new Error("Could not load the admin login service. Check your connection and try again."));
-        document.head.appendChild(script);
-      }).catch(error => {
-        adminSdkPromise = null;
-        throw error;
-      });
+
+          return supabase;
+        })
+        .catch((error) => {
+          adminSdkPromise = null;
+          console.error("Supabase module import failed:", error);
+          throw new Error("Could not load Supabase for admin login: " + (error.message || "unknown error"));
+        });
 
       return adminSdkPromise;
     }
