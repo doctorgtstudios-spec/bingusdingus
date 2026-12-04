@@ -400,10 +400,8 @@
       const activityText = document.getElementById("discordActivity");
       const avatar = document.getElementById("discordAvatar");
       const statusDot = document.getElementById("discordStatusDot");
-      const profileLink = document.getElementById("discordLink");
         const user = data.discord_user || {};
         name.textContent = user.global_name || user.display_name || user.username || "Discord user";
-        profileLink.href = "https://discord.com/users/" + DISCORD_USER_ID;
         if (user.avatar) {
           const format = user.avatar.startsWith("a_") ? "gif" : "png";
           avatar.src = "https://cdn.discordapp.com/avatars/" + DISCORD_USER_ID + "/" + user.avatar + "." + format + "?size=256";
