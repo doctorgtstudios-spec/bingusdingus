@@ -651,9 +651,12 @@
     let activeSiteEvent="off";
     let tornadoTimer=null;
     let tornadoLayer=null;
+    let tornadoFrame=null;
     function clearTornado(){
       if(tornadoTimer)clearTimeout(tornadoTimer);
       tornadoTimer=null;
+      if(tornadoFrame)cancelAnimationFrame(tornadoFrame);
+      tornadoFrame=null;
       if(tornadoLayer)tornadoLayer.remove();
       tornadoLayer=null;
     }
@@ -671,20 +674,35 @@
         tornadoLayer.dataset.eventId=String(event.id||"");
         tornadoLayer.setAttribute("aria-hidden","true");
         const count=96;
+        const cubes=[];
         for(let i=0;i<count;i++){
           const icon=document.createElement("img");
           icon.src="/cat-icon.svg";
           icon.alt="";
           icon.className="tornado-icon";
-          const size=18+Math.random()*34;
-          icon.style.setProperty("--x",(2+Math.random()*96)+"%");
-          icon.style.setProperty("--y",(3+Math.random()*94)+"%");
-          icon.style.setProperty("--size",size+"px");
-          icon.style.setProperty("--delay",(Math.random()*-4)+"s");
-          icon.style.setProperty("--duration",(1.8+Math.random()*3)+"s");
+          const size=18+Math.random()*30;
+          const cube={el:icon,size,x:Math.random()*Math.max(1,innerWidth-size),y:Math.random()*Math.max(1,innerHeight-size),vx:(Math.random()<.5?-1:1)*(1.2+Math.random()*2.4),vy:(Math.random()<.5?-1:1)*(1.2+Math.random()*2.4)};
+          icon.style.width=size+"px";
+          icon.style.height=size+"px";
           tornadoLayer.append(icon);
+          cubes.push(cube);
         }
         document.body.append(tornadoLayer);
+        const bounce=()=>{
+          if(!tornadoLayer||activeSiteEvent!=="tornado")return;
+          const maxX=innerWidth,maxY=innerHeight;
+          for(const cube of cubes){
+            cube.x+=cube.vx;
+            cube.y+=cube.vy;
+            if(cube.x<=0){cube.x=0;cube.vx=Math.abs(cube.vx);}
+            else if(cube.x+cube.size>=maxX){cube.x=Math.max(0,maxX-cube.size);cube.vx=-Math.abs(cube.vx);}
+            if(cube.y<=0){cube.y=0;cube.vy=Math.abs(cube.vy);}
+            else if(cube.y+cube.size>=maxY){cube.y=Math.max(0,maxY-cube.size);cube.vy=-Math.abs(cube.vy);}
+            cube.el.style.transform="translate3d("+cube.x+"px,"+cube.y+"px,0)";
+          }
+          tornadoFrame=requestAnimationFrame(bounce);
+        };
+        tornadoFrame=requestAnimationFrame(bounce);
       }else if(event.mode!=="tornado"){clearTornado();}
     }
     async function loadSiteEvent(){
