@@ -805,7 +805,8 @@
         const parsed=new URL(value);
         if(parsed.protocol!=="https:"||parsed.hostname!=="rpihduffjazxxgzaalvd.supabase.co")return;
         const fontUrl=parsed.href+(parsed.search?"&":"?")+"v="+Date.now();
-        style.textContent='@font-face{font-family:"BingusCustomFont";src:url("'+fontUrl+'") format("truetype");font-style:normal;font-weight:400;font-display:swap}body{font-family:"BingusCustomFont",Arial,Helvetica,sans-serif}';
+        style.textContent='@font-face{font-family:"BingusCustomFont";src:url("'+fontUrl+'") format("truetype");font-style:normal;font-weight:100 900;font-display:swap}body,body *{font-family:"BingusCustomFont",Arial,Helvetica,sans-serif!important}';
+        document.fonts.load('16px "BingusCustomFont"').then(loaded=>{if(!loaded.length)console.warn("Custom font did not load.");}).catch(error=>console.warn("Custom font could not be decoded:",error));
       }catch(e){console.warn("Invalid custom font URL:",e);}
     }
 
