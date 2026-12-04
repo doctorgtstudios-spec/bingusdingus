@@ -666,6 +666,7 @@
       if(!event||!event.mode)event={mode:"off"};
       activeSiteEvent=event.mode;
       document.body.classList.toggle("rainbow-event",event.mode==="rainbow");
+      document.documentElement.classList.toggle("rainbow-event",event.mode==="rainbow");
       if(event.mode==="tornado"){
         if(tornadoLayer&&tornadoLayer.dataset.eventId===String(event.id))return;
         clearTornado();
