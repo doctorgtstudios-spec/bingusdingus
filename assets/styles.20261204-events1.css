@@ -149,8 +149,7 @@
 .event-control .admin-button-row{margin:0;flex-shrink:0}
 .event-control .action{margin:0}
 .favicon-tornado{position:fixed;inset:0;z-index:9998;pointer-events:none;overflow:hidden}
-.tornado-icon{position:absolute;left:var(--x);top:var(--y);width:var(--size);height:var(--size);object-fit:contain;animation:tornadoSpin var(--duration) linear var(--delay) infinite;will-change:transform}
-@keyframes tornadoSpin{0%{transform:translate(-50%,-50%) rotate(0deg) scale(.65);opacity:0}12%{opacity:.95}50%{transform:translate(-50%,-50%) rotate(180deg) scale(1.08)}88%{opacity:.95}100%{transform:translate(-50%,-50%) rotate(360deg) scale(.65);opacity:0}}12%{opacity:.95}50%{transform:rotate(calc(var(--angle) + 180deg)) translateX(calc(var(--radius)*.58)) rotate(360deg) scale(1.05)}88%{opacity:.95}100%{transform:rotate(calc(var(--angle) + 360deg)) translateX(var(--radius)) rotate(720deg) scale(.65);opacity:0}}
+.tornado-icon{position:absolute;left:0;top:0;display:block;object-fit:contain;will-change:transform;pointer-events:none}
 body.rainbow-event{animation:siteRainbow 7s linear infinite}
 @keyframes siteRainbow{from{filter:hue-rotate(0deg)}to{filter:hue-rotate(360deg)}}
 @media(max-width:600px){.event-control{align-items:flex-start;flex-direction:column}.event-control .admin-button-row{width:100%}.event-control .admin-button-row .action{flex:1}}
