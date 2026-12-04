@@ -966,3 +966,11 @@ button:disabled{opacity:.55;cursor:not-allowed}
 .stuff-file-actions .action{min-width:100px;text-align:center;text-decoration:none}
 .stuff-upload-panel{margin-top:24px}
 @media(max-width:600px){#stuffTabPanel{padding:0 14px}.stuff-files{grid-template-columns:minmax(0,1fr)}.stuff-file-top{flex-wrap:wrap}}
+
+
+/* Click/touch reliability: keep decorative layers behind the actual interface. */
+#snowCanvas{z-index:0!important;pointer-events:none!important}
+header,main,footer,.admin-wrap{position:relative;z-index:1}
+#customCursor,.bouncing-cat-cubes,.bouncing-cat-cube{pointer-events:none!important}
+button,.action,a,[role="button"],input,select,textarea,summary{pointer-events:auto!important;touch-action:manipulation}
+.content-tabs,.content-tab-panel,.admin-wrap,.admin-wrap *{pointer-events:auto}
