@@ -187,3 +187,5 @@ body{background:var(--bd-site-bg,#101010)}
 #siteAccentColor,#siteBackgroundColor{width:64px;height:38px;padding:3px}
 #templateSelect,#visitorTheme{width:100%;margin:7px 0 12px}
 @media(max-width:600px){.polls-section{padding:0 14px}.poll-card{padding:14px}}
+
+.visitor-theme-control{max-width:900px;margin:18px auto 8px;padding:0 20px;display:flex;align-items:center;justify-content:flex-end;gap:9px;color:#aaa;font-size:12px}.visitor-theme-control select{max-width:180px;margin:0}@media(max-width:600px){.visitor-theme-control{padding:0 14px}}
