@@ -674,7 +674,7 @@
         if(!r.ok)return;
         const rows=await r.json();wrap.innerHTML="";
         settings.forEach(key=>{
-          const value=rows.find(row=>row.setting_key===key)?.setting_value||"";
+          const value=rows.find(row=>row.setting_key===key)?.setting_value||(key==="social_youtube"?"https://www.youtube.com/@63FDD":"");
           if(!value)return;
           try{
             const url=new URL(value);
@@ -692,7 +692,7 @@
       const ids=["githubUrl","youtubeUrl","tiktokUrl"];
       const {data,error}=await supabase.from("site_settings").select("setting_key,setting_value").in("setting_key",keys);
       if(error)return;
-      ids.forEach((id,index)=>{const row=(data||[]).find(item=>item.setting_key===keys[index]);document.getElementById(id).value=row?.setting_value||"";});
+      ids.forEach((id,index)=>{const row=(data||[]).find(item=>item.setting_key===keys[index]);document.getElementById(id).value=row?.setting_value||(keys[index]==="social_youtube"?"https://www.youtube.com/@63FDD":"");});
     }
     document.getElementById("saveSocialsBtn").addEventListener("click",async()=>{
       if(!supabase)return;
