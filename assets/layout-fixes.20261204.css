@@ -45,3 +45,10 @@ dialog[open]{margin:auto}
  .action,.reaction-btn,.share-btn,.gif-provider-tabs button,.gif-view-tabs button{min-height:44px}
  .gif-picker-favorite{min-height:32px}
 }
+
+
+/* Hard fix for invisible decorative overlays intercepting tab/control input. */
+#snowCanvas{display:none!important;pointer-events:none!important}
+#customCursor,.bouncing-cat-cubes,.bouncing-cat-cube{pointer-events:none!important}
+header,main,footer,.admin-wrap{position:relative;z-index:2}
+.content-tabs,.content-tabs button,.content-tab-panel,.admin-wrap,.admin-wrap button{pointer-events:auto!important}
