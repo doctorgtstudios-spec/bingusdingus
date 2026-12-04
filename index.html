@@ -447,7 +447,7 @@
       const hours=Math.floor(seconds/3600),minutes=Math.floor((seconds%3600)/60);
       el.textContent=el.dataset.baseText+" · "+(hours?hours+"h "+minutes+"m":minutes+"m");
     }
-    function renderDiscordPresence(data) {
+    let discordStatusSince=null;\n    let discordStatusValue="";\n    function renderDiscordPresence(data) {
       const name = document.getElementById("discordName");
       const statusText = document.getElementById("discordStatus");
       const activityText = document.getElementById("discordActivity");
@@ -467,7 +467,7 @@
         const status = data.discord_status || "offline";
         statusDot.className = "discord-status-dot " + (["online","idle","dnd"].includes(status) ? status : "offline");
         const labels = { online: "Online", idle: "Idle", dnd: "Do Not Disturb", offline: "Offline" };
-        statusText.textContent = labels[status] || "Offline";
+        statusText.textContent = labels[status] || "Offline";\n        if(status!==discordStatusValue){discordStatusValue=status;discordStatusSince=["online","idle","dnd"].includes(status)?Date.now():null;}\n        if(discordStatusSince){const mins=Math.floor((Date.now()-discordStatusSince)/60000);statusText.textContent+=" · "+(mins<60?mins+"m":Math.floor(mins/60)+"h "+mins%60+"m");}
         const game = (data.activities || []).find(item => item.type === 0);
         const custom = (data.activities || []).find(item =>
           item.type === 4 && item.state &&
@@ -1301,7 +1301,7 @@
         .subscribe();
     }
 
-    document.getElementById("announcementSearch").addEventListener("input",e=>{searchQuery=e.target.value.trim().toLowerCase();loadAnnouncements();});
+    setInterval(()=>{if(discordStatusSince){const mins=Math.floor((Date.now()-discordStatusSince)/60000);const labels={online:"Online",idle:"Idle",dnd:"Do Not Disturb"};document.getElementById("discordStatus").textContent=labels[discordStatusValue]+" · "+(mins<60?mins+"m":Math.floor(mins/60)+"h "+mins%60+"m");}},60000);\n    document.getElementById("announcementSearch").addEventListener("input",e=>{searchQuery=e.target.value.trim().toLowerCase();loadAnnouncements();});
     document.getElementById("categoryFilter").addEventListener("change",e=>{selectedCategory=e.target.value;loadAnnouncements();});
     document.getElementById("previewBtn").addEventListener("click",()=>{
       document.getElementById("previewTitle").textContent=document.getElementById("title").value.trim()||"Untitled announcement";
