@@ -163,3 +163,26 @@ CREATE POLICY "Admins manage maintenance setting" ON public.site_settings
   FOR ALL TO authenticated
   USING (EXISTS (SELECT 1 FROM public.admin_users a WHERE a.user_id = auth.uid()))
   WITH CHECK (EXISTS (SELECT 1 FROM public.admin_users a WHERE a.user_id = auth.uid()));
+
+
+-- Read-only security audit output. Review these result sets after the migration:
+-- 1) Every public/storage table and whether RLS is enabled.
+SELECT n.nspname AS schema_name, c.relname AS table_name,
+       c.relrowsecurity AS rls_enabled, c.relforcerowsecurity AS force_rls
+FROM pg_class c
+JOIN pg_namespace n ON n.oid = c.relnamespace
+WHERE c.relkind = 'r' AND n.nspname IN ('public','storage')
+ORDER BY n.nspname, c.relname;
+
+-- 2) Active row-level security policies, including their roles and predicates.
+SELECT schemaname, tablename, policyname, roles, cmd, qual, with_check
+FROM pg_policies
+WHERE schemaname IN ('public','storage')
+ORDER BY schemaname, tablename, policyname;
+
+-- 3) Direct table privileges granted to public browser roles.
+SELECT table_schema, table_name, grantee, privilege_type
+FROM information_schema.role_table_grants
+WHERE table_schema IN ('public','storage')
+  AND grantee IN ('anon','authenticated')
+ORDER BY table_schema, table_name, grantee, privilege_type;
