@@ -1013,7 +1013,14 @@
         setStatus(loginStatus, "Loading admin login...");
         try {
           await initializeAdminSdk();
-          setStatus(loginStatus, "");
+          const { data: sessionData, error: sessionError } = await supabase.auth.getSession();
+          if (sessionError) throw sessionError;
+          if (sessionData.session) {
+            await checkAdmin(sessionData.session);
+          } else {
+            showLogin();
+            setStatus(loginStatus, "");
+          }
         } catch (error) {
           setStatus(loginStatus, error.message);
         }
