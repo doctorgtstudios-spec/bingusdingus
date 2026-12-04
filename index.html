@@ -873,9 +873,10 @@
       if(!append){announcementPage=0;announcementHasMore=true;posts.innerHTML='<div class="empty">Loading announcements...</div>';}
       loadMore.disabled=true;loadMore.classList.add("hidden");
       try {
-        const from=announcementPage*ANNOUNCEMENTS_PER_PAGE;
+        const pageSize=(searchQuery||selectedCategory)?1000:ANNOUNCEMENTS_PER_PAGE;
+        const from=announcementPage*pageSize;
         const url = SUPABASE_URL +
-          "/rest/v1/announcements?select=id,title,body,image_url,media_urls,is_pinned,scheduled_at,created_at,category&or=(scheduled_at.is.null,scheduled_at.lte." + encodeURIComponent(new Date().toISOString()) + ")&order=is_pinned.desc,created_at.desc&limit="+ANNOUNCEMENTS_PER_PAGE+"&offset="+from+"&apikey=" +
+          "/rest/v1/announcements?select=id,title,body,image_url,media_urls,is_pinned,scheduled_at,created_at,category&or=(scheduled_at.is.null,scheduled_at.lte." + encodeURIComponent(new Date().toISOString()) + ")&order=is_pinned.desc,created_at.desc&limit="+pageSize+"&offset="+from+"&apikey=" +
           encodeURIComponent(SUPABASE_ANON_KEY);
         const controller = new AbortController();
         const timeout = setTimeout(() => controller.abort(), 15000);
@@ -906,7 +907,7 @@
           posts.innerHTML = '<div class="empty">Nothing announced yet. Check back soon.</div>';
           return;
         }
-        announcementHasMore=data.length===ANNOUNCEMENTS_PER_PAGE;
+        announcementHasMore=data.length===pageSize;
         if(!append)posts.innerHTML = "";
         const visibleAnnouncements = data.filter(a => (!searchQuery || (a.title+" "+a.body).toLowerCase().includes(searchQuery)) && (!selectedCategory || (a.category||"General")===selectedCategory));
         const visibleIds = visibleAnnouncements.map(a => a.id);
