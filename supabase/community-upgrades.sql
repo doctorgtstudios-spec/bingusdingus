@@ -308,7 +308,7 @@ SECURITY DEFINER
 SET search_path=public,pg_temp
 AS $function$
 DECLARE removed_count INTEGER;
-DECLARE age_days INTEGER := LEAST(GREATEST(COALESCE(p_older_than_days,30),1),3650);
+  age_days INTEGER := LEAST(GREATEST(COALESCE(p_older_than_days,30),1),3650);
 BEGIN
   IF NOT EXISTS (SELECT 1 FROM public.admin_users a WHERE a.user_id=auth.uid()) THEN
     RAISE EXCEPTION 'Admin access required' USING ERRCODE='42501';
