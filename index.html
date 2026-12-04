@@ -20,7 +20,7 @@
   <link rel="canonical" href="https://bingusdingus.pages.dev/">
   <link rel="icon" type="image/svg+xml" href="/cat-icon.svg">
   <title>Bingus Dingus</title>
-  <link rel="stylesheet" href="/assets/styles.20261204-bouncing-cats.css">
+  <link rel="stylesheet" href="/assets/styles.20261204-notifications.css">
 </head>
 <body>
   <canvas id="snowCanvas" aria-hidden="true"></canvas>
@@ -61,6 +61,7 @@
         <option>General</option><option>Updates</option><option>Projects</option><option>News</option>
       </select>
     </div>
+    <div class="notification-optin"><button id="notificationToggle" class="action secondary" type="button">Enable notifications</button><span id="notificationStatus" role="status" aria-live="polite">Get a browser notification when a new announcement is posted.</span></div>
     <div id="maintenanceNotice" class="maintenance-notice hidden">The website is currently undergoing maintenance. Please check back soon.</div>
     <section id="posts">
       <div class="empty">Loading announcements...</div>
@@ -130,6 +131,6 @@
     </section>
   </section>
 
-  <script src="/assets/app.20261204-bouncing-cats.js" defer></script>
+  <script src="/assets/app.20261204-notifications.js" defer></script>
 </body>
 </html>
