@@ -1430,14 +1430,12 @@
         let subscription=await registration.pushManager.getSubscription();
         if(!subscription)subscription=await registration.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:pushKeyBytes(PUSH_VAPID_PUBLIC_KEY)});
         const details=subscription.toJSON();
-        const {error:removeError}=await supabase.from("push_subscriptions").delete().eq("visitor_id",visitorId);
-        if(removeError)throw removeError;
-        const {error:saveError}=await supabase.from("push_subscriptions").insert({
+        const {error:saveError}=await supabase.from("push_subscriptions").upsert({
           visitor_id:visitorId,
           endpoint:details.endpoint,
           p256dh:details.keys.p256dh,
           auth:details.keys.auth
-        });
+        },{onConflict:"endpoint",ignoreDuplicates:true});
         if(saveError)throw saveError;
         button.textContent="Notifications enabled";
         status.textContent="Background notifications are enabled on this device.";
