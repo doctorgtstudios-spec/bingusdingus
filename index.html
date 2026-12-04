@@ -75,7 +75,7 @@
   <link rel="canonical" href="https://bingusdingus.pages.dev/">
   <link rel="icon" type="image/svg+xml" href="/cat-icon.svg">
   <title>Bingus Dingus</title>
-  <link rel="stylesheet" href="/assets/styles.20261204-community4.css">
+  <link rel="stylesheet" href="/assets/styles.20261204-community5.css">
 </head>
 <body>
   <div id="maintenanceGate" role="alert">Under maintenance</div>
@@ -120,7 +120,22 @@
           <option value="">All categories</option><option>General</option><option>Updates</option><option>Projects</option><option>News</option>
         </select>
       </div>
-      <div class="notification-optin"><button id="notificationToggle" class="action secondary" type="button">Enable notifications</button><span id="notificationStatus" role="status" aria-live="polite">Get a browser notification when a new announcement is posted.</span></div>
+      <div class="notification-optin"><button id="notificationToggle" class="action secondary" type="button">Enable notifications</button><span id="notificationStatus" role="status" aria-live="polite">Get alerts even when this website is closed.</span></div>
+      <section id="notificationPreferences" class="notification-preferences" aria-label="Notification preferences">
+        <div class="notification-preference-top"><strong>Notification preferences</strong><span>Choose what reaches this device.</span></div>
+        <div class="notification-preference-types">
+          <label><input id="notifyAnnouncements" type="checkbox" checked> Announcements</label>
+          <label><input id="notifyPolls" type="checkbox" checked> New polls</label>
+        </div>
+        <div class="notification-categories-label">Announcement categories</div>
+        <div class="notification-categories">
+          <label><input id="notifyCategoryGeneral" type="checkbox" checked> General</label>
+          <label><input id="notifyCategoryUpdates" type="checkbox" checked> Updates</label>
+          <label><input id="notifyCategoryProjects" type="checkbox" checked> Projects</label>
+          <label><input id="notifyCategoryNews" type="checkbox" checked> News</label>
+        </div>
+        <div id="notificationPreferencesStatus" class="notification-preferences-status" role="status" aria-live="polite">All notification types are enabled by default.</div>
+      </section>
       <section id="posts"><div class="empty">Loading announcements...</div></section>
       <div class="load-more-wrap"><button id="loadMoreBtn" class="action secondary hidden" type="button">Load older announcements</button></div>
       <section class="panel community-suggestion-panel" id="communitySuggestionPanel">
@@ -188,7 +203,7 @@
           <label for="image">Images, videos or audio (optional)</label><input id="image" type="file" multiple accept="image/*,video/*,audio/*">
           <label for="scheduleAt">Publish at (optional)</label><input id="scheduleAt" type="datetime-local">
           <label for="expiresAt">Expire at (optional)</label><input id="expiresAt" type="datetime-local">
-          <div class="admin-button-row secondary-actions"><button class="action secondary" type="button" id="saveDraftBtn">Save draft</button><button class="action secondary" type="button" id="loadDraftBtn">Load latest draft</button><button class="action secondary" type="button" id="previewBtn">Preview</button></div>
+          <div class="admin-button-row secondary-actions"><button class="action secondary" type="button" id="saveDraftBtn">Save draft</button><button class="action secondary" type="button" id="loadDraftBtn">Load latest draft</button><button class="action secondary" type="button" id="previewBtn">Preview</button></div><div id="autosaveStatus" class="autosave-status" role="status" aria-live="polite">Draft autosave is on for this browser.</div>
           <div class="admin-button-row primary-actions"><button class="action" type="submit" id="publishBtn">Publish announcement</button><button class="action secondary hidden" type="button" id="cancelEditBtn">Cancel edit</button></div>
           <input id="editingId" type="hidden">
         </form><div class="status" id="postStatus"></div>
@@ -214,6 +229,6 @@
     </section>
   </section>
 
-  <script src="/assets/app.20261204-community6.js" defer></script>
+  <script src="/assets/app.20261204-community9.js" defer></script>
 </body>
 </html>
