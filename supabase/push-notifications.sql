@@ -8,7 +8,7 @@ CREATE TABLE IF NOT EXISTS public.push_subscriptions (
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 ALTER TABLE public.push_subscriptions ENABLE ROW LEVEL SECURITY;
-GRANT INSERT, DELETE ON public.push_subscriptions TO anon, authenticated;
+GRANT INSERT ON public.push_subscriptions TO anon, authenticated;
 DROP POLICY IF EXISTS "Visitors register push subscriptions" ON public.push_subscriptions;
 CREATE POLICY "Visitors register push subscriptions"
 ON public.push_subscriptions FOR INSERT TO anon, authenticated
@@ -17,7 +17,3 @@ WITH CHECK (
   AND char_length(p256dh) BETWEEN 1 AND 200
   AND char_length(auth) BETWEEN 1 AND 200
 );
-DROP POLICY IF EXISTS "Visitors remove their push subscriptions" ON public.push_subscriptions;
-CREATE POLICY "Visitors remove their push subscriptions"
-ON public.push_subscriptions FOR DELETE TO anon, authenticated
-USING (visitor_id = current_setting('request.headers', true)::json->>'x-bd-visitor-id');
