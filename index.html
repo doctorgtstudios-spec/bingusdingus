@@ -710,8 +710,12 @@
       } catch(e){if(refreshCount)document.getElementById("visitorCount").textContent="—";console.warn("Visitor counter unavailable",e);}
     }
     trackVisit(true);
-    setInterval(()=>trackVisit(false),60000);
-    setInterval(()=>trackVisit(true),300000);
+    let lastVisitorCountRefresh=Date.now();
+    setInterval(()=>{
+      const refreshCount=Date.now()-lastVisitorCountRefresh>=300000;
+      if(refreshCount)lastVisitorCountRefresh=Date.now();
+      trackVisit(refreshCount);
+    },60000);
 
     // Online member presence: each browser refreshes its heartbeat, and stale
     // heartbeats expire from the count automatically.
