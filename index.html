@@ -1003,6 +1003,10 @@
           share.addEventListener("click",async()=>{const u=new URL(location.href);u.searchParams.set("announcement",announcement.id);try{await navigator.clipboard.writeText(u.href);share.textContent="Copied";}catch{share.textContent="Copy unavailable";}setTimeout(()=>share.textContent="Share",1500);});
           tools.append(react,count,share);article.append(tools);refreshLikes();
           article.dataset.announcementId=announcement.id;
+          const READ_IDS_KEY="bd_read_ids";
+          const readIds=new Set(JSON.parse(localStorage.getItem(READ_IDS_KEY)||"[]").map(String));
+          if(readIds.has(String(announcement.id)))article.classList.add("read");
+          article.addEventListener("click",()=>{readIds.add(String(announcement.id));localStorage.setItem(READ_IDS_KEY,JSON.stringify([...readIds]));article.classList.add("read");},{once:true});
           const date = document.createElement("time");
           date.className = "date";
           date.textContent = new Date(announcement.created_at).toLocaleString();
@@ -1114,6 +1118,7 @@
       }
 
       publishButton.disabled = true;
+      publishButton.textContent="Publishing...";
       setStatus(postStatus, "Publishing...");
 
       try {
@@ -1153,6 +1158,7 @@
         setStatus(postStatus, error.message || "Could not publish announcement.");
       } finally {
         publishButton.disabled = false;
+        publishButton.textContent=document.getElementById("editingId").value?"Save changes":"Publish announcement";
       }
     });
 
@@ -1163,7 +1169,7 @@
 
       const { data, error } = await supabase
         .from("announcements")
-        .select("id,title,body,category,created_at,is_pinned,scheduled_at")
+        .select("id,title,body,category,created_at,is_pinned,scheduled_at,expires_at")
         .order("created_at", { ascending: false });
 
       if (error) {
@@ -1201,6 +1207,7 @@
           document.getElementById("body").value=announcement.body||"";
           document.getElementById("announcementCategory").value=announcement.category||"General";
           document.getElementById("scheduleAt").value=announcement.scheduled_at?new Date(announcement.scheduled_at).toISOString().slice(0,16):"";
+          document.getElementById("expiresAt").value=announcement.expires_at?new Date(announcement.expires_at).toISOString().slice(0,16):"";
           document.getElementById("editingId").value=announcement.id;
           document.getElementById("image").value="";
           document.getElementById("publishBtn").textContent="Save changes";
