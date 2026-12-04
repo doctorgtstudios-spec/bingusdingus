@@ -633,7 +633,8 @@
         const unique=new Set((visits.data||[]).map(x=>x.visitor_id)).size;
         const today=(visits.data||[]).filter(x=>new Date(x.created_at)>new Date(Date.now()-86400000)).length;
         panel.innerHTML="";
-        [["Unique visitors",unique],["Visits (24h)",today],["Announcements",posts.count??"—"]].forEach(([label,value])=>{const m=document.createElement("div");m.className="metric";m.textContent=label;const n=document.createElement("strong");n.textContent=value;m.append(n);panel.append(m);});
+        const [views,comments,reports]=await Promise.all([supabase.from("announcement_views").select("id",{count:"exact",head:true}),supabase.from("announcement_comments").select("id",{count:"exact",head:true}),supabase.from("announcement_comment_reports").select("id",{count:"exact",head:true})]);
+        [["Unique visitors",unique],["Visits (24h)",today],["Announcements",posts.count??"—"],["Announcement views",views.error?"—":views.count??0],["Comments",comments.error?"—":comments.count??0],["Open reports",reports.error?"—":reports.count??0]].forEach(([label,value])=>{const m=document.createElement("div");m.className="metric";m.textContent=label;const n=document.createElement("strong");n.textContent=value;m.append(n);panel.append(m);});
       }catch(e){panel.textContent="Analytics tables are not configured yet.";}
     }
 
@@ -643,7 +644,7 @@
       return escaped.replace(/\*\*(.+?)\*\*/g,"<strong>$1</strong>").replace(/\*(.+?)\*/g,"<em>$1</em>").replace(/\[(.{1,120})\]\((https?:\/\/[^\s)]+)\)/g,'<a href="$2" target="_blank" rel="noopener noreferrer">$1</a>').replace(/\n/g,"<br>");
     }
     async function recordAnnouncementView(id){
-      try{await fetch(SUPABASE_URL+"/rest/v1/announcement_views",{method:"POST",headers:{apikey:SUPABASE_ANON_KEY,"Content-Type":"application/json",Prefer:"resolution=ignore-duplicates,return=minimal"},body:JSON.stringify({announcement_id:String(id),visitor_id:visitorId})});
+      try{await fetch(SUPABASE_URL+"/rest/v1/announcement_views?on_conflict=announcement_id,visitor_id",{method:"POST",headers:{apikey:SUPABASE_ANON_KEY,"Content-Type":"application/json",Prefer:"resolution=ignore-duplicates,return=minimal"},body:JSON.stringify({announcement_id:String(id),visitor_id:visitorId})});
       const r=await fetch(SUPABASE_URL+"/rest/v1/announcement_views?announcement_id=eq."+encodeURIComponent(id)+"&select=id",{headers:{apikey:SUPABASE_ANON_KEY},cache:"no-store"});if(!r.ok)return null;return (await r.json()).length;}catch(e){return null;}
     }
     async function loadExtraAdminTools(){
@@ -1236,7 +1237,9 @@
           }
         });
 
-        actions.append(editButton,pinButton,deleteButton);
+        const historyButton=document.createElement("button");historyButton.textContent="History";historyButton.className="action secondary";
+        historyButton.addEventListener("click",async()=>{const {data,error}=await supabase.from("announcement_edits").select("edited_at,previous_data,new_data").eq("announcement_id",String(announcement.id)).order("edited_at",{ascending:false}).limit(20);if(error){alert("Could not load edit history: "+error.message);return;}if(!data.length){alert("No edits recorded for this announcement.");return;}alert(data.map((entry,index)=>{const before=entry.previous_data||{};const after=entry.new_data||{};return (index+1)+". "+new Date(entry.edited_at).toLocaleString()+"\nTitle: "+(before.title||"")+" → "+(after.title||"")+"\nMessage: "+(before.body||"").slice(0,180)+" → "+(after.body||"").slice(0,180);}).join("\n\n"));});
+        actions.append(editButton,pinButton,historyButton,deleteButton);
         row.append(info,actions);
         postList.append(row);
       });
