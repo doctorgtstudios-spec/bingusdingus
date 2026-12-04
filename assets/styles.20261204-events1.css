@@ -150,7 +150,7 @@
 .event-control .action{margin:0}
 .favicon-tornado{position:fixed;inset:0;z-index:9998;pointer-events:none;overflow:hidden}
 .tornado-icon{position:absolute;left:0;top:0;display:block;object-fit:contain;will-change:transform;pointer-events:none}
-body.rainbow-event{animation:siteRainbow 7s linear infinite}
+html.rainbow-event{animation:siteRainbow 7s linear infinite!important;filter:none!important}
 @keyframes siteRainbow{from{filter:hue-rotate(0deg)}to{filter:hue-rotate(360deg)}}
 @media(max-width:600px){.event-control{align-items:flex-start;flex-direction:column}.event-control .admin-button-row{width:100%}.event-control .admin-button-row .action{flex:1}}
-@media(prefers-reduced-motion:reduce){body.rainbow-event{animation:none;filter:hue-rotate(180deg)}.tornado-icon{animation-duration:5s}}
+@media(prefers-reduced-motion:reduce){.tornado-icon{animation-duration:5s}}
