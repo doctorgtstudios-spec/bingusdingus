@@ -46,7 +46,8 @@ BEGIN
   FOR p IN SELECT schemaname,tablename,policyname
     FROM pg_policies
     WHERE schemaname='public'
-      AND tablename IN ('announcement_drafts','announcement_edits','admin_activity_log','push_subscriptions')
+      AND tablename IN ('announcement_drafts','announcement_edits','admin_activity_log','push_subscriptions',
+      'visitor_bans','visitor_ban_history')
   LOOP
     EXECUTE format('DROP POLICY IF EXISTS %I ON %I.%I',p.policyname,p.schemaname,p.tablename);
   END LOOP;
