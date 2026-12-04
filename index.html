@@ -169,6 +169,18 @@
         <div class="status" id="postStatus"></div>
       </section>
 
+      <section class="panel" id="visitorBansPanel">
+        <h2>Visitor bans</h2>
+        <form id="visitorBanForm">
+          <label for="visitorBanId">Visitor ID</label>
+          <input id="visitorBanId" maxlength="80" required placeholder="Paste a visitor ID">
+          <label for="visitorBanReason">Reason (optional)</label>
+          <input id="visitorBanReason" maxlength="300" placeholder="Reason for ban">
+          <button class="action danger" type="submit">Ban visitor</button>
+        </form>
+        <div class="status" id="visitorBanStatus"></div>
+        <div id="visitorBanList" class="status">Loading bans...</div>
+      </section>
       <section class="panel">
         <h2>Published announcements</h2>
         <div id="adminPosts" class="status">Loading...</div>
