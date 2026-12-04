@@ -379,6 +379,7 @@
             if (session) checkAdmin(session);
             else {
               isSiteAdmin = false;
+              stuffUploadPanel.classList.add("hidden");
               loginPanel.classList.remove("hidden");
               dashboard.classList.add("hidden");
             }
@@ -425,6 +426,7 @@
       if (error || !data) {
         await supabase.auth.signOut();
         isSiteAdmin = false;
+        stuffUploadPanel.classList.add("hidden");
         loginPanel.classList.remove("hidden");
         dashboard.classList.add("hidden");
         setStatus(loginStatus, "This account is not an administrator.");
@@ -443,6 +445,7 @@
       loadExtraAdminTools();
       stuffUploadPanel.classList.remove("hidden");
       stuffLoaded=false;
+      if(!document.getElementById("stuffTabPanel").hidden)loadStuffFiles(true);
       const statusInput=document.getElementById("statusMessage");
       fetch(SUPABASE_URL+"/rest/v1/site_settings?setting_key=eq.status_message&select=setting_value&limit=1",{headers:{apikey:SUPABASE_ANON_KEY}}).then(r=>r.json()).then(rows=>statusInput.value=rows[0]?.setting_value||"").catch(()=>{});
     }
