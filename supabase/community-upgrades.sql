@@ -322,6 +322,60 @@ $function$;
 REVOKE ALL ON FUNCTION public.clear_old_comment_reports(INTEGER) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION public.clear_old_comment_reports(INTEGER) TO authenticated;
 
+
+-- Private per-announcement admin notes.
+CREATE TABLE IF NOT EXISTS public.community_admin_notes (
+  announcement_id TEXT PRIMARY KEY,
+  note TEXT NOT NULL DEFAULT '' CHECK (char_length(note)<=2000),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  updated_by UUID REFERENCES auth.users(id) ON DELETE SET NULL
+);
+ALTER TABLE public.community_admin_notes ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON public.community_admin_notes FROM anon;
+GRANT SELECT,INSERT,UPDATE,DELETE ON public.community_admin_notes TO authenticated;
+DROP POLICY IF EXISTS "Admins manage private announcement notes" ON public.community_admin_notes;
+CREATE POLICY "Admins manage private announcement notes" ON public.community_admin_notes
+  FOR ALL TO authenticated
+  USING (EXISTS (SELECT 1 FROM public.admin_users a WHERE a.user_id=auth.uid()))
+  WITH CHECK (EXISTS (SELECT 1 FROM public.admin_users a WHERE a.user_id=auth.uid()));
+
+-- Comment edits are limited to the visitor ID attached to the original
+-- comment and the first 15 minutes. Visitor IDs are browser-local identifiers,
+-- not account authentication.
+ALTER TABLE public.announcement_comments
+  ADD COLUMN IF NOT EXISTS edited_at TIMESTAMPTZ;
+
+CREATE OR REPLACE FUNCTION public.edit_own_announcement_comment(
+  p_comment_id TEXT,
+  p_visitor_id TEXT,
+  p_body TEXT
+)
+RETURNS BOOLEAN
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path=public,pg_temp
+AS $function$
+DECLARE updated_count INTEGER;
+BEGIN
+  IF p_visitor_id IS NULL OR char_length(p_visitor_id) NOT BETWEEN 1 AND 80
+     OR p_body IS NULL OR char_length(btrim(p_body)) NOT BETWEEN 1 AND 1000 THEN
+    RAISE EXCEPTION 'Invalid comment edit' USING ERRCODE='22023';
+  END IF;
+  UPDATE public.announcement_comments
+  SET body=btrim(p_body), edited_at=NOW()
+  WHERE id::text=p_comment_id
+    AND visitor_id=p_visitor_id
+    AND created_at>NOW()-INTERVAL '15 minutes';
+  GET DIAGNOSTICS updated_count=ROW_COUNT;
+  IF updated_count=0 THEN
+    RAISE EXCEPTION 'Comment not found, not yours, or edit window expired' USING ERRCODE='42501';
+  END IF;
+  RETURN TRUE;
+END;
+$function$;
+REVOKE ALL ON FUNCTION public.edit_own_announcement_comment(TEXT,TEXT,TEXT) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION public.edit_own_announcement_comment(TEXT,TEXT,TEXT) TO anon,authenticated;
+
 COMMIT;
 
 NOTIFY pgrst,'reload schema';
