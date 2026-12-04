@@ -443,8 +443,63 @@
       loadExtraAdminTools();
       const statusInput=document.getElementById("statusMessage");
       fetch(SUPABASE_URL+"/rest/v1/site_settings?setting_key=eq.status_message&select=setting_value&limit=1",{headers:{apikey:SUPABASE_ANON_KEY}}).then(r=>r.json()).then(rows=>statusInput.value=rows[0]?.setting_value||"").catch(()=>{});
+      loadAdminActivityLog();
+      bindStorageCleanupTools();
     }
 
+    async function loadAdminActivityLog(){
+      if(!supabase||!isSiteAdmin)return;
+      const panel=document.getElementById("activityLogList");
+      panel.textContent="Loading activity...";
+      const {data,error}=await supabase.from("admin_activity_log").select("actor_id,action,entity,entity_id,details,created_at").order("created_at",{ascending:false}).limit(30);
+      if(error){panel.textContent="Could not load activity. Run the site hardening SQL migration first.";return;}
+      panel.replaceChildren();
+      if(!data?.length){panel.textContent="No admin activity recorded yet.";return;}
+      data.forEach(entry=>{
+        const row=document.createElement("div");
+        row.className="activity-log-entry";
+        const detail=entry.details?.title||entry.details?.setting_key||"";
+        row.textContent=new Date(entry.created_at).toLocaleString()+" — "+entry.action+" "+entry.entity+(entry.entity_id?" #"+entry.entity_id:"")+(detail?" · "+detail:"");
+        panel.append(row);
+      });
+    }
+
+    async function scanStorageCleanup(){
+      if(!supabase||!isSiteAdmin)return;
+      const status=document.getElementById("storageCleanupStatus");
+      const list=document.getElementById("storageCleanupList");
+      const days=Math.min(3650,Math.max(7,Number(document.getElementById("storageCleanupAge").value)||30));
+      status.textContent="Scanning for unreferenced files...";
+      list.replaceChildren();
+      const {data,error}=await supabase.rpc("get_storage_cleanup_candidates",{p_older_than_days:days});
+      if(error){status.textContent="Could not scan storage. Run the site hardening SQL migration first. "+error.message;return;}
+      status.textContent=data?.length?data.length+" unused file(s) older than "+days+" days. Review before deleting.":"No unused files older than "+days+" days were found.";
+      (data||[]).forEach(file=>{
+        const row=document.createElement("div");
+        row.className="storage-cleanup-entry";
+        const label=document.createElement("span");
+        label.textContent=file.name+" · "+new Date(file.created_at).toLocaleDateString();
+        const remove=document.createElement("button");
+        remove.type="button";remove.className="action danger";remove.textContent="Delete";
+        remove.addEventListener("click",async()=>{
+          if(!confirm("Permanently delete this unused file?\n"+file.name))return;
+          remove.disabled=true;
+          const {error:removeError}=await supabase.storage.from("announcements").remove([file.name]);
+          if(removeError){status.textContent="Could not delete "+file.name+": "+removeError.message;remove.disabled=false;return;}
+          await supabase.rpc("record_admin_activity",{p_action:"storage_file_deleted",p_entity:"storage.objects",p_entity_id:file.name,p_details:{created_at:file.created_at}});
+          await scanStorageCleanup();
+          await loadAdminActivityLog();
+        });
+        row.append(label,remove);list.append(row);
+      });
+    }
+
+    function bindStorageCleanupTools(){
+      const scan=document.getElementById("scanStorageBtn");
+      const refresh=document.getElementById("refreshActivityLogBtn");
+      if(scan&&!scan.dataset.bound){scan.dataset.bound="1";scan.addEventListener("click",scanStorageCleanup);}
+      if(refresh&&!refresh.dataset.bound){refresh.dataset.bound="1";refresh.addEventListener("click",loadAdminActivityLog);}
+    }
 
     document.body.classList.add("custom-cursor");
     (() => {
@@ -467,21 +522,41 @@
       document.addEventListener("pointerenter",()=>{cursor.style.display="block";});
     })();
 
-    async function trackVisit(refreshCount=false) {
-      try {
-        await fetch(SUPABASE_URL+"/rest/v1/page_visits",{method:"POST",headers:{apikey:SUPABASE_ANON_KEY,"Content-Type":"application/json",Prefer:"return=minimal"},body:JSON.stringify({visitor_id:visitorId})});
-        if(refreshCount){
-          const metrics=await fetch(SUPABASE_URL+"/rest/v1/rpc/get_site_analytics",{method:"POST",headers:{apikey:SUPABASE_ANON_KEY,"Content-Type":"application/json"},body:"{}",cache:"no-store"});
-          if(metrics.ok){const data=await metrics.json();document.getElementById("visitorCount").textContent=Number(data.unique_visitors||0).toLocaleString();}
-        }
-      } catch(e){if(refreshCount)document.getElementById("visitorCount").textContent="—";console.warn("Visitor counter unavailable",e);}
+    async function refreshVisitorCount(){
+      const output=document.getElementById("visitorCount");
+      try{
+        const response=await fetch(SUPABASE_URL+"/rest/v1/rpc/get_site_analytics",{
+          method:"POST",
+          headers:{apikey:SUPABASE_ANON_KEY,"Content-Type":"application/json"},
+          body:"{}",
+          cache:"no-store"
+        });
+        if(!response.ok)throw new Error("Analytics RPC returned HTTP "+response.status);
+        const metrics=await response.json();
+        output.textContent=Number(metrics?.unique_visitors||0).toLocaleString();
+      }catch(error){
+        output.textContent="—";
+        console.warn("Visitor counter unavailable:",error);
+      }
     }
-    // Count one visit per browser tab session instead of writing a heartbeat
-    // row every minute. The lifetime visitor total is loaded once per visit.
+    async function trackVisit(){
+      try{
+        const response=await fetch(SUPABASE_URL+"/rest/v1/page_visits",{
+          method:"POST",
+          headers:{apikey:SUPABASE_ANON_KEY,"Content-Type":"application/json",Prefer:"return=minimal"},
+          body:JSON.stringify({visitor_id:visitorId})
+        });
+        if(!response.ok)throw new Error("Visit insert returned HTTP "+response.status);
+      }catch(error){console.warn("Could not record visit:",error);}
+      await refreshVisitorCount();
+    }
+    // Record one visit per tab session, but always fetch the aggregate count.
     const visitSessionKey="bd_visit_recorded";
     if(!sessionStorage.getItem(visitSessionKey)){
       sessionStorage.setItem(visitSessionKey,"1");
-      trackVisit(true);
+      trackVisit();
+    }else{
+      refreshVisitorCount();
     }
 
     // Online member presence: each browser refreshes its heartbeat, and stale
@@ -663,8 +738,19 @@
       catch(e){}
     }
     loadSiteStatus();
-    async function refreshMaintenanceMode(){try{const r=await fetch(SUPABASE_URL+"/rest/v1/site_settings?setting_key=eq.maintenance_mode&select=setting_value&limit=1",{headers:{apikey:SUPABASE_ANON_KEY},cache:"no-store"});if(!r.ok)return;const rows=await r.json();const active=rows[0]?.setting_value==="true";maintenanceNotice.classList.toggle("hidden",!active);posts.classList.toggle("hidden",active);}catch(e){}}
+    const maintenanceAdminOverride=new URLSearchParams(location.search).get("admin")==="1";
+    async function refreshMaintenanceMode(){
+      try{
+        const response=await fetch(SUPABASE_URL+"/rest/v1/site_settings?setting_key=eq.maintenance_mode&select=setting_value&limit=1",{headers:{apikey:SUPABASE_ANON_KEY},cache:"no-store"});
+        if(!response.ok)throw new Error("Maintenance setting returned HTTP "+response.status);
+        const rows=await response.json();
+        const active=rows[0]?.setting_value==="true";
+        document.documentElement.classList.toggle("bd-maintenance-active",active&&!maintenanceAdminOverride);
+      }catch(error){console.warn("Could not refresh maintenance status:",error);}
+    }
     refreshMaintenanceMode();
+    setInterval(()=>{if(!document.hidden)refreshMaintenanceMode();},15000);
+    document.addEventListener("visibilitychange",()=>{if(!document.hidden)refreshMaintenanceMode();});
     document.getElementById("saveStatusBtn").addEventListener("click",async()=>{
       const value=document.getElementById("statusMessage").value.trim();const out=document.getElementById("statusSaveResult");
       if(!supabase){out.textContent="Log in first.";return;}
