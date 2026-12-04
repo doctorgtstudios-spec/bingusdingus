@@ -154,3 +154,7 @@ body.rainbow-event{animation:siteRainbow 7s linear infinite!important}
 @keyframes siteRainbow{from{filter:hue-rotate(0deg)}to{filter:hue-rotate(360deg)}}
 @media(max-width:600px){.event-control{align-items:flex-start;flex-direction:column}.event-control .admin-button-row{width:100%}.event-control .admin-button-row .action{flex:1}}
 
+
+/* Smooth, accurately centered custom cursor; Spotify's cross-origin player keeps its native controls. */
+#customCursor{left:0;top:0;transform:translate3d(-50%,-50%,0);will-change:left,top;pointer-events:none}
+#spotifyPlayer{cursor:auto!important}
