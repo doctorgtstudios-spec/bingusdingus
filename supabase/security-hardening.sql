@@ -44,8 +44,6 @@ DROP POLICY IF EXISTS "Admins manage push subscriptions" ON public.push_subscrip
 DROP POLICY IF EXISTS "Admins read activity log" ON public.admin_activity_log;
 DROP POLICY IF EXISTS "Admins manage announcement drafts" ON public.announcement_drafts;
 DROP POLICY IF EXISTS "Admins view announcement history" ON public.announcement_edits;
-DROP POLICY IF EXISTS "Admins manage visitor bans" ON public.visitor_bans;
-DROP POLICY IF EXISTS "Admins view visitor ban history" ON public.visitor_ban_history;
 
 DROP POLICY IF EXISTS "Admins manage announcement drafts" ON public.announcement_drafts;
 CREATE POLICY "Admins manage announcement drafts" ON public.announcement_drafts
