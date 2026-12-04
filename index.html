@@ -109,10 +109,24 @@
 
   <main>
     <div id="siteStatus" class="site-status"></div>
-    <div class="content-tabs" role="tablist" aria-label="Community content">
-      <button class="content-tab active" id="announcementsTab" type="button" role="tab" aria-selected="true" aria-controls="announcementsTabPanel">Announcements</button>
-      <button class="content-tab" id="pollsTab" type="button" role="tab" aria-selected="false" aria-controls="pollsTabPanel">Polls</button>
-      <button class="content-tab" id="stuffTab" type="button" role="tab" aria-selected="false" aria-controls="stuffTabPanel">Stuff</button>
+    <script>
+    // Keep the main content tabs independent of the larger application script.
+    window.bdSwitchCommunityTab = function(id) {
+      ["announcements", "polls", "stuff"].forEach(function(name) {
+        const button = document.getElementById(name + "Tab");
+        const panel = document.getElementById(name + "TabPanel");
+        if (!button || !panel) return;
+        const active = name === id;
+        button.classList.toggle("active", active);
+        button.setAttribute("aria-selected", String(active));
+        panel.hidden = !active;
+      });
+    };
+  </script>
+  <div class="content-tabs" role="tablist" aria-label="Community content">
+      <button class="content-tab active" id="announcementsTab" type="button" onclick="window.bdSwitchCommunityTab('announcements')" role="tab" aria-selected="true" aria-controls="announcementsTabPanel">Announcements</button>
+      <button class="content-tab" id="pollsTab" type="button" onclick="window.bdSwitchCommunityTab('polls')" role="tab" aria-selected="false" aria-controls="pollsTabPanel">Polls</button>
+      <button class="content-tab" id="stuffTab" type="button" onclick="window.bdSwitchCommunityTab('stuff')" role="tab" aria-selected="false" aria-controls="stuffTabPanel">Stuff</button>
     </div>
     <section id="announcementsTabPanel" class="content-tab-panel" role="tabpanel" aria-labelledby="announcementsTab">
       <h2 class="section-title">Announcements</h2>
