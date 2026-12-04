@@ -189,3 +189,10 @@ body.rainbow-event{animation:siteRainbow 7s linear infinite!important}
 body{background:var(--bd-site-bg,#101010)}
 .action:not(.secondary):not(.danger){background:var(--bd-accent,#8b7cff);border-color:var(--bd-accent,#8b7cff)}
 #siteAccentColor,#siteBackgroundColor{width:64px;height:38px;padding:3px}
+
+/* Public announcements / polls tabs */
+.content-tabs{max-width:900px;margin:18px auto 20px;padding:0 20px;display:flex;gap:8px;border-bottom:1px solid #303030}
+.content-tab{appearance:none;background:transparent;color:#999;border:0;border-bottom:2px solid transparent;padding:12px 18px;margin:0 0 -1px;font:inherit;font-weight:600;cursor:pointer}
+.content-tab:hover{color:#eee}.content-tab.active{color:#fff;border-bottom-color:var(--bd-accent,#8b7cff)}
+.content-tab-panel[hidden]{display:none!important}#pollsTabPanel{max-width:900px;margin:0 auto;padding:0 20px}#pollsTabPanel #publicPolls{width:100%}
+@media(max-width:600px){.content-tabs{padding:0 14px}.content-tab{flex:1;padding:11px 8px}#pollsTabPanel{padding:0 14px}}
