@@ -663,7 +663,7 @@
       if(!event||!event.mode)event={mode:"off"};
       activeSiteEvent=event.mode;
       document.body.classList.toggle("rainbow-event",event.mode==="rainbow");
-      if(event.mode==="tornado"&&Number(event.until)>Date.now()){
+      if(event.mode==="tornado"){
         if(tornadoLayer&&tornadoLayer.dataset.eventId===String(event.id))return;
         clearTornado();
         tornadoLayer=document.createElement("div");
@@ -685,8 +685,6 @@
           tornadoLayer.append(icon);
         }
         document.body.append(tornadoLayer);
-        const remaining=Math.max(0,Number(event.until)-Date.now());
-        tornadoTimer=setTimeout(()=>{clearTornado();if(activeSiteEvent==="tornado")activeSiteEvent="off";},remaining);
       }else if(event.mode!=="tornado"){clearTornado();}
     }
     async function loadSiteEvent(){
@@ -701,7 +699,7 @@
       if(!supabase||!isSiteAdmin)return;
       const buttonIds=["startRainbowEvent","stopRainbowEvent","startTornadoEvent","stopSiteEvent"];
       buttonIds.forEach(id=>{const b=document.getElementById(id);if(b)b.disabled=true;});
-      const event=mode==="tornado"?{mode,id:crypto.randomUUID(),until:Date.now()+18000}:{mode};
+      const event=mode==="tornado"?{mode,id:crypto.randomUUID()}:{mode};
       const {error}=await supabase.from("site_settings").upsert({setting_key:EVENT_SETTING_KEY,setting_value:JSON.stringify(event),updated_at:new Date().toISOString()},{onConflict:"setting_key"});
       buttonIds.forEach(id=>{const b=document.getElementById(id);if(b)b.disabled=false;});
       const status=document.getElementById("eventStatus");
