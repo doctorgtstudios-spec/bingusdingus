@@ -162,3 +162,10 @@ body.rainbow-event{animation:siteRainbow 7s linear infinite!important}
 
 .notification-optin{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin:0 0 16px}.notification-optin .action{margin:0}.notification-optin span{font-size:12px;color:var(--muted,#999)}.notification-optin button:disabled{opacity:.7;cursor:default}
 @media(max-width:600px){.notification-optin{align-items:flex-start;flex-direction:column;gap:7px}}
+
+
+/* Admin audit and storage cleanup tools */
+.activity-log-entry,.storage-cleanup-entry{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 0;border-bottom:1px solid #292929;font-size:12px;color:#c8c8c8;line-height:1.5;overflow-wrap:anywhere}
+.activity-log-entry:last-child,.storage-cleanup-entry:last-child{border-bottom:0}
+.storage-cleanup-entry .action{flex-shrink:0;margin:0}
+#storageCleanupAge{max-width:140px}
