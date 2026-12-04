@@ -930,20 +930,7 @@
           ?await supabase.from("announcements").update(payload).eq("id",editingId)
           :await supabase.from("announcements").insert(payload);
         if(result.error)throw result.error;
-        if(!editingId && !scheduled_at){
-          try{
-            const {data:{session}}=await supabase.auth.getSession();
-            const logResponse=await fetch("/api/announcement-log",{
-              method:"POST",
-              headers:{"Content-Type":"application/json",Authorization:"Bearer "+session.access_token},
-              body:JSON.stringify({title,body:message,media:mediaItems})
-            });
-            if(!logResponse.ok){
-              const logError=await logResponse.json().catch(()=>({}));
-              console.warn("Announcement was published, but its Discord log failed:",logError.error||logResponse.status);
-            }
-          }catch(logError){console.warn("Announcement was published, but its Discord log could not be sent:",logError);}
-        }
+
         event.target.reset();
         document.getElementById("editingId").value="";
         document.getElementById("cancelEditBtn").classList.add("hidden");
