@@ -112,6 +112,7 @@
     <div class="content-tabs" role="tablist" aria-label="Community content">
       <button class="content-tab active" id="announcementsTab" type="button" role="tab" aria-selected="true" aria-controls="announcementsTabPanel">Announcements</button>
       <button class="content-tab" id="pollsTab" type="button" role="tab" aria-selected="false" aria-controls="pollsTabPanel">Polls</button>
+      <button class="content-tab" id="stuffTab" type="button" role="tab" aria-selected="false" aria-controls="stuffTabPanel">Stuff</button>
     </div>
     <section id="announcementsTabPanel" class="content-tab-panel" role="tabpanel" aria-labelledby="announcementsTab">
       <h2 class="section-title">Announcements</h2>
@@ -154,6 +155,31 @@
     </section>
     <section id="pollsTabPanel" class="content-tab-panel" role="tabpanel" aria-labelledby="pollsTab" hidden>
       <div id="publicPolls"><div class="empty">Loading polls...</div></div>
+    </section>
+
+    <section id="stuffTabPanel" class="content-tab-panel" role="tabpanel" aria-labelledby="stuffTab" hidden>
+      <div class="stuff-library">
+        <div class="stuff-heading"><div><h2 class="section-title">Stuff</h2><p class="stuff-subtitle">Files, projects, mods and other uploads.</p></div></div>
+        <div class="stuff-filters" role="group" aria-label="Filter files by category">
+          <button class="action secondary stuff-filter active" type="button" data-stuff-category="All">All</button>
+          <button class="action secondary stuff-filter" type="button" data-stuff-category="Modding">Modding</button>
+          <button class="action secondary stuff-filter" type="button" data-stuff-category="Unity">Unity</button>
+          <button class="action secondary stuff-filter" type="button" data-stuff-category="Random stuff">Random stuff</button>
+        </div>
+        <div id="stuffFiles" class="stuff-files"><div class="empty">Loading files...</div></div>
+        <section id="stuffAdminUpload" class="panel stuff-upload-panel hidden">
+          <h3>Upload a file</h3>
+          <form id="stuffUploadForm">
+            <label for="stuffTitle">Title</label><input id="stuffTitle" maxlength="100" required placeholder="Give the file a name">
+            <label for="stuffDescription">Description (optional)</label><textarea id="stuffDescription" maxlength="1000" rows="3" placeholder="What is this file?"></textarea>
+            <label for="stuffCategory">Category</label><select id="stuffCategory" required><option>Modding</option><option>Unity</option><option>Random stuff</option></select>
+            <label for="stuffFile">File</label><input id="stuffFile" type="file" required>
+            <div class="status">Any file type. Maximum 500 MB per file.</div>
+            <div class="admin-button-row"><button class="action" id="stuffUploadButton" type="submit">Upload file</button></div>
+            <div id="stuffUploadStatus" class="status" role="status" aria-live="polite"></div>
+          </form>
+        </section>
+      </div>
     </section>
   </main>
 
