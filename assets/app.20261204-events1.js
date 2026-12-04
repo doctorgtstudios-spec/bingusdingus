@@ -728,7 +728,7 @@
       const status=document.getElementById("eventStatus");
       if(error){status.textContent="Could not update event: "+error.message;return;}
       applySiteEvent(event);
-      status.textContent=event.events.length?("Active events: "+event.events.map(x=>x==="rainbow"?"Rainbow mode":"Cat cube tornado").join(" + ")+"."):"All events stopped.";
+      status.textContent=event.events.length?("Active events: "+event.events.map(x=>x==="rainbow"?"Rainbow mode":"Bouncing cat cubes").join(" + ")+"."):"All events stopped.";
     }
     document.getElementById("startRainbowEvent").addEventListener("click",()=>setSiteEvent("rainbow",true));
     document.getElementById("stopRainbowEvent").addEventListener("click",()=>setSiteEvent("rainbow",false));
