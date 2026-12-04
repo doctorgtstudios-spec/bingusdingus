@@ -59,6 +59,15 @@ CREATE TABLE IF NOT EXISTS public.push_subscriptions (
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
+-- Explicit privileges required alongside the row-level security policies.
+GRANT SELECT ON public.admin_activity_log TO authenticated;
+GRANT SELECT, INSERT, UPDATE, DELETE ON public.visitor_bans TO authenticated;
+GRANT SELECT ON public.visitor_ban_history TO authenticated;
+GRANT SELECT ON public.announcement_edits TO authenticated;
+GRANT SELECT, INSERT, UPDATE, DELETE ON public.announcement_drafts TO authenticated;
+GRANT INSERT ON public.push_subscriptions TO anon, authenticated;
+GRANT SELECT, INSERT, UPDATE, DELETE ON public.push_subscriptions TO authenticated;
+
 -- 1) Admin identity: the browser can only verify its own admin membership.
 ALTER TABLE public.admin_users ENABLE ROW LEVEL SECURITY;
 REVOKE ALL ON public.admin_users FROM anon;
