@@ -221,7 +221,7 @@
         <label for="spotifyTrackUrl">Spotify track link</label>
         <input id="spotifyTrackUrl" type="url" placeholder="https://open.spotify.com/track/...">
         <button class="action" id="saveMusicBtn" type="button">Save music</button>
-        <div class="status" id="musicStatus">Visitors can play the track using Spotify's embedded player.</div>
+        <div class="status" id="musicStatus">Spotify player enabled.</div>
       </section>
       <section class="panel">
         <div class="admin-top">
@@ -732,10 +732,10 @@
       const {data,error}=await supabase.from("site_settings").select("setting_value").eq("setting_key","profile_background_url").maybeSingle();
       if(error){preview.textContent="Could not load current background.";return;}
       if(data?.setting_value){
-        preview.textContent="A custom background is currently active.";
+        preview.textContent="Background active.";
         applyProfileBackground(data.setting_value);
       }else{
-        preview.textContent="No custom background is set.";
+        preview.textContent="No background set.";
       }
     }
 
@@ -756,7 +756,7 @@
         const {error:saveError}=await supabase.from("site_settings").upsert({setting_key:"profile_background_url",setting_value:publicUrl,updated_at:new Date().toISOString()},{onConflict:"setting_key"});
         if(saveError)throw saveError;
         applyProfileBackground(publicUrl);
-        document.getElementById("profileBackgroundPreview").textContent="Custom background is active.";
+        document.getElementById("profileBackgroundPreview").textContent="Background active.";
         out.textContent="Background uploaded and applied.";
         document.getElementById("profileBackgroundFile").value="";
       }catch(error){out.textContent="Could not upload background: "+(error.message||"Unknown error");}
@@ -769,8 +769,8 @@
       const {error}=await supabase.from("site_settings").upsert({setting_key:"profile_background_url",setting_value:"",updated_at:new Date().toISOString()},{onConflict:"setting_key"});
       if(error){out.textContent="Could not remove background: "+error.message;return;}
       applyProfileBackground("");
-      document.getElementById("profileBackgroundPreview").textContent="No custom background is set.";
-      out.textContent="Custom background removed.";
+      document.getElementById("profileBackgroundPreview").textContent="No background set.";
+      out.textContent="Background removed.";
     });
 
     loadProfileBackground();
