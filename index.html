@@ -122,7 +122,7 @@
       .load-more-wrap .action{width:100%}
     }
     @media(hover:none){body.custom-cursor,body.custom-cursor *{cursor:auto!important}#customCursor{display:none!important}}
-    @media(prefers-reduced-motion:reduce){body:before{animation:none}}
+    @media(prefers-reduced-motion:reduce){body:before{animation:none}}\n    .share-btn{background:#222;border:1px solid #393939;color:#ddd;border-radius:18px;padding:7px 12px;cursor:pointer}\n    .lightbox-dialog{width:min(1100px,96vw);max-width:96vw;max-height:94vh;padding:12px;background:#111;border:1px solid #444;border-radius:12px}.lightbox-dialog::backdrop{background:rgba(0,0,0,.9)}.lightbox-dialog img{display:block;max-width:100%;max-height:82vh;margin:auto;object-fit:contain}\n    .new-badge{display:inline-block;margin-left:8px;padding:3px 7px;border-radius:12px;background:#eee;color:#111;font-size:10px}
 
   </style>
 </head>
@@ -171,7 +171,7 @@
     <div class="load-more-wrap"><button id="loadMoreBtn" class="action secondary hidden" type="button">Load older announcements</button></div>
   </main>
 
-  <footer>
+  <dialog id="imageLightbox" class="lightbox-dialog"><img id="lightboxImage" alt="Expanded announcement image"><button class="action secondary" id="closeLightbox" type="button">Close</button></dialog>\n  <footer>
     Bingus Dingus
     <button id="adminToggle" type="button">Admin</button>
   </footer>
@@ -258,7 +258,7 @@
           <label for="image">Images, videos or audio (optional)</label>
           <input id="image" type="file" multiple accept="image/*,video/*,audio/*">
           <label for="scheduleAt">Publish at (optional)</label>
-          <input id="scheduleAt" type="datetime-local">
+          <input id="scheduleAt" type="datetime-local">\n          <label for="expiresAt">Expire at (optional)</label>\n          <input id="expiresAt" type="datetime-local">\n          <button class="action secondary" type="button" id="saveDraftBtn">Save draft</button>\n          <button class="action secondary" type="button" id="loadDraftBtn">Load latest draft</button>\n          <div class="shortcut-hint">Shortcuts: / search · Ctrl+Enter publish</div>
           <button class="action secondary" type="button" id="previewBtn">Preview</button>
           <button class="action" type="submit" id="publishBtn">Publish announcement</button>
           <button class="action secondary hidden" type="button" id="cancelEditBtn">Cancel edit</button>
@@ -876,7 +876,7 @@
         const pageSize=(searchQuery||selectedCategory)?1000:ANNOUNCEMENTS_PER_PAGE;
         const from=announcementPage*pageSize;
         const url = SUPABASE_URL +
-          "/rest/v1/announcements?select=id,title,body,image_url,media_urls,is_pinned,scheduled_at,created_at,category&or=(scheduled_at.is.null,scheduled_at.lte." + encodeURIComponent(new Date().toISOString()) + ")&order=is_pinned.desc,created_at.desc&limit="+pageSize+"&offset="+from+"&apikey=" +
+          "/rest/v1/announcements?select=id,title,body,image_url,media_urls,is_pinned,scheduled_at,expires_at,created_at,category&or=(scheduled_at.is.null,scheduled_at.lte." + encodeURIComponent(new Date().toISOString()) + ")&order=is_pinned.desc,created_at.desc&limit="+pageSize+"&offset="+from+"&apikey=" +
           encodeURIComponent(SUPABASE_ANON_KEY);
         const controller = new AbortController();
         const timeout = setTimeout(() => controller.abort(), 15000);
@@ -956,7 +956,7 @@
               const el=document.createElement(isAudio?"audio":isVideo?"video":"img");
               el.src=mediaUrl;
               if(isAudio||isVideo){el.controls=true;el.preload="metadata";if(isVideo)el.playsInline=true;}
-              else{el.alt="Announcement image";el.loading="lazy";}
+              else{el.alt="Announcement image";el.loading="lazy";el.style.cursor="zoom-in";el.addEventListener("click",()=>{const d=document.getElementById("imageLightbox");document.getElementById("lightboxImage").src=mediaUrl;d.showModal();});}
               grid.append(el);
             });
             article.append(grid);
@@ -984,7 +984,10 @@
               refreshLikes();
             }finally{react.disabled=false;}
           });
-          tools.append(react,count);article.append(tools);refreshLikes();
+          const share=document.createElement("button");share.type="button";share.className="share-btn";share.textContent="Share";
+          share.addEventListener("click",async()=>{const u=new URL(location.href);u.searchParams.set("announcement",announcement.id);try{await navigator.clipboard.writeText(u.href);share.textContent="Copied";}catch{share.textContent="Copy unavailable";}setTimeout(()=>share.textContent="Share",1500);});
+          tools.append(react,count,share);article.append(tools);refreshLikes();
+          article.dataset.announcementId=announcement.id;
           const date = document.createElement("time");
           date.className = "date";
           date.textContent = new Date(announcement.created_at).toLocaleString();
@@ -993,6 +996,8 @@
           posts.append(article);
         });
         announcementPage++;
+        const requestedId=new URLSearchParams(location.search).get("announcement");
+        if(requestedId){const target=posts.querySelector('[data-announcement-id="'+CSS.escape(requestedId)+'"]');if(target)target.scrollIntoView({behavior:"smooth",block:"center"});}
         loadMore.classList.toggle("hidden",!announcementHasMore);
       } catch (error) {
         console.error("Announcement loading failed:", error);
@@ -1007,6 +1012,21 @@
       }
     }
     document.getElementById("loadMoreBtn").addEventListener("click",()=>loadAnnouncements(true));
+    document.getElementById("closeLightbox").addEventListener("click",()=>document.getElementById("imageLightbox").close());
+    document.getElementById("imageLightbox").addEventListener("click",e=>{if(e.target.id==="imageLightbox")e.currentTarget.close();});
+    const DRAFT_KEY="bd_admin_drafts";
+    document.getElementById("saveDraftBtn").addEventListener("click",()=>{
+      const d={title:document.getElementById("title").value,body:document.getElementById("body").value,category:document.getElementById("announcementCategory").value,scheduleAt:document.getElementById("scheduleAt").value,expiresAt:document.getElementById("expiresAt").value};
+      const list=JSON.parse(localStorage.getItem(DRAFT_KEY)||"[]");list.unshift(d);localStorage.setItem(DRAFT_KEY,JSON.stringify(list.slice(0,10)));setStatus(postStatus,"Draft saved in this browser.");
+    });
+    document.getElementById("loadDraftBtn").addEventListener("click",()=>{
+      const d=JSON.parse(localStorage.getItem(DRAFT_KEY)||"[]")[0];if(!d){setStatus(postStatus,"No saved draft in this browser.");return;}
+      document.getElementById("title").value=d.title||"";document.getElementById("body").value=d.body||"";document.getElementById("announcementCategory").value=d.category||"General";document.getElementById("scheduleAt").value=d.scheduleAt||"";document.getElementById("expiresAt").value=d.expiresAt||"";setStatus(postStatus,"Latest draft loaded.");
+    });
+    document.addEventListener("keydown",e=>{
+      if(e.key==="/"&&!/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName)){e.preventDefault();document.getElementById("announcementSearch").focus();}
+      if((e.ctrlKey||e.metaKey)&&e.key==="Enter"&&!dashboard.classList.contains("hidden")){e.preventDefault();document.getElementById("publishBtn").click();}
+    });
 
     document.getElementById("adminToggle").addEventListener("click", async () => {
       if (adminArea.classList.contains("hidden")) {
@@ -1091,7 +1111,7 @@
         const message=document.getElementById("body").value.trim();
         const scheduled_at=scheduleValue?new Date(scheduleValue).toISOString():null;
         const category=document.getElementById("announcementCategory").value||"General";
-        const payload={title,body:message,category,media_urls:mediaItems,scheduled_at,image_url:mediaItems.length?(typeof mediaItems[0]==="string"?mediaItems[0]:mediaItems[0].url):null};
+        const expiresValue=document.getElementById("expiresAt").value;\n        const expires_at=expiresValue?new Date(expiresValue).toISOString():null;\n        const payload={title,body:message,category,media_urls:mediaItems,scheduled_at,expires_at,image_url:mediaItems.length?(typeof mediaItems[0]==="string"?mediaItems[0]:mediaItems[0].url):null};
         const result=editingId
           ?await supabase.from("announcements").update(payload).eq("id",editingId)
           :await supabase.from("announcements").insert(payload);
@@ -1249,7 +1269,7 @@
             if(payload.eventType==="INSERT"){
               const item=payload.new||{};
               if(!item.scheduled_at||new Date(item.scheduled_at)<=new Date()){
-                playAnnouncementSound();
+                playAnnouncementSound();\n                document.title="New announcement · Bingus Dingus";
                 if(document.hidden&&"Notification" in window&&Notification.permission==="granted"){
                   new Notification(item.title||"New announcement",{body:item.body||"A new announcement was posted."});
                 }
