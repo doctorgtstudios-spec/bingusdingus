@@ -1114,6 +1114,22 @@
           async function sendComment(text,parentId=null,authorName=null){
             const response=await fetch(SUPABASE_URL+"/rest/v1/announcement_comments",{method:"POST",headers:{...commentHeaders,"Content-Type":"application/json",Prefer:"return=minimal"},body:JSON.stringify({announcement_id:String(announcement.id),visitor_id:visitorId,author_name:(authorName??nameInput.value).trim().slice(0,32)||"Guest",body:text,parent_comment_id:parentId})});
             if(!response.ok){const detail=await response.text();throw new Error(detail||"Could not post comment");}
+            // The database moderation trigger can suppress a hateful comment and
+            // create a visitor ban. Re-check the server-side ban state to show the
+            // visitor why the comment did not appear.
+            try{
+              const moderation=await fetch(SUPABASE_URL+"/rest/v1/rpc/is_visitor_banned",{
+                method:"POST",headers:{...commentHeaders,"Content-Type":"application/json"},
+                body:JSON.stringify({p_visitor_id:visitorId}),cache:"no-store"
+              });
+              if(moderation.ok&&await moderation.json()===true){
+                visitorBanState.banned=true;
+                await applyVisitorBanState();
+                throw new Error("Your comment was blocked by automatic moderation. This visitor ID has been banned.");
+              }
+            }catch(error){
+              if(error.message&&error.message.includes("automatic moderation"))throw error;
+            }
           }
           async function loadComments(silent=false){
             if(commentsLoading)return;
