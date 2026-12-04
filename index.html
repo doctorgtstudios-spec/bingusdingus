@@ -72,6 +72,7 @@
     .feature-box input,.feature-box textarea{margin:5px 0}
     .guest-entry{padding:10px 0;border-top:1px solid #303030;color:#ccc;font-size:13px;white-space:pre-wrap}
     .post-tools{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:14px}
+    .load-more-wrap{text-align:center;margin:24px 0}.load-more-wrap button{min-width:150px}
     .reaction-btn{background:#222;border:1px solid #393939;color:#ddd;border-radius:18px;padding:7px 12px;cursor:pointer}
     .reaction-btn:hover{background:#333}
     .search-input{margin:0 0 16px}
@@ -152,6 +153,7 @@
     <section id="posts">
       <div class="empty">Loading announcements...</div>
     </section>
+    <div class="load-more-wrap"><button id="loadMoreBtn" class="action secondary hidden" type="button">Load older announcements</button></div>
   </main>
 
   <footer>
@@ -421,6 +423,15 @@
       await renderSpotifyTrack(trackUrl);
     });
 
+    let activityStartedAt = null;
+    let activityTimer = null;
+    function updateActivityElapsed(){
+      const el=document.getElementById("discordActivity");
+      if(!activityStartedAt||!el.dataset.baseText)return;
+      const seconds=Math.max(0,Math.floor((Date.now()-activityStartedAt)/1000));
+      const hours=Math.floor(seconds/3600),minutes=Math.floor((seconds%3600)/60);
+      el.textContent=el.dataset.baseText+" · "+(hours?hours+"h "+minutes+"m":minutes+"m");
+    }
     function renderDiscordPresence(data) {
       const name = document.getElementById("discordName");
       const statusText = document.getElementById("discordStatus");
@@ -447,15 +458,21 @@
           item.type === 4 && item.state &&
           !/thinking about what to do|tharatiopointvr/i.test(item.state)
         );
+        if(activityTimer)clearInterval(activityTimer);
+        activityStartedAt=null;
         if (game) {
-          activityText.textContent = "Playing " + game.name + (game.details ? " · " + game.details : "") + (game.state ? " · " + game.state : "");
+          activityText.dataset.baseText = "Playing " + game.name + (game.details ? " · " + game.details : "") + (game.state ? " · " + game.state : "");
+          activityStartedAt=game.timestamps&&game.timestamps.start?Number(game.timestamps.start):null;
         } else if (data.listening_to_spotify && data.spotify) {
-          activityText.textContent = "Listening to " + data.spotify.song + " by " + data.spotify.artist;
+          activityText.dataset.baseText = "Listening to " + data.spotify.song + " by " + data.spotify.artist;
+          activityStartedAt=data.spotify.timestamps&&data.spotify.timestamps.start?Number(data.spotify.timestamps.start):null;
         } else if (custom) {
-          activityText.textContent = custom.state;
+          activityText.dataset.baseText = custom.state;
         } else {
-          activityText.textContent = "No activity";
+          activityText.dataset.baseText = "No activity";
         }
+        activityText.textContent=activityText.dataset.baseText;
+        if(activityStartedAt){updateActivityElapsed();activityTimer=setInterval(updateActivityElapsed,30000);}
     }
 
     async function updateDiscordProfile() {
@@ -558,6 +575,10 @@
 
     let supabase = null;
     let announcementChannel = null;
+    const ANNOUNCEMENTS_PER_PAGE=8;
+    let announcementPage=0;
+    let announcementHasMore=true;
+    let announcementLoading=false;
     let adminSdkPromise = null;
 
     async function initializeAdminSdk() {
@@ -830,12 +851,16 @@
       }catch(e){panel.textContent="Analytics tables are not configured yet.";}
     }
 
-    async function loadAnnouncements() {
-      posts.innerHTML = '<div class="empty">Loading announcements...</div>';
-
+    async function loadAnnouncements(append=false) {
+      if(announcementLoading)return;
+      announcementLoading=true;
+      const loadMore=document.getElementById("loadMoreBtn");
+      if(!append){announcementPage=0;announcementHasMore=true;posts.innerHTML='<div class="empty">Loading announcements...</div>';}
+      loadMore.disabled=true;loadMore.classList.add("hidden");
       try {
+        const from=announcementPage*ANNOUNCEMENTS_PER_PAGE;
         const url = SUPABASE_URL +
-          "/rest/v1/announcements?select=id,title,body,image_url,media_urls,is_pinned,scheduled_at,created_at,category&or=(scheduled_at.is.null,scheduled_at.lte." + encodeURIComponent(new Date().toISOString()) + ")&order=is_pinned.desc,created_at.desc&apikey=" +
+          "/rest/v1/announcements?select=id,title,body,image_url,media_urls,is_pinned,scheduled_at,created_at,category&or=(scheduled_at.is.null,scheduled_at.lte." + encodeURIComponent(new Date().toISOString()) + ")&order=is_pinned.desc,created_at.desc&limit="+ANNOUNCEMENTS_PER_PAGE+"&offset="+from+"&apikey=" +
           encodeURIComponent(SUPABASE_ANON_KEY);
         const controller = new AbortController();
         const timeout = setTimeout(() => controller.abort(), 15000);
@@ -862,12 +887,12 @@
           throw new Error("Unexpected response from the announcements service.");
         }
 
-        if (!data.length) {
+        if (!data.length && !append) {
           posts.innerHTML = '<div class="empty">Nothing announced yet. Check back soon.</div>';
           return;
         }
-
-        posts.innerHTML = "";
+        announcementHasMore=data.length===ANNOUNCEMENTS_PER_PAGE;
+        if(!append)posts.innerHTML = "";
         const visibleAnnouncements = data.filter(a => (!searchQuery || (a.title+" "+a.body).toLowerCase().includes(searchQuery)) && (!selectedCategory || (a.category||"General")===selectedCategory));
         const visibleIds = visibleAnnouncements.map(a => a.id);
         let initialReactions = [];
@@ -951,15 +976,21 @@
 
           posts.append(article);
         });
+        announcementPage++;
+        loadMore.classList.toggle("hidden",!announcementHasMore);
       } catch (error) {
         console.error("Announcement loading failed:", error);
         const message = error.name === "AbortError"
           ? "Loading took too long. Please try refreshing."
           : "Could not load announcements. Please refresh to try again.";
-        posts.innerHTML = '<div class="empty"></div>';
-        posts.firstElementChild.textContent = message;
+        if(!append){posts.innerHTML = '<div class="empty"></div>';posts.firstElementChild.textContent = message;}
+      } finally {
+        announcementLoading=false;
+        loadMore.disabled=false;
+        if(announcementHasMore&&posts.children.length)loadMore.classList.remove("hidden");
       }
     }
+    document.getElementById("loadMoreBtn").addEventListener("click",()=>loadAnnouncements(true));
 
     document.getElementById("adminToggle").addEventListener("click", async () => {
       if (adminArea.classList.contains("hidden")) {
