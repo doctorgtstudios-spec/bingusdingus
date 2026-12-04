@@ -89,6 +89,16 @@
     .social-links{display:flex;justify-content:center;gap:16px;flex-wrap:wrap;margin:18px auto 0}
     .social-links a{color:#999;font-size:12px;text-decoration:none}
     .social-links a:hover{color:#fff;text-decoration:underline}
+    @media(max-width:520px){
+      .discord-card{flex-direction:column;text-align:center;gap:14px;padding:22px 18px}
+      .discord-avatar{width:88px;height:88px}
+      .discord-profile-info{width:100%}
+      .music-card{padding:12px;gap:10px}
+      .music-cover{width:48px;height:48px}
+      .announcement-filters{align-items:stretch;flex-direction:column}
+      .announcement-filters select{width:100%}
+      .post{padding:18px}
+    }
     .metric{background:#101010;border:1px solid #303030;border-radius:9px;padding:14px}
     .metric strong{display:block;font-size:23px;margin-top:6px}
     body[data-theme="blue"]{--accent:#78aaff}body[data-theme="purple"]{--accent:#b99aff}body[data-theme="green"]{--accent:#8bd5a5}
@@ -150,6 +160,7 @@
     <div class="category-badge" id="previewCategory">General</div>
     <h2 id="previewTitle">Announcement title</h2>
     <p id="previewBody"></p>
+    <div id="previewMedia" class="media-grid"></div>
     <div class="preview-actions"><button class="action secondary" id="closePreview" type="button">Close preview</button></div>
   </dialog>
 
@@ -1102,6 +1113,17 @@
       document.getElementById("previewTitle").textContent=document.getElementById("title").value.trim()||"Untitled announcement";
       document.getElementById("previewBody").textContent=document.getElementById("body").value.trim()||"No message yet.";
       document.getElementById("previewCategory").textContent=document.getElementById("announcementCategory").value||"General";
+      const previewMedia=document.getElementById("previewMedia");
+      previewMedia.innerHTML="";
+      Array.from(document.getElementById("image").files).forEach(file=>{
+        const url=URL.createObjectURL(file);
+        const type=file.type||"";
+        const el=document.createElement(type.startsWith("video/")?"video":type.startsWith("audio/")?"audio":"img");
+        el.src=url;
+        if(el.tagName==="VIDEO"||el.tagName==="AUDIO"){el.controls=true;el.preload="metadata";if(el.tagName==="VIDEO")el.playsInline=true;}
+        else{el.alt=file.name;el.loading="lazy";}
+        previewMedia.append(el);
+      });
       const preview=document.getElementById("announcementPreview");
       if(typeof preview.showModal==="function")preview.showModal();else preview.setAttribute("open","");
     });
