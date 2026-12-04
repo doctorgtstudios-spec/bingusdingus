@@ -44,6 +44,7 @@
     .post h3{margin:0 0 10px;font-size:20px}.post p{color:#ccc;line-height:1.6;white-space:pre-wrap;margin:0}
     .post img,.post video{display:block;width:100%;max-height:430px;object-fit:contain;background:#0d0d0d;border-radius:9px;margin-top:16px}.post audio{display:block;width:100%;margin-top:16px}
     .date{display:block;color:#777;font-size:12px;margin-top:15px}.empty{color:#888;border:1px dashed #333;padding:30px;border-radius:12px;text-align:center}.pin-badge{display:inline-block;color:#bbb;border:1px solid #444;border-radius:20px;padding:4px 9px;font-size:11px;margin:0 0 12px}.media-grid{display:grid;gap:12px}.media-download{display:inline-block;width:fit-content;background:#222;border:1px solid #393939;color:#ddd;border-radius:18px;padding:7px 12px;text-decoration:none;font-size:13px}.media-download:hover{background:#333}.media-file-link{display:block;color:#ddd;background:#111;border:1px solid #333;border-radius:9px;padding:14px;text-decoration:none;overflow-wrap:anywhere}.notify-btn{margin:0 0 20px}.postrow-actions{display:flex;gap:8px;flex-wrap:wrap}.postrow-actions .action{margin:0}
+    .comments{margin-top:18px;padding-top:14px;border-top:1px solid #303030}.comments-toggle{background:none;border:0;color:#bbb;padding:0;cursor:pointer;font:inherit}.comments-list{display:grid;gap:10px;margin-top:12px}.comment{background:#101010;border:1px solid #292929;border-radius:8px;padding:10px 12px}.comment-head{display:flex;justify-content:space-between;gap:10px;color:#999;font-size:12px;margin-bottom:6px}.comment-name{color:#ddd;font-weight:600}.comment-body{color:#ccc;font-size:13px;line-height:1.5;white-space:pre-wrap;overflow-wrap:anywhere}.comment-form{display:grid;gap:8px;margin-top:12px}.comment-form input,.comment-form textarea{padding:10px;font-size:13px}.comment-form textarea{min-height:75px}.comment-submit{justify-self:start;margin:0;padding:9px 13px}.comment-status{font-size:12px;color:#999;min-height:16px}
     footer{text-align:center;color:#666;font-size:12px;padding:24px;border-top:1px solid #222}
     footer button{background:none;border:0;color:#777;text-decoration:underline;cursor:pointer;font:inherit;margin-left:10px}
     .hidden{display:none!important}.admin-wrap{max-width:760px;margin:0 auto;padding:0 20px 60px}
@@ -1029,6 +1030,46 @@
           const share=document.createElement("button");share.type="button";share.className="share-btn";share.textContent="Share";
           share.addEventListener("click",async()=>{const u=new URL(location.href);u.searchParams.set("announcement",announcement.id);try{await navigator.clipboard.writeText(u.href);share.textContent="Copied";}catch{share.textContent="Copy unavailable";}setTimeout(()=>share.textContent="Share",1500);});
           tools.append(react,count,share);article.append(tools);refreshLikes();
+          const comments=document.createElement("section");comments.className="comments";
+          const commentsToggle=document.createElement("button");commentsToggle.type="button";commentsToggle.className="comments-toggle";commentsToggle.textContent="Comments";
+          const commentsList=document.createElement("div");commentsList.className="comments-list hidden";
+          const commentForm=document.createElement("form");commentForm.className="comment-form";
+          const nameInput=document.createElement("input");nameInput.type="text";nameInput.maxLength=32;nameInput.placeholder="Name (optional)";
+          const commentInput=document.createElement("textarea");commentInput.maxLength=1000;commentInput.required=true;commentInput.placeholder="Write a comment...";
+          const commentSubmit=document.createElement("button");commentSubmit.type="submit";commentSubmit.className="action comment-submit";commentSubmit.textContent="Post comment";
+          const commentStatus=document.createElement("div");commentStatus.className="comment-status";
+          commentForm.append(nameInput,commentInput,commentSubmit,commentStatus);
+          comments.append(commentsToggle,commentsList,commentForm);article.append(comments);
+          let commentsLoaded=false;
+          async function loadComments(){
+            commentsList.innerHTML='<div class="comment-status">Loading comments...</div>';
+            try{
+              const response=await fetch(SUPABASE_URL+"/rest/v1/announcement_comments?announcement_id=eq."+encodeURIComponent(announcement.id)+"&select=id,author_name,body,created_at&order=created_at.asc",{headers:{apikey:SUPABASE_ANON_KEY},cache:"no-store"});
+              if(!response.ok)throw new Error("Comments unavailable");
+              const rows=await response.json();commentsList.innerHTML="";
+              if(!rows.length)commentsList.innerHTML='<div class="comment-status">No comments yet.</div>';
+              rows.forEach(row=>{
+                const item=document.createElement("div");item.className="comment";
+                const head=document.createElement("div");head.className="comment-head";
+                const author=document.createElement("span");author.className="comment-name";author.textContent=row.author_name||"Guest";
+                const time=document.createElement("time");time.textContent=new Date(row.created_at).toLocaleString();
+                const body=document.createElement("div");body.className="comment-body";body.textContent=row.body;
+                head.append(author,time);item.append(head,body);commentsList.append(item);
+              });
+              commentsLoaded=true;commentsToggle.textContent="Comments ("+rows.length+")";
+            }catch(error){commentsList.innerHTML='<div class="comment-status">Could not load comments. Check the comments table setup.</div>';console.warn(error);}
+          }
+          commentsToggle.addEventListener("click",()=>{commentsList.classList.toggle("hidden");if(!commentsLoaded)loadComments();});
+          commentForm.addEventListener("submit",async event=>{
+            event.preventDefault();const body=commentInput.value.trim();if(!body)return;
+            commentSubmit.disabled=true;commentStatus.textContent="Posting...";
+            try{
+              const response=await fetch(SUPABASE_URL+"/rest/v1/announcement_comments",{method:"POST",headers:{apikey:SUPABASE_ANON_KEY,"Content-Type":"application/json",Prefer:"return=minimal"},body:JSON.stringify({announcement_id:String(announcement.id),visitor_id:visitorId,author_name:nameInput.value.trim().slice(0,32)||"Guest",body})});
+              if(!response.ok){const detail=await response.text();throw new Error(detail||"Could not post comment");}
+              commentInput.value="";commentStatus.textContent="";await loadComments();
+            }catch(error){commentStatus.textContent="Could not post comment. "+error.message.slice(0,140);}
+            finally{commentSubmit.disabled=false;}
+          });
           article.dataset.announcementId=announcement.id;
           const READ_IDS_KEY="bd_read_ids";
           const readIds=new Set(JSON.parse(localStorage.getItem(READ_IDS_KEY)||"[]").map(String));
