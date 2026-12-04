@@ -1668,7 +1668,9 @@
         const {error:uploadError}=await supabase.storage.from(STUFF_BUCKET).upload(path,file,{upsert:false,contentType:file.type||"application/octet-stream"});
         if(uploadError)throw uploadError;
         const publicUrl=supabase.storage.from(STUFF_BUCKET).getPublicUrl(path).data.publicUrl;
-        const {error:rowError}=await supabase.from("site_files").insert({title,description,category,file_name:file.name,storage_path:path,public_url:publicUrl,file_size:file.size,content_type:file.type||"application/octet-stream"});
+        const {data:userData,error:userError}=await supabase.auth.getUser();
+        if(userError||!userData?.user)throw userError||new Error("Admin session expired. Please log in again.");
+        const {error:rowError}=await supabase.from("site_files").insert({title,description,category,file_name:file.name,storage_path:path,public_url:publicUrl,file_size:file.size,content_type:file.type||"application/octet-stream",uploaded_by:userData.user.id});
         if(rowError){await supabase.storage.from(STUFF_BUCKET).remove([path]);throw rowError;}
         event.target.reset();status.textContent="File uploaded.";
         stuffLoaded=false;await loadStuffFiles(true);
