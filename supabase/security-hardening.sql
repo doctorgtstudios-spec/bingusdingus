@@ -6,33 +6,23 @@
 ALTER TABLE public.admin_users ENABLE ROW LEVEL SECURITY;
 REVOKE ALL ON public.admin_users FROM anon;
 GRANT SELECT ON public.admin_users TO authenticated;
-DO $$
-DECLARE p RECORD;
-BEGIN
-  FOR p IN SELECT policyname FROM pg_policies
-    WHERE schemaname='public' AND tablename='admin_users'
-  LOOP
-    EXECUTE format('DROP POLICY IF EXISTS %I ON public.admin_users',p.policyname);
-  END LOOP;
-END $$;
 DROP POLICY IF EXISTS "Admins can verify own membership" ON public.admin_users;
 CREATE POLICY "Admins can verify own membership" ON public.admin_users
   FOR SELECT TO authenticated USING (user_id = auth.uid());
 
 -- 2) Private operational tables must never be readable by anonymous visitors.
-DO $$
-DECLARE t TEXT;
-BEGIN
-  FOREACH t IN ARRAY ARRAY[
-    'visitor_bans','visitor_ban_history','admin_activity_log',
-    'announcement_edits','announcement_drafts','push_subscriptions'
-  ] LOOP
-    IF to_regclass('public.'||t) IS NOT NULL THEN
-      EXECUTE format('ALTER TABLE public.%I ENABLE ROW LEVEL SECURITY',t);
-      EXECUTE format('REVOKE ALL ON public.%I FROM anon',t);
-    END IF;
-  END LOOP;
-END $$;
+ALTER TABLE public.visitor_bans ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.visitor_ban_history ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.admin_activity_log ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.announcement_edits ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.announcement_drafts ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.push_subscriptions ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON public.visitor_bans FROM anon;
+REVOKE ALL ON public.visitor_ban_history FROM anon;
+REVOKE ALL ON public.admin_activity_log FROM anon;
+REVOKE ALL ON public.announcement_edits FROM anon;
+REVOKE ALL ON public.announcement_drafts FROM anon;
+REVOKE ALL ON public.push_subscriptions FROM anon;
 
 -- Admin-only access to ban records and history. Recreate known policies tightly.
 DROP POLICY IF EXISTS "Admins manage visitor bans" ON public.visitor_bans;
@@ -49,18 +39,13 @@ CREATE POLICY "Admins view visitor ban history" ON public.visitor_ban_history
 -- Ensure private drafts and activity are admin-only even if older permissive
 -- policies existed. PostgreSQL combines permissive policies with OR, so remove
 -- broad policies on these private tables and install one admin policy.
-DO $$
-DECLARE p RECORD;
-BEGIN
-  FOR p IN SELECT schemaname,tablename,policyname
-    FROM pg_policies
-    WHERE schemaname='public'
-      AND tablename IN ('announcement_drafts','announcement_edits','admin_activity_log','push_subscriptions',
-      'visitor_bans','visitor_ban_history')
-  LOOP
-    EXECUTE format('DROP POLICY IF EXISTS %I ON %I.%I',p.policyname,p.schemaname,p.tablename);
-  END LOOP;
-END $$;
+DROP POLICY IF EXISTS "Visitors register push subscriptions" ON public.push_subscriptions;
+DROP POLICY IF EXISTS "Admins manage push subscriptions" ON public.push_subscriptions;
+DROP POLICY IF EXISTS "Admins read activity log" ON public.admin_activity_log;
+DROP POLICY IF EXISTS "Admins manage announcement drafts" ON public.announcement_drafts;
+DROP POLICY IF EXISTS "Admins view announcement history" ON public.announcement_edits;
+DROP POLICY IF EXISTS "Admins manage visitor bans" ON public.visitor_bans;
+DROP POLICY IF EXISTS "Admins view visitor ban history" ON public.visitor_ban_history;
 
 DROP POLICY IF EXISTS "Admins manage announcement drafts" ON public.announcement_drafts;
 CREATE POLICY "Admins manage announcement drafts" ON public.announcement_drafts
