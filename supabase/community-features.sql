@@ -96,3 +96,12 @@ WITH CHECK (EXISTS (SELECT 1 FROM public.admin_users a WHERE a.user_id=auth.uid(
 
 -- Poll votes are never directly selectable or writable from the public API.
 -- All voting and aggregate reads pass through the validated RPC functions.
+
+
+-- Update the original question constraint for existing installations.
+-- Poll questions may be short, but cannot be blank or exceed 240 characters.
+ALTER TABLE public.site_polls
+  DROP CONSTRAINT IF EXISTS site_polls_question_check;
+ALTER TABLE public.site_polls
+  ADD CONSTRAINT site_polls_question_check
+  CHECK (char_length(btrim(question)) BETWEEN 1 AND 240);
