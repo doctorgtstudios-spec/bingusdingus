@@ -28,9 +28,9 @@ CREATE INDEX IF NOT EXISTS site_files_created_idx
   ON public.site_files(created_at DESC);
 
 ALTER TABLE public.site_files ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON public.site_files FROM anon;
 GRANT SELECT ON public.site_files TO anon, authenticated;
 GRANT INSERT, DELETE ON public.site_files TO authenticated;
-REVOKE ALL ON public.site_files FROM anon;
 
 DROP POLICY IF EXISTS "Public read site files" ON public.site_files;
 CREATE POLICY "Public read site files" ON public.site_files
