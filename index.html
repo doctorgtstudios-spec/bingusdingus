@@ -122,7 +122,10 @@
       .load-more-wrap .action{width:100%}
     }
     @media(hover:none){body.custom-cursor,body.custom-cursor *{cursor:auto!important}#customCursor{display:none!important}}
-    @media(prefers-reduced-motion:reduce){body:before{animation:none}}\n    .share-btn{background:#222;border:1px solid #393939;color:#ddd;border-radius:18px;padding:7px 12px;cursor:pointer}\n    .lightbox-dialog{width:min(1100px,96vw);max-width:96vw;max-height:94vh;padding:12px;background:#111;border:1px solid #444;border-radius:12px}.lightbox-dialog::backdrop{background:rgba(0,0,0,.9)}.lightbox-dialog img{display:block;max-width:100%;max-height:82vh;margin:auto;object-fit:contain}\n    .new-badge{display:inline-block;margin-left:8px;padding:3px 7px;border-radius:12px;background:#eee;color:#111;font-size:10px}
+    @media(prefers-reduced-motion:reduce){body:before{animation:none}}
+    .share-btn{background:#222;border:1px solid #393939;color:#ddd;border-radius:18px;padding:7px 12px;cursor:pointer}
+    .lightbox-dialog{width:min(1100px,96vw);max-width:96vw;max-height:94vh;padding:12px;background:#111;border:1px solid #444;border-radius:12px}.lightbox-dialog::backdrop{background:rgba(0,0,0,.9)}.lightbox-dialog img{display:block;max-width:100%;max-height:82vh;margin:auto;object-fit:contain}
+    .new-badge{display:inline-block;margin-left:8px;padding:3px 7px;border-radius:12px;background:#eee;color:#111;font-size:10px}
 
   </style>
 </head>
@@ -171,7 +174,8 @@
     <div class="load-more-wrap"><button id="loadMoreBtn" class="action secondary hidden" type="button">Load older announcements</button></div>
   </main>
 
-  <dialog id="imageLightbox" class="lightbox-dialog"><img id="lightboxImage" alt="Expanded announcement image"><button class="action secondary" id="closeLightbox" type="button">Close</button></dialog>\n  <footer>
+  <dialog id="imageLightbox" class="lightbox-dialog"><img id="lightboxImage" alt="Expanded announcement image"><button class="action secondary" id="closeLightbox" type="button">Close</button></dialog>
+  <footer>
     Bingus Dingus
     <button id="adminToggle" type="button">Admin</button>
   </footer>
@@ -258,7 +262,12 @@
           <label for="image">Images, videos or audio (optional)</label>
           <input id="image" type="file" multiple accept="image/*,video/*,audio/*">
           <label for="scheduleAt">Publish at (optional)</label>
-          <input id="scheduleAt" type="datetime-local">\n          <label for="expiresAt">Expire at (optional)</label>\n          <input id="expiresAt" type="datetime-local">\n          <button class="action secondary" type="button" id="saveDraftBtn">Save draft</button>\n          <button class="action secondary" type="button" id="loadDraftBtn">Load latest draft</button>\n          <div class="shortcut-hint">Shortcuts: / search · Ctrl+Enter publish</div>
+          <input id="scheduleAt" type="datetime-local">
+          <label for="expiresAt">Expire at (optional)</label>
+          <input id="expiresAt" type="datetime-local">
+          <button class="action secondary" type="button" id="saveDraftBtn">Save draft</button>
+          <button class="action secondary" type="button" id="loadDraftBtn">Load latest draft</button>
+          <div class="shortcut-hint">Shortcuts: / search · Ctrl+Enter publish</div>
           <button class="action secondary" type="button" id="previewBtn">Preview</button>
           <button class="action" type="submit" id="publishBtn">Publish announcement</button>
           <button class="action secondary hidden" type="button" id="cancelEditBtn">Cancel edit</button>
@@ -447,7 +456,9 @@
       const hours=Math.floor(seconds/3600),minutes=Math.floor((seconds%3600)/60);
       el.textContent=el.dataset.baseText+" · "+(hours?hours+"h "+minutes+"m":minutes+"m");
     }
-    let discordStatusSince=null;\n    let discordStatusValue="";\n    function renderDiscordPresence(data) {
+    let discordStatusSince=null;
+    let discordStatusValue="";
+    function renderDiscordPresence(data) {
       const name = document.getElementById("discordName");
       const statusText = document.getElementById("discordStatus");
       const activityText = document.getElementById("discordActivity");
@@ -467,7 +478,9 @@
         const status = data.discord_status || "offline";
         statusDot.className = "discord-status-dot " + (["online","idle","dnd"].includes(status) ? status : "offline");
         const labels = { online: "Online", idle: "Idle", dnd: "Do Not Disturb", offline: "Offline" };
-        statusText.textContent = labels[status] || "Offline";\n        if(status!==discordStatusValue){discordStatusValue=status;discordStatusSince=["online","idle","dnd"].includes(status)?Date.now():null;}\n        if(discordStatusSince){const mins=Math.floor((Date.now()-discordStatusSince)/60000);statusText.textContent+=" · "+(mins<60?mins+"m":Math.floor(mins/60)+"h "+mins%60+"m");}
+        statusText.textContent = labels[status] || "Offline";
+        if(status!==discordStatusValue){discordStatusValue=status;discordStatusSince=["online","idle","dnd"].includes(status)?Date.now():null;}
+        if(discordStatusSince){const mins=Math.floor((Date.now()-discordStatusSince)/60000);statusText.textContent+=" · "+(mins<60?mins+"m":Math.floor(mins/60)+"h "+mins%60+"m");}
         const game = (data.activities || []).find(item => item.type === 0);
         const custom = (data.activities || []).find(item =>
           item.type === 4 && item.state &&
@@ -998,7 +1011,7 @@
           posts.append(article);
         });
         announcementPage++;
-        if(!append && data.length && !localStorage.getItem("bd_last_seen_at")){const newest=data.reduce((n,a)=>Math.max(n,new Date(a.created_at).getTime()||0),0);localStorage.setItem("bd_last_seen_at",String(newest));}
+        if(!append && data.length){const newest=data.reduce((n,a)=>Math.max(n,new Date(a.created_at).getTime()||0),0);localStorage.setItem("bd_last_seen_at",String(newest));}
         const requestedId=new URLSearchParams(location.search).get("announcement");
         if(requestedId){const target=posts.querySelector('[data-announcement-id="'+CSS.escape(requestedId)+'"]');if(target)target.scrollIntoView({behavior:"smooth",block:"center"});}
         loadMore.classList.toggle("hidden",!announcementHasMore);
@@ -1121,7 +1134,9 @@
         const message=document.getElementById("body").value.trim();
         const scheduled_at=scheduleValue?new Date(scheduleValue).toISOString():null;
         const category=document.getElementById("announcementCategory").value||"General";
-        const expiresValue=document.getElementById("expiresAt").value;\n        const expires_at=expiresValue?new Date(expiresValue).toISOString():null;\n        const payload={title,body:message,category,media_urls:mediaItems,scheduled_at,expires_at,image_url:mediaItems.length?(typeof mediaItems[0]==="string"?mediaItems[0]:mediaItems[0].url):null};
+        const expiresValue=document.getElementById("expiresAt").value;
+        const expires_at=expiresValue?new Date(expiresValue).toISOString():null;
+        const payload={title,body:message,category,media_urls:mediaItems,scheduled_at,expires_at,image_url:mediaItems.length?(typeof mediaItems[0]==="string"?mediaItems[0]:mediaItems[0].url):null};
         const result=editingId
           ?await supabase.from("announcements").update(payload).eq("id",editingId)
           :await supabase.from("announcements").insert(payload);
@@ -1301,7 +1316,8 @@
         .subscribe();
     }
 
-    setInterval(()=>{if(discordStatusSince){const mins=Math.floor((Date.now()-discordStatusSince)/60000);const labels={online:"Online",idle:"Idle",dnd:"Do Not Disturb"};document.getElementById("discordStatus").textContent=labels[discordStatusValue]+" · "+(mins<60?mins+"m":Math.floor(mins/60)+"h "+mins%60+"m");}},60000);\n    document.getElementById("announcementSearch").addEventListener("input",e=>{searchQuery=e.target.value.trim().toLowerCase();loadAnnouncements();});
+    setInterval(()=>{if(discordStatusSince){const mins=Math.floor((Date.now()-discordStatusSince)/60000);const labels={online:"Online",idle:"Idle",dnd:"Do Not Disturb"};document.getElementById("discordStatus").textContent=labels[discordStatusValue]+" · "+(mins<60?mins+"m":Math.floor(mins/60)+"h "+mins%60+"m");}},60000);
+    document.getElementById("announcementSearch").addEventListener("input",e=>{searchQuery=e.target.value.trim().toLowerCase();loadAnnouncements();});
     document.getElementById("categoryFilter").addEventListener("change",e=>{selectedCategory=e.target.value;loadAnnouncements();});
     document.getElementById("previewBtn").addEventListener("click",()=>{
       document.getElementById("previewTitle").textContent=document.getElementById("title").value.trim()||"Untitled announcement";
