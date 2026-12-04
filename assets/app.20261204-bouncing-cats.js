@@ -722,7 +722,13 @@
       const buttonIds=["startRainbowEvent","stopRainbowEvent","startBouncingCatsEvent","stopBouncingCatsEvent"];
       buttonIds.forEach(id=>{const b=document.getElementById(id);if(b)b.disabled=true;});
       const modes=new Set(activeSiteEvents);
-      if(enabled)modes.add(mode);else modes.delete(mode);
+      if(enabled){
+        modes.add(mode);
+        // Starting Rainbow is a clean start; a previously saved cat-cube event
+        // must not unexpectedly carry over. Starting cubes afterward still
+        // allows both effects to run together.
+        if(mode==="rainbow")modes.delete("bouncing-cats");
+      }else modes.delete(mode);
       const event={events:[...modes],id:modes.has("bouncing-cats")?(activeBouncingCatsId||crypto.randomUUID()):null};
       const {error}=await supabase.from("site_settings").upsert({setting_key:EVENT_SETTING_KEY,setting_value:JSON.stringify(event),updated_at:new Date().toISOString()},{onConflict:"setting_key"});
       buttonIds.forEach(id=>{const b=document.getElementById(id);if(b)b.disabled=false;});
