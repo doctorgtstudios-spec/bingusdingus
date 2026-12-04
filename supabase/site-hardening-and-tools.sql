@@ -3,6 +3,7 @@
 
 -- Commonly used filters and sort orders.
 CREATE INDEX IF NOT EXISTS announcements_created_at_desc_idx ON public.announcements (created_at DESC);
+CREATE INDEX IF NOT EXISTS announcements_pinned_created_at_idx ON public.announcements (is_pinned DESC, created_at DESC);
 CREATE INDEX IF NOT EXISTS announcements_category_created_at_idx ON public.announcements (category, created_at DESC);
 CREATE INDEX IF NOT EXISTS announcements_scheduled_at_idx ON public.announcements (scheduled_at) WHERE scheduled_at IS NOT NULL;
 CREATE INDEX IF NOT EXISTS announcements_expires_at_idx ON public.announcements (expires_at) WHERE expires_at IS NOT NULL;
@@ -11,6 +12,10 @@ CREATE INDEX IF NOT EXISTS announcement_comments_parent_created_idx ON public.an
 CREATE INDEX IF NOT EXISTS announcement_comment_likes_announcement_comment_idx ON public.announcement_comment_likes (announcement_id, comment_id);
 CREATE INDEX IF NOT EXISTS announcement_comment_reports_created_at_idx ON public.announcement_comment_reports (created_at DESC);
 CREATE INDEX IF NOT EXISTS announcement_views_announcement_id_idx ON public.announcement_views (announcement_id);
+CREATE INDEX IF NOT EXISTS announcement_reactions_announcement_visitor_idx ON public.announcement_reactions (announcement_id, visitor_id);
+CREATE INDEX IF NOT EXISTS announcement_edits_announcement_edited_idx ON public.announcement_edits (announcement_id, edited_at DESC);
+CREATE INDEX IF NOT EXISTS announcement_drafts_updated_at_idx ON public.announcement_drafts (updated_at DESC);
+CREATE INDEX IF NOT EXISTS visitor_ban_history_changed_at_idx ON public.visitor_ban_history (changed_at DESC);
 CREATE INDEX IF NOT EXISTS page_visits_visitor_id_idx ON public.page_visits (visitor_id);
 CREATE INDEX IF NOT EXISTS page_visits_created_at_idx ON public.page_visits (created_at DESC);
 CREATE INDEX IF NOT EXISTS online_members_last_seen_idx ON public.online_members (last_seen DESC);
