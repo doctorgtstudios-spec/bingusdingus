@@ -1627,14 +1627,24 @@
       if(stuffLoading||(!force&&stuffLoaded))return;
       stuffLoading=true;stuffFilesEl.innerHTML='<div class="empty">Loading files...</div>';
       try{
-        if(!supabase)await initializeAdminSdk();
-        let query=supabase.from("site_files").select("id,title,description,category,file_name,storage_path,public_url,file_size,created_at").order("created_at",{ascending:false}).limit(250);
-        if(stuffCategory!=="All")query=query.eq("category",stuffCategory);
-        const {data,error}=await query;
-        if(error)throw error;
-        renderStuffFiles(data||[]);stuffLoaded=true;
+        const controller=new AbortController();
+        const timeout=setTimeout(()=>controller.abort(),12000);
+        try{
+          const params=new URLSearchParams({select:"id,title,description,category,file_name,storage_path,public_url,file_size,created_at",order:"created_at.desc",limit:"250"});
+          if(stuffCategory!=="All")params.set("category","eq."+stuffCategory);
+          const response=await fetch(SUPABASE_URL+"/rest/v1/site_files?"+params.toString(),{
+            headers:{apikey:SUPABASE_ANON_KEY,Accept:"application/json"},
+            cache:"no-store",signal:controller.signal
+          });
+          if(!response.ok){
+            const detail=await response.text().catch(()=>"");
+            throw new Error("Stuff library request failed (HTTP "+response.status+"). "+detail.slice(0,240));
+          }
+          const data=await response.json();
+          renderStuffFiles(data||[]);stuffLoaded=true;
+        }finally{clearTimeout(timeout);}
       }catch(error){
-        stuffFilesEl.textContent="Could not load files. Make sure the Stuff library SQL setup has been run.";
+        stuffFilesEl.textContent=error.name==="AbortError"?"Stuff library request timed out.":"Could not load files: "+(error.message||"check the Stuff library SQL setup.");
         console.warn("Could not load Stuff files:",error);
       }finally{stuffLoading=false;}
     }
@@ -1686,7 +1696,14 @@
     async function loadPublicPolls(){
       const host=document.getElementById("publicPolls");if(!host)return;
       try{
-        const r=await fetch(SUPABASE_URL+"/rest/v1/site_polls?select=id,question,options,closes_at,created_at,is_active,hide_results_until_closed&order=is_active.desc,created_at.desc&limit=30",{headers:{apikey:SUPABASE_ANON_KEY},cache:"no-store"});
+        const pollController=new AbortController();
+        const pollTimeout=setTimeout(()=>pollController.abort(),12000);
+        let r;
+        try{
+          r=await fetch(SUPABASE_URL+"/rest/v1/site_polls?select=id,question,options,closes_at,created_at,is_active,hide_results_until_closed&order=is_active.desc,created_at.desc&limit=30",{
+            headers:{apikey:SUPABASE_ANON_KEY},cache:"no-store",signal:pollController.signal
+          });
+        }finally{clearTimeout(pollTimeout);}
         if(!r.ok){
           const detail=await r.text().catch(()=>"");
           console.error("Poll list request failed:",r.status,detail);
@@ -1780,7 +1797,7 @@
           if(document.hidden)return;
           document.querySelectorAll("#publicPolls .poll-card").forEach(card=>{if(typeof card.updatePollCountdown==="function")card.updatePollCountdown();});
         },1000);
-      }catch(error){host.textContent=error.message||"Could not load polls.";}
+      }catch(error){host.textContent=error.name==="AbortError"?"Poll request timed out.":(error.message||"Could not load polls.");console.warn("Could not load polls:",error);}
     }
     window.bdLoadPublicPolls=loadPublicPolls;
     loadPublicPolls();
