@@ -284,7 +284,7 @@
           x: Math.random() * width,
           y: Math.random() * height,
           radius: Math.random() * 2.1 + 0.6,
-          speed: Math.random() * 0.8 + 0.35,
+          speed: Math.random() * 1.15 + 0.65,
           drift: (Math.random() - 0.5) * 0.45,
           opacity: Math.random() * 0.55 + 0.2
         }));
@@ -294,7 +294,7 @@
       function drawSnow(timestamp = 0) {
         snowFrame = 0;
         if (document.hidden) return;
-        if (timestamp - lastSnowFrame < 33) {
+        if (timestamp - lastSnowFrame < 16.67) {
           snowFrame = requestAnimationFrame(drawSnow);
           return;
         }
