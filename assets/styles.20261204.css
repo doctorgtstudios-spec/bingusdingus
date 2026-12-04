@@ -104,3 +104,5 @@
     .share-btn{background:#222;border:1px solid #393939;color:#ddd;border-radius:18px;padding:7px 12px;cursor:pointer}
     .lightbox-dialog{width:min(1100px,96vw);max-width:96vw;max-height:94vh;padding:12px;background:#111;border:1px solid #444;border-radius:12px}.lightbox-dialog::backdrop{background:rgba(0,0,0,.9)}.lightbox-dialog img{display:block;max-width:100%;max-height:82vh;margin:auto;object-fit:contain}
     .new-badge{display:inline-block;margin-left:8px;padding:3px 7px;border-radius:12px;background:#eee;color:#111;font-size:10px}
+
+.maintenance-notice{margin:18px 0;padding:24px;border:1px solid #444;border-radius:12px;background:#151515;color:#ddd;text-align:center}.tool-row{padding:8px 0;border-bottom:1px solid #292929}.inline-setting{display:flex;align-items:center;gap:8px}
