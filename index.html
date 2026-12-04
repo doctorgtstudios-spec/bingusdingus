@@ -886,7 +886,7 @@
       if(!append){announcementPage=0;announcementHasMore=true;posts.innerHTML='<div class="empty">Loading announcements...</div>';}
       loadMore.disabled=true;loadMore.classList.add("hidden");
       try {
-        const pageSize=(searchQuery||selectedCategory)?1000:ANNOUNCEMENTS_PER_PAGE;
+        const pageSize=(searchQuery||selectedCategory||new URLSearchParams(location.search).has("announcement"))?1000:ANNOUNCEMENTS_PER_PAGE;
         const from=announcementPage*pageSize;
         const url = SUPABASE_URL +
           "/rest/v1/announcements?select=id,title,body,image_url,media_urls,is_pinned,scheduled_at,expires_at,created_at,category&and=(or(scheduled_at.is.null,scheduled_at.lte." + encodeURIComponent(new Date().toISOString()) + "),or(expires_at.is.null,expires_at.gt." + encodeURIComponent(new Date().toISOString()) + "))&order=is_pinned.desc,created_at.desc&limit="+pageSize+"&offset="+from+"&apikey=" +
