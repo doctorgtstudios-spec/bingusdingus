@@ -68,9 +68,9 @@ WITH CHECK (EXISTS (SELECT 1 FROM public.admin_users a WHERE a.user_id=auth.uid(
 -- Comment moderation, visitor-owned edits and admin pinning
 ALTER TABLE public.announcement_comments ADD COLUMN IF NOT EXISTS is_pinned BOOLEAN NOT NULL DEFAULT FALSE;
 GRANT UPDATE,DELETE ON public.announcement_comments TO anon,authenticated;
-DROP POLICY IF EXISTS "Visitors edit own comments" ON public.announcement_comments;
-CREATE POLICY "Visitors edit own comments" ON public.announcement_comments FOR UPDATE TO anon,authenticated
-USING (visitor_id IS NOT NULL) WITH CHECK (visitor_id IS NOT NULL);
+-- Visitor comment editing is intentionally not enabled by this migration: the current
+-- visitor_id is stored in localStorage and is not an authenticated identity.
+-- Allowing UPDATE by visitor_id alone would let anyone impersonate another visitor.
 DROP POLICY IF EXISTS "Admins moderate comments" ON public.announcement_comments;
 CREATE POLICY "Admins moderate comments" ON public.announcement_comments FOR DELETE TO authenticated
 USING (EXISTS (SELECT 1 FROM public.admin_users a WHERE a.user_id=auth.uid()));
