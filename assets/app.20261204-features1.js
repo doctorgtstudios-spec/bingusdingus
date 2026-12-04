@@ -4,6 +4,15 @@
 
     const DISCORD_USER_ID = "1373579197208985742";
 
+    // Register the service worker for every visitor so offline navigation works
+    // even if they never enable push notifications.
+    if ("serviceWorker" in navigator) {
+      window.addEventListener("load", () => {
+        navigator.serviceWorker.register("/sw.js", {scope:"/"})
+          .catch(error => console.warn("Service worker registration failed:", error));
+      }, {once:true});
+    }
+
     // Lightweight decorative snowfall; respects reduced-motion preferences.
     (() => {
       const canvas = document.getElementById("snowCanvas");
@@ -440,31 +449,127 @@
       loadSocialLinksIntoAdmin();
       loadProfileBackgroundIntoAdmin();
       loadAnalytics();
+      loadAdminPolls();
+      loadTemplates();
+      loadActivityDashboard();
       loadExtraAdminTools();
       const statusInput=document.getElementById("statusMessage");
       fetch(SUPABASE_URL+"/rest/v1/site_settings?setting_key=eq.status_message&select=setting_value&limit=1",{headers:{apikey:SUPABASE_ANON_KEY}}).then(r=>r.json()).then(rows=>statusInput.value=rows[0]?.setting_value||"").catch(()=>{});
+      loadAdminActivityLog();
+      bindStorageCleanupTools();
     }
 
+    async function loadAdminActivityLog(){
+      if(!supabase||!isSiteAdmin)return;
+      const panel=document.getElementById("activityLogList");
+      panel.textContent="Loading activity...";
+      const {data,error}=await supabase.from("admin_activity_log").select("actor_id,action,entity,entity_id,details,created_at").order("created_at",{ascending:false}).limit(30);
+      if(error){panel.textContent="Could not load activity. Run the site hardening SQL migration first.";return;}
+      panel.replaceChildren();
+      if(!data?.length){panel.textContent="No admin activity recorded yet.";return;}
+      data.forEach(entry=>{
+        const row=document.createElement("div");
+        row.className="activity-log-entry";
+        const detail=entry.details?.title||entry.details?.setting_key||"";
+        row.textContent=new Date(entry.created_at).toLocaleString()+" — "+entry.action+" "+entry.entity+(entry.entity_id?" #"+entry.entity_id:"")+(detail?" · "+detail:"");
+        panel.append(row);
+      });
+    }
+
+    async function scanStorageCleanup(){
+      if(!supabase||!isSiteAdmin)return;
+      const status=document.getElementById("storageCleanupStatus");
+      const list=document.getElementById("storageCleanupList");
+      const days=Math.min(3650,Math.max(7,Number(document.getElementById("storageCleanupAge").value)||30));
+      status.textContent="Scanning for unreferenced files...";
+      list.replaceChildren();
+      const {data,error}=await supabase.rpc("get_storage_cleanup_candidates",{p_older_than_days:days});
+      if(error){status.textContent="Could not scan storage. Run the site hardening SQL migration first. "+error.message;return;}
+      status.textContent=data?.length?data.length+" unused file(s) older than "+days+" days. Review before deleting.":"No unused files older than "+days+" days were found.";
+      (data||[]).forEach(file=>{
+        const row=document.createElement("div");
+        row.className="storage-cleanup-entry";
+        const label=document.createElement("span");
+        label.textContent=file.name+" · "+new Date(file.created_at).toLocaleDateString();
+        const remove=document.createElement("button");
+        remove.type="button";remove.className="action danger";remove.textContent="Delete";
+        remove.addEventListener("click",async()=>{
+          if(!confirm("Permanently delete this unused file?\n"+file.name))return;
+          remove.disabled=true;
+          const {error:removeError}=await supabase.storage.from("announcements").remove([file.name]);
+          if(removeError){status.textContent="Could not delete "+file.name+": "+removeError.message;remove.disabled=false;return;}
+          await supabase.rpc("record_admin_activity",{p_action:"storage_file_deleted",p_entity:"storage.objects",p_entity_id:file.name,p_details:{created_at:file.created_at}});
+          await scanStorageCleanup();
+          await loadAdminActivityLog();
+        });
+        row.append(label,remove);list.append(row);
+      });
+    }
+
+    function bindStorageCleanupTools(){
+      const scan=document.getElementById("scanStorageBtn");
+      const refresh=document.getElementById("refreshActivityLogBtn");
+      if(scan&&!scan.dataset.bound){scan.dataset.bound="1";scan.addEventListener("click",scanStorageCleanup);}
+      if(refresh&&!refresh.dataset.bound){refresh.dataset.bound="1";refresh.addEventListener("click",loadAdminActivityLog);}
+    }
 
     document.body.classList.add("custom-cursor");
-    document.addEventListener("pointermove",e=>{const cursor=document.getElementById("customCursor");cursor.style.left=e.clientX+"px";cursor.style.top=e.clientY+"px";},{passive:true});
+    (() => {
+      const cursor=document.getElementById("customCursor");
+      let targetX=innerWidth/2,targetY=innerHeight/2,currentX=targetX,currentY=targetY,frame=0;
+      const spotify=document.getElementById("spotifyPlayer");
+      function animateCursor(){
+        frame=0;currentX+=(targetX-currentX)*0.28;currentY+=(targetY-currentY)*0.28;
+        cursor.style.left=currentX+"px";cursor.style.top=currentY+"px";
+        if(Math.abs(targetX-currentX)>0.15||Math.abs(targetY-currentY)>0.15)frame=requestAnimationFrame(animateCursor);
+      }
+      document.addEventListener("pointermove",e=>{
+        targetX=e.clientX;targetY=e.clientY;
+        const rect=spotify&&!spotify.classList.contains("hidden")?spotify.getBoundingClientRect():null;
+        const overSpotify=rect&&targetX>=rect.left-14&&targetX<=rect.right+14&&targetY>=rect.top-14&&targetY<=rect.bottom+14;
+        cursor.style.display=overSpotify?"none":"block";
+        if(!frame)frame=requestAnimationFrame(animateCursor);
+      },{passive:true});
+      document.addEventListener("pointerleave",()=>{cursor.style.display="none";});
+      document.addEventListener("pointerenter",()=>{cursor.style.display="block";});
+    })();
 
-    async function trackVisit(refreshCount=false) {
-      try {
-        await fetch(SUPABASE_URL+"/rest/v1/page_visits",{method:"POST",headers:{apikey:SUPABASE_ANON_KEY,"Content-Type":"application/json",Prefer:"return=minimal"},body:JSON.stringify({visitor_id:visitorId})});
-        if(refreshCount){
-          const r=await fetch(SUPABASE_URL+"/rest/v1/page_visits?select=visitor_id",{headers:{apikey:SUPABASE_ANON_KEY},cache:"no-store"});
-          if(r.ok){const rows=await r.json();document.getElementById("visitorCount").textContent=new Set(rows.map(x=>x.visitor_id)).size.toLocaleString();}
-        }
-      } catch(e){if(refreshCount)document.getElementById("visitorCount").textContent="—";console.warn("Visitor counter unavailable",e);}
+    async function refreshVisitorCount(){
+      const output=document.getElementById("visitorCount");
+      try{
+        const response=await fetch(SUPABASE_URL+"/rest/v1/rpc/get_site_analytics",{
+          method:"POST",
+          headers:{apikey:SUPABASE_ANON_KEY,"Content-Type":"application/json"},
+          body:"{}",
+          cache:"no-store"
+        });
+        if(!response.ok)throw new Error("Analytics RPC returned HTTP "+response.status);
+        const metrics=await response.json();
+        output.textContent=Number(metrics?.unique_visitors||0).toLocaleString();
+      }catch(error){
+        output.textContent="—";
+        console.warn("Visitor counter unavailable:",error);
+      }
     }
-    trackVisit(true);
-    let lastVisitorCountRefresh=Date.now();
-    setInterval(()=>{
-      const refreshCount=Date.now()-lastVisitorCountRefresh>=300000;
-      if(refreshCount)lastVisitorCountRefresh=Date.now();
-      trackVisit(refreshCount);
-    },60000);
+    async function trackVisit(){
+      try{
+        const response=await fetch(SUPABASE_URL+"/rest/v1/page_visits",{
+          method:"POST",
+          headers:{apikey:SUPABASE_ANON_KEY,"Content-Type":"application/json",Prefer:"return=minimal"},
+          body:JSON.stringify({visitor_id:visitorId})
+        });
+        if(!response.ok)throw new Error("Visit insert returned HTTP "+response.status);
+      }catch(error){console.warn("Could not record visit:",error);}
+      await refreshVisitorCount();
+    }
+    // Record one visit per tab session, but always fetch the aggregate count.
+    const visitSessionKey="bd_visit_recorded";
+    if(!sessionStorage.getItem(visitSessionKey)){
+      sessionStorage.setItem(visitSessionKey,"1");
+      trackVisit();
+    }else{
+      refreshVisitorCount();
+    }
 
     // Online member presence: each browser refreshes its heartbeat, and stale
     // heartbeats expire from the count automatically.
@@ -492,7 +597,12 @@
       }
     }
     updateOnlineMembers();
-    setInterval(()=>{if(!document.hidden)updateOnlineMembers();},30000);
+    const onlineHeartbeatTimer=setInterval(()=>{
+      if(!document.hidden)updateOnlineMembers();
+    },30000);
+    document.addEventListener("visibilitychange",()=>{
+      if(!document.hidden)updateOnlineMembers();
+    });
 
     async function loadSocialLinks(){
       const settings=["social_github","social_youtube","social_tiktok","social_spotify"];
@@ -554,6 +664,32 @@
       }
     }
 
+    // Compress large JPEG/PNG uploads to WebP in the browser. Animated GIFs,
+    // SVGs, and other formats are left untouched to preserve their behavior.
+    async function optimizeImageUpload(file){
+      if(!file||!["image/jpeg","image/png"].includes(file.type)||file.size<300*1024)return file;
+      if(typeof createImageBitmap!=="function")return file;
+      let bitmap;
+      try{
+        bitmap=await createImageBitmap(file);
+        const scale=Math.min(1,1920/Math.max(bitmap.width,bitmap.height));
+        const width=Math.max(1,Math.round(bitmap.width*scale));
+        const height=Math.max(1,Math.round(bitmap.height*scale));
+        const canvas=document.createElement("canvas");
+        canvas.width=width;canvas.height=height;
+        const context=canvas.getContext("2d",{alpha:true});
+        if(!context)return file;
+        context.drawImage(bitmap,0,0,width,height);
+        const blob=await new Promise(resolve=>canvas.toBlob(resolve,"image/webp",0.82));
+        if(!blob||blob.size>=file.size*0.95)return file;
+        const base=file.name.replace(/\.[^.]+$/,"");
+        return new File([blob],base+".webp",{type:"image/webp",lastModified:Date.now()});
+      }catch(error){
+        console.warn("Image optimization skipped:",error);
+        return file;
+      }finally{if(bitmap)bitmap.close();}
+    }
+
     document.getElementById("uploadProfileBackgroundBtn").addEventListener("click",async()=>{
       const file=document.getElementById("profileBackgroundFile").files[0];
       const button=document.getElementById("uploadProfileBackgroundBtn");
@@ -563,8 +699,10 @@
       if(file.size>8*1024*1024){console.warn("The PNG must be 8 MB or smaller.");return;}
       button.disabled=true;
       try{
-        const path="site-backgrounds/"+crypto.randomUUID()+".png";
-        const {error:uploadError}=await supabase.storage.from("announcements").upload(path,file,{upsert:false,contentType:"image/png"});
+        const optimizedFile=await optimizeImageUpload(file);
+        const extension=optimizedFile.type==="image/webp"?"webp":"png";
+        const path="site-backgrounds/"+crypto.randomUUID()+"."+extension;
+        const {error:uploadError}=await supabase.storage.from("announcements").upload(path,optimizedFile,{upsert:false,contentType:optimizedFile.type||"image/png"});
         if(uploadError)throw uploadError;
         const publicUrl=supabase.storage.from("announcements").getPublicUrl(path).data.publicUrl;
         const {error:saveError}=await supabase.from("site_settings").upsert({setting_key:"profile_background_url",setting_value:publicUrl,updated_at:new Date().toISOString()},{onConflict:"setting_key"});
@@ -612,8 +750,25 @@
       catch(e){}
     }
     loadSiteStatus();
-    async function refreshMaintenanceMode(){try{const r=await fetch(SUPABASE_URL+"/rest/v1/site_settings?setting_key=eq.maintenance_mode&select=setting_value&limit=1",{headers:{apikey:SUPABASE_ANON_KEY},cache:"no-store"});if(!r.ok)return;const rows=await r.json();const active=rows[0]?.setting_value==="true";maintenanceNotice.classList.toggle("hidden",!active);posts.classList.toggle("hidden",active);}catch(e){}}
+    let maintenanceAdminOverride=window.__bdMaintenanceAdminOverride===true;
+    if(window.__bdMaintenanceAdminCheck){
+      window.__bdMaintenanceAdminCheck.then(isAdmin=>{
+        maintenanceAdminOverride=!!isAdmin;
+        refreshMaintenanceMode();
+      }).catch(()=>{maintenanceAdminOverride=false;});
+    }
+    async function refreshMaintenanceMode(){
+      try{
+        const response=await fetch(SUPABASE_URL+"/rest/v1/site_settings?setting_key=eq.maintenance_mode&select=setting_value&limit=1",{headers:{apikey:SUPABASE_ANON_KEY},cache:"no-store"});
+        if(!response.ok)throw new Error("Maintenance setting returned HTTP "+response.status);
+        const rows=await response.json();
+        const active=rows[0]?.setting_value==="true";
+        document.documentElement.classList.toggle("bd-maintenance-active",active&&!maintenanceAdminOverride);
+      }catch(error){console.warn("Could not refresh maintenance status:",error);}
+    }
     refreshMaintenanceMode();
+    setInterval(()=>{if(!document.hidden)refreshMaintenanceMode();},15000);
+    document.addEventListener("visibilitychange",()=>{if(!document.hidden)refreshMaintenanceMode();});
     document.getElementById("saveStatusBtn").addEventListener("click",async()=>{
       const value=document.getElementById("statusMessage").value.trim();const out=document.getElementById("statusSaveResult");
       if(!supabase){out.textContent="Log in first.";return;}
@@ -625,13 +780,13 @@
       if(!supabase)return;
       const panel=document.getElementById("analyticsPanel");
       try{
-        const [visits,posts]=await Promise.all([
-          supabase.from("page_visits").select("visitor_id,created_at"),
+        const [metrics,posts]=await Promise.all([
+          supabase.rpc("get_site_analytics"),
           supabase.from("announcements").select("id",{count:"exact",head:true})
         ]);
-        if(visits.error)throw visits.error;
-        const unique=new Set((visits.data||[]).map(x=>x.visitor_id)).size;
-        const today=(visits.data||[]).filter(x=>new Date(x.created_at)>new Date(Date.now()-86400000)).length;
+        if(metrics.error)throw metrics.error;
+        const unique=Number(metrics.data?.unique_visitors||0);
+        const today=Number(metrics.data?.visits_24h||0);
         panel.innerHTML="";
         const [views,comments,reports]=await Promise.all([supabase.from("announcement_views").select("id",{count:"exact",head:true}),supabase.from("announcement_comments").select("id",{count:"exact",head:true}),supabase.from("announcement_comment_reports").select("id",{count:"exact",head:true})]);
         [["Unique visitors",unique],["Visits (24h)",today],["Announcements",posts.count??"—"],["Announcement views",views.error?"—":views.count??0],["Comments",comments.error?"—":comments.count??0],["Open reports",reports.error?"—":reports.count??0]].forEach(([label,value])=>{const m=document.createElement("div");m.className="metric";m.textContent=label;const n=document.createElement("strong");n.textContent=value;m.append(n);panel.append(m);});
@@ -647,11 +802,140 @@
       try{await fetch(SUPABASE_URL+"/rest/v1/announcement_views?on_conflict=announcement_id,visitor_id",{method:"POST",headers:{apikey:SUPABASE_ANON_KEY,"Content-Type":"application/json",Prefer:"resolution=ignore-duplicates,return=minimal"},body:JSON.stringify({announcement_id:String(id),visitor_id:visitorId})});
       const r=await fetch(SUPABASE_URL+"/rest/v1/rpc/get_announcement_view_count",{method:"POST",headers:{apikey:SUPABASE_ANON_KEY,"Content-Type":"application/json"},body:JSON.stringify({p_announcement_id:String(id)}),cache:"no-store"});if(!r.ok)return null;return Number(await r.json());}catch(e){return null;}
     }
+    // Only record a view once an announcement is actually near the viewport.
+    // This avoids two Supabase requests for every off-screen card on initial load.
+    const announcementViewObserver = "IntersectionObserver" in window
+      ? new IntersectionObserver(entries => {
+          entries.forEach(entry => {
+            if (!entry.isIntersecting) return;
+            announcementViewObserver.unobserve(entry.target);
+            const id = entry.target.dataset.announcementId;
+            const views = entry.target.querySelector(".post-stat");
+            if (id) recordAnnouncementView(id).then(count => {
+              if (count !== null && views) views.textContent = count + " views";
+            });
+          });
+        }, { rootMargin: "250px 0px" })
+      : null;
+    const catBounceSounds=Array.from({length:10},()=>{const audio=new Audio("/assets/cat-bounce.mp3");audio.preload="auto";return audio;});
+    let catBounceSoundIndex=0,catBounceSoundUnlocked=false;
+    const unlockCatBounceSound=()=>{catBounceSoundUnlocked=true;};
+    document.addEventListener("pointerdown",unlockCatBounceSound,{once:true});
+    document.addEventListener("keydown",unlockCatBounceSound,{once:true});
+    function playCatBounceSound(){
+      if(!catBounceSoundUnlocked)return;
+      const audio=catBounceSounds[catBounceSoundIndex++%catBounceSounds.length];
+      try{audio.currentTime=0;const playback=audio.play();if(playback)playback.catch(()=>{});}catch(e){}
+    }
+
+    const EVENT_SETTING_KEY="site_event";
+    let activeSiteEvents=new Set();
+    let activeBouncingCatsId=null;
+    let bouncingCatsLayer=null;
+    let bouncingCatsFrame=null;
+    function clearBouncingCats(){
+      if(bouncingCatsFrame)cancelAnimationFrame(bouncingCatsFrame);
+      bouncingCatsFrame=null;
+      if(bouncingCatsLayer)bouncingCatsLayer.remove();
+      bouncingCatsLayer=null;
+    }
+    function applySiteEvent(raw){
+      let event={events:[]};
+      try{event=typeof raw==="string"?JSON.parse(raw):raw||event;}catch(e){}
+      const rawModes=Array.isArray(event?.events)?event.events:(event?.mode&&event.mode!=="off"?[event.mode]:[]);
+      const modes=rawModes.map(mode=>mode==="tornado"?"bouncing-cats":mode);
+      activeSiteEvents=new Set(modes.filter(mode=>mode==="rainbow"||mode==="bouncing-cats"));
+      const countInput=document.getElementById("bouncingCatsCount");
+      if(countInput&&Number.isFinite(Number(event.count)))countInput.value=String(Math.max(1,Math.min(200,Number(event.count))));
+      document.body.classList.toggle("rainbow-event",activeSiteEvents.has("rainbow"));
+      document.documentElement.classList.toggle("rainbow-event",activeSiteEvents.has("rainbow"));
+      if(activeSiteEvents.has("bouncing-cats")){
+        const eventId=String(event.id||"legacy-bouncing-cats");
+        if(bouncingCatsLayer&&bouncingCatsLayer.dataset.eventId===eventId)return;
+        clearBouncingCats();
+        activeBouncingCatsId=eventId;
+        bouncingCatsLayer=document.createElement("div");
+        bouncingCatsLayer.className="bouncing-cat-cubes";
+        bouncingCatsLayer.dataset.eventId=eventId;
+        bouncingCatsLayer.setAttribute("aria-hidden","true");
+        const count=Math.max(1,Math.min(200,Number.parseInt(event.count,10)||72));
+        const cubes=[];
+        for(let i=0;i<count;i++){
+          const icon=document.createElement("img");
+          icon.src="/cat-icon.svg?v=bouncing-cats";
+          icon.alt="";
+          icon.className="bouncing-cat-cube";
+          const size=32+Math.random()*32;
+          const cube={el:icon,size,x:Math.random()*Math.max(1,innerWidth-size),y:Math.random()*Math.max(1,innerHeight-size),vx:(Math.random()<.5?-1:1)*(1.2+Math.random()*2.4),vy:(Math.random()<.5?-1:1)*(1.2+Math.random()*2.4)};
+          icon.style.width=size+"px";
+          icon.style.height=size+"px";
+          bouncingCatsLayer.append(icon);
+          cubes.push(cube);
+        }
+        document.documentElement.append(bouncingCatsLayer);
+        const bounce=()=>{
+          if(!bouncingCatsLayer||!activeSiteEvents.has("bouncing-cats"))return;
+          const maxX=innerWidth,maxY=innerHeight;
+          for(const cube of cubes){
+            let bounced=false;
+            cube.x+=cube.vx;cube.y+=cube.vy;
+            if(cube.x<=0){cube.x=0;cube.vx=Math.abs(cube.vx);bounced=true;}
+            else if(cube.x+cube.size>=maxX){cube.x=Math.max(0,maxX-cube.size);cube.vx=-Math.abs(cube.vx);bounced=true;}
+            if(cube.y<=0){cube.y=0;cube.vy=Math.abs(cube.vy);bounced=true;}
+            else if(cube.y+cube.size>=maxY){cube.y=Math.max(0,maxY-cube.size);cube.vy=-Math.abs(cube.vy);bounced=true;}
+            cube.el.style.transform="translate3d("+cube.x+"px,"+cube.y+"px,0)";
+            if(bounced)playCatBounceSound();
+          }
+          bouncingCatsFrame=requestAnimationFrame(bounce);
+        };
+        bouncingCatsFrame=requestAnimationFrame(bounce);
+      }else{
+        clearBouncingCats();
+        activeBouncingCatsId=null;
+      }
+    }
+    async function loadSiteEvent(){
+      try{
+        const response=await fetch(SUPABASE_URL+"/rest/v1/site_settings?setting_key=eq."+EVENT_SETTING_KEY+"&select=setting_value&limit=1",{headers:{apikey:SUPABASE_ANON_KEY},cache:"no-store"});
+        if(!response.ok)return;
+        const rows=await response.json();
+        if(rows[0])applySiteEvent(rows[0].setting_value);
+      }catch(error){console.warn("Could not load active site event:",error);}
+    }
+    async function setSiteEvent(mode,enabled){
+      if(!supabase||!isSiteAdmin)return;
+      const buttonIds=["startRainbowEvent","stopRainbowEvent","startBouncingCatsEvent","stopBouncingCatsEvent"];
+      buttonIds.forEach(id=>{const b=document.getElementById(id);if(b)b.disabled=true;});
+      const modes=new Set(activeSiteEvents);
+      if(enabled){
+        modes.add(mode);
+        // Starting Rainbow is a clean start; a previously saved cat-cube event
+        // must not unexpectedly carry over. Starting cubes afterward still
+        // allows both effects to run together.
+        if(mode==="rainbow")modes.delete("bouncing-cats");
+      }else modes.delete(mode);
+      const countInput=document.getElementById("bouncingCatsCount");
+      const count=Math.max(1,Math.min(200,Number.parseInt(countInput?.value,10)||72));
+      const event={events:[...modes],count,id:modes.has("bouncing-cats")?(activeBouncingCatsId||crypto.randomUUID()):null};
+      const {error}=await supabase.from("site_settings").upsert({setting_key:EVENT_SETTING_KEY,setting_value:JSON.stringify(event),updated_at:new Date().toISOString()},{onConflict:"setting_key"});
+      buttonIds.forEach(id=>{const b=document.getElementById(id);if(b)b.disabled=false;});
+      const status=document.getElementById("eventStatus");
+      if(error){status.textContent="Could not update event: "+error.message;return;}
+      applySiteEvent(event);
+      status.textContent=event.events.length?("Active events: "+event.events.map(x=>x==="rainbow"?"Rainbow mode":"Bouncing Cat Cubes").join(" + ")+"."):"All events stopped.";
+    }
+    document.getElementById("startRainbowEvent").addEventListener("click",()=>setSiteEvent("rainbow",true));
+    document.getElementById("stopRainbowEvent").addEventListener("click",()=>setSiteEvent("rainbow",false));
+    document.getElementById("startBouncingCatsEvent").addEventListener("click",()=>setSiteEvent("bouncing-cats",true));
+    document.getElementById("stopBouncingCatsEvent").addEventListener("click",()=>setSiteEvent("bouncing-cats",false));
+    loadSiteEvent();
+
     async function loadExtraAdminTools(){
       if(!supabase||!isSiteAdmin)return;
       const toggle=document.getElementById("maintenanceToggle");
       try{const {data,error}=await supabase.from("site_settings").select("setting_value").eq("setting_key","maintenance_mode").maybeSingle();if(!error)toggle.checked=data?.setting_value==="true";}catch(e){}
       toggle.onchange=async()=>{const {error}=await supabase.from("site_settings").upsert({setting_key:"maintenance_mode",setting_value:String(toggle.checked),updated_at:new Date().toISOString()},{onConflict:"setting_key"});document.getElementById("maintenanceStatus").textContent=error?"Could not update: "+error.message:(toggle.checked?"Maintenance mode enabled.":"Maintenance mode disabled.");if(!error)refreshMaintenanceMode();};
+      const eventRow=await supabase.from("site_settings").select("setting_value").eq("setting_key",EVENT_SETTING_KEY).maybeSingle();if(!eventRow.error&&eventRow.data)applySiteEvent(eventRow.data.setting_value);
       const [drafts,scheduled,reports,history]=await Promise.all([
         supabase.from("announcement_drafts").select("*").order("updated_at",{ascending:false}),
         supabase.from("announcements").select("id,title,scheduled_at").not("scheduled_at","is",null).order("scheduled_at"),
@@ -734,27 +1018,17 @@
           const article = document.createElement("article");
           article.className = "post";
 
-          const title = document.createElement("h3");
-          title.textContent = announcement.title;
+          const meta=document.createElement("div");meta.className="post-meta";
+          const categoryBadge=document.createElement("span");categoryBadge.className="category-badge";categoryBadge.textContent=announcement.category||"General";meta.append(categoryBadge);
+          if(announcement.is_pinned){const badge=document.createElement("span");badge.className="pin-badge";badge.textContent="Pinned";meta.append(badge);}
+          const published=document.createElement("time");published.className="post-date";published.dateTime=announcement.created_at;published.textContent=new Date(announcement.created_at).toLocaleDateString();meta.append(published);
+          const title=document.createElement("h3");title.textContent=announcement.title;
           const lastSeen=Number(localStorage.getItem("bd_last_seen_at")||0);
           if(lastSeen && new Date(announcement.created_at).getTime()>lastSeen){const badge=document.createElement("span");badge.className="new-badge";badge.textContent="NEW";title.append(badge);}
-
-          const message = document.createElement("p");
-          message.innerHTML=renderAnnouncementText(announcement.body||"");
-
-          article.append(title, message);
-          const bookmark=document.createElement("button");bookmark.type="button";bookmark.className="share-btn";const bookmarkKey="bd_bookmarks";const saved=new Set(JSON.parse(localStorage.getItem(bookmarkKey)||"[]").map(String));bookmark.textContent=saved.has(String(announcement.id))?"Bookmarked":"Bookmark";bookmark.addEventListener("click",()=>{const current=new Set(JSON.parse(localStorage.getItem(bookmarkKey)||"[]").map(String));if(current.has(String(announcement.id))){current.delete(String(announcement.id));bookmark.textContent="Bookmark";}else{current.add(String(announcement.id));bookmark.textContent="Bookmarked";}localStorage.setItem(bookmarkKey,JSON.stringify([...current]));});article.append(bookmark);
-          recordAnnouncementView(announcement.id).then(count=>{if(count!==null){const views=document.createElement("span");views.className="date";views.textContent=count+" views";article.append(views);}});
-          const categoryBadge=document.createElement("span");
-          categoryBadge.className="category-badge";
-          categoryBadge.textContent=announcement.category||"General";
-          article.append(categoryBadge);
-          if (announcement.is_pinned) {
-            const badge=document.createElement("span");
-            badge.className="pin-badge";
-            badge.textContent="Pinned";
-            article.append(badge);
-          }
+          const message=document.createElement("p");message.innerHTML=renderAnnouncementText(announcement.body||"");
+          article.append(meta,title,message);
+          const bookmark=document.createElement("button");bookmark.type="button";bookmark.className="share-btn";const bookmarkKey="bd_bookmarks";const saved=new Set(JSON.parse(localStorage.getItem(bookmarkKey)||"[]").map(String));bookmark.textContent=saved.has(String(announcement.id))?"Saved":"Save";bookmark.setAttribute("aria-label","Save announcement");bookmark.addEventListener("click",()=>{const current=new Set(JSON.parse(localStorage.getItem(bookmarkKey)||"[]").map(String));if(current.has(String(announcement.id))){current.delete(String(announcement.id));bookmark.textContent="Save";}else{current.add(String(announcement.id));bookmark.textContent="Saved";}localStorage.setItem(bookmarkKey,JSON.stringify([...current]));});
+          const views=document.createElement("span");views.className="post-stat";views.textContent="Views —";
           const mediaItems=Array.isArray(announcement.media_urls)&&announcement.media_urls.length
             ? announcement.media_urls
             : (announcement.image_url?[{url:announcement.image_url,type:""}]:[]);
@@ -776,7 +1050,7 @@
               if(isAudio||isVideo||isImage){
                 const el=document.createElement(isAudio?"audio":isVideo?"video":"img");
                 el.src=mediaUrl;
-                if(isAudio||isVideo){el.controls=true;el.preload="none";if(isVideo)el.playsInline=true;}
+                if(isAudio||isVideo){el.controls=true;el.preload="none";el.loading="lazy";if(isVideo)el.playsInline=true;}
                 else{el.alt="Announcement image";el.loading="lazy";el.decoding="async";el.fetchPriority="low";el.style.cursor="zoom-in";el.addEventListener("click",()=>{const d=document.getElementById("imageLightbox");document.getElementById("lightboxImage").src=mediaUrl;d.showModal();});}
                 grid.append(el);
               }else{
@@ -821,7 +1095,7 @@
           });
           const share=document.createElement("button");share.type="button";share.className="share-btn";share.textContent="Share";
           share.addEventListener("click",async()=>{const u=new URL(location.href);u.searchParams.set("announcement",announcement.id);try{await navigator.clipboard.writeText(u.href);share.textContent="Copied";}catch{share.textContent="Copy unavailable";}setTimeout(()=>share.textContent="Share",1500);});
-          tools.append(react,count,share);article.append(tools);refreshLikes();
+          tools.append(react,count,share,bookmark,views);article.append(tools);refreshLikes();
           if(visitorBanState.banned){react.classList.add("hidden");const notice=document.createElement("div");notice.className="comment-status visitor-ban-notice";notice.textContent="You are banned from interacting with this website.";tools.append(notice);}
           const comments=document.createElement("section");comments.className="comments";
           const commentsToggle=document.createElement("button");commentsToggle.type="button";commentsToggle.className="action comments-toggle";commentsToggle.textContent="Comments";
@@ -847,14 +1121,32 @@
           if(!window.bdCommentRefreshers)window.bdCommentRefreshers=new Map();
           window.bdCommentRefreshers.set(String(announcement.id),refreshCommentsLive);
           // Keep open comment threads fresh even if Supabase Realtime is not enabled.
+          // Realtime is the primary update path. Use a slower fallback poll
+          // only while the shared Realtime connection is unavailable.
           const commentsPollTimer=setInterval(()=>{
-            if(!document.hidden&&!commentsContent.classList.contains("hidden")&&commentsLoaded&&!commentsLoading&&!commentsContent.contains(document.activeElement)){
+            if(!musicRealtimeConnected&&!document.hidden&&!commentsContent.classList.contains("hidden")&&commentsLoaded&&!commentsLoading&&!commentsContent.contains(document.activeElement)){
               loadComments(true);
             }
-          },3000);
+          },15000);
           async function sendComment(text,parentId=null,authorName=null){
             const response=await fetch(SUPABASE_URL+"/rest/v1/announcement_comments",{method:"POST",headers:{...commentHeaders,"Content-Type":"application/json",Prefer:"return=minimal"},body:JSON.stringify({announcement_id:String(announcement.id),visitor_id:visitorId,author_name:(authorName??nameInput.value).trim().slice(0,32)||"Guest",body:text,parent_comment_id:parentId})});
             if(!response.ok){const detail=await response.text();throw new Error(detail||"Could not post comment");}
+            // The database moderation trigger can suppress a hateful comment and
+            // create a visitor ban. Re-check the server-side ban state to show the
+            // visitor why the comment did not appear.
+            try{
+              const moderation=await fetch(SUPABASE_URL+"/rest/v1/rpc/is_visitor_banned",{
+                method:"POST",headers:{...commentHeaders,"Content-Type":"application/json"},
+                body:JSON.stringify({p_visitor_id:visitorId}),cache:"no-store"
+              });
+              if(moderation.ok&&await moderation.json()===true){
+                visitorBanState.banned=true;
+                await applyVisitorBanState();
+                throw new Error("Your comment was blocked by automatic moderation. This visitor ID has been banned.");
+              }
+            }catch(error){
+              if(error.message&&error.message.includes("automatic moderation"))throw error;
+            }
           }
           async function loadComments(silent=false){
             if(commentsLoading)return;
@@ -926,24 +1218,20 @@
                   catch(error){replyStatus.textContent="Could not post reply. "+error.message.slice(0,120);}
                   finally{replySubmit.disabled=false;}
                 });
+                actions.append(likeButton,replyButton,reportButton);
                 if(isSiteAdmin){
+                  const adminDetails=document.createElement("details");adminDetails.className="comment-admin-tools";
+                  const adminSummary=document.createElement("summary");adminSummary.textContent="Admin actions";
+                  const adminActions=document.createElement("div");adminActions.className="comment-admin-actions";
                   const banButton=document.createElement("button");banButton.type="button";banButton.className="reaction-btn";banButton.textContent="Ban visitor";
-                  banButton.addEventListener("click",async()=>{
-                    const reason=prompt("Reason for banning this visitor (optional):","Abuse of comments");
-                    if(reason===null)return;
-                    try{await createVisitorBan(row.visitor_id,reason);banButton.textContent="Banned";banButton.disabled=true;}
-                    catch(error){alert("Could not ban visitor: "+error.message);}
-                  });
-                  actions.append(banButton);
-                }
-                if(isSiteAdmin){
+                  banButton.addEventListener("click",async()=>{const reason=prompt("Reason for banning this visitor (optional):","Abuse of comments");if(reason===null)return;try{await createVisitorBan(row.visitor_id,reason);banButton.textContent="Banned";banButton.disabled=true;}catch(error){alert("Could not ban visitor: "+error.message);}});
                   const pinComment=document.createElement("button");pinComment.type="button";pinComment.className="reaction-btn";pinComment.textContent=row.is_pinned?"Unpin comment":"Pin comment";
                   pinComment.addEventListener("click",async()=>{const {error}=await supabase.from("announcement_comments").update({is_pinned:!row.is_pinned}).eq("id",row.id);if(error)alert("Could not update comment: "+error.message);else loadComments();});
                   const deleteComment=document.createElement("button");deleteComment.type="button";deleteComment.className="reaction-btn";deleteComment.textContent="Delete comment";
                   deleteComment.addEventListener("click",async()=>{if(!confirm("Delete this comment and its replies?"))return;const {error}=await supabase.from("announcement_comments").delete().eq("id",row.id);if(error)alert("Could not delete comment: "+error.message);else loadComments();});
-                  actions.append(pinComment,deleteComment);
+                  adminActions.append(banButton,pinComment,deleteComment);adminDetails.append(adminSummary,adminActions);item.append(adminDetails);
                 }
-                actions.append(likeButton,replyButton,reportButton);item.append(head,body,actions,replyForm,reportForm);
+                item.append(head,body,actions,replyForm,reportForm);
                 if(visitorBanState.banned){
                   [likeButton,replyButton,reportButton].forEach(button=>button.classList.add("hidden"));
                   replyForm.classList.add("hidden");reportForm.classList.add("hidden");
@@ -980,6 +1268,10 @@
           article.append(date);
 
           posts.append(article);
+          if (announcementViewObserver) announcementViewObserver.observe(article);
+          else recordAnnouncementView(announcement.id).then(count => {
+            if (count !== null) views.textContent = count + " views";
+          });
         });
         announcementPage++;
         if(!append && data.length){const newest=data.reduce((n,a)=>Math.max(n,new Date(a.created_at).getTime()||0),0);localStorage.setItem("bd_last_seen_at",String(newest));}
@@ -1086,7 +1378,8 @@
           if(existingError)throw existingError;
           mediaItems=Array.isArray(existing.media_urls)?existing.media_urls:(existing.image_url?[{url:existing.image_url,type:""}]:[]);
         }
-        for(const file of files){
+        for(const originalFile of files){
+          const file=await optimizeImageUpload(originalFile);
           const ext=file.name.split(".").pop().toLowerCase().replace(/[^a-z0-9]/g,"")||"bin";
           const fileName=crypto.randomUUID()+"."+ext;
           const {error:uploadError}=await supabase.storage.from("announcements").upload(fileName,file,{upsert:false,contentType:file.type||undefined});
@@ -1104,6 +1397,10 @@
           ?await supabase.from("announcements").update(payload).eq("id",editingId)
           :await supabase.from("announcements").insert(payload);
         if(result.error)throw result.error;
+        if(!editingId&&(!scheduled_at||new Date(scheduled_at)<=new Date())){
+          const {error:pushError}=await supabase.functions.invoke("send-announcement-push",{body:{title,body:message}});
+          if(pushError)console.warn("Announcement was saved, but background push delivery failed:",pushError);
+        }
 
         event.target.reset();
         document.getElementById("editingId").value="";
@@ -1287,13 +1584,64 @@
         console.warn("Could not play announcement sound:",error);
       }
     }
-    async function requestNotificationPermission(){
-      if(notificationPermissionRequested||!("Notification" in window)||Notification.permission!=="default")return;
-      notificationPermissionRequested=true;
-      try{await Notification.requestPermission();}catch(error){console.warn("Notification permission was not granted:",error);}
+    const PUSH_VAPID_PUBLIC_KEY="BLbXyQy3dOB_RkBJj1hze33KFarOBmsfOu_809TP1l6qp4WUSqDWDFpMemPcIXp_oJjB9yTfr9BQkiQdSXYKsVk";
+    function pushKeyBytes(value){
+      const padding="=".repeat((4-value.length%4)%4);
+      const raw=atob((value+padding).replace(/-/g,"+").replace(/_/g,"/"));
+      return Uint8Array.from(raw,ch=>ch.charCodeAt(0));
     }
-    window.addEventListener("pointerdown",()=>{unlockAnnouncementSound();requestNotificationPermission();},{once:true});
-    window.addEventListener("keydown",()=>{unlockAnnouncementSound();requestNotificationPermission();},{once:true});
+    async function enablePushNotifications(){
+      const button=document.getElementById("notificationToggle");
+      const status=document.getElementById("notificationStatus");
+      button.disabled=true;
+      try{
+        if(!("Notification" in window)||!("serviceWorker" in navigator)||!("PushManager" in window))throw new Error("This browser does not support background push notifications.");
+        let permission=Notification.permission;
+        if(permission==="default")permission=await Notification.requestPermission();
+        if(permission!=="granted")throw new Error(permission==="denied"?"Notifications are blocked in browser settings.":"Notification permission wasn't granted.");
+        const registration=await navigator.serviceWorker.register("/sw.js",{scope:"/"});
+        await navigator.serviceWorker.ready;
+        let subscription=await registration.pushManager.getSubscription();
+        if(!subscription)subscription=await registration.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:pushKeyBytes(PUSH_VAPID_PUBLIC_KEY)});
+        const details=subscription.toJSON();
+        const {error:saveError}=await supabase.from("push_subscriptions").upsert({
+          visitor_id:visitorId,
+          endpoint:details.endpoint,
+          p256dh:details.keys.p256dh,
+          auth:details.keys.auth
+        },{onConflict:"endpoint",ignoreDuplicates:true});
+        if(saveError)throw saveError;
+        button.textContent="Notifications enabled";
+        status.textContent="Background notifications are enabled on this device.";
+      }catch(error){
+        button.disabled=false;
+        button.textContent=Notification.permission==="granted"?"Finish enabling notifications":"Enable notifications";
+        status.textContent=error.message||"Could not enable push notifications.";
+        console.warn("Push notification setup failed:",error);
+      }
+    }
+    function syncNotificationButton(){
+      const button=document.getElementById("notificationToggle");
+      const status=document.getElementById("notificationStatus");
+      if(!button)return;
+      if(!("Notification" in window)||!("serviceWorker" in navigator)||!("PushManager" in window)){
+        button.textContent="Notifications unavailable";button.disabled=true;
+        status.textContent="This browser does not support background push notifications.";
+      }else if(Notification.permission==="denied"){
+        button.textContent="Notifications blocked";button.disabled=true;
+        status.textContent="Notifications are blocked in your browser settings.";
+      }else if(Notification.permission==="granted"){
+        button.textContent="Finish enabling notifications";button.disabled=false;
+        status.textContent="Allow this device to receive announcements in the background.";
+      }else{
+        button.textContent="Enable notifications";button.disabled=false;
+        status.textContent="Get announcement notifications, even when this website is closed.";
+      }
+      button.addEventListener("click",enablePushNotifications);
+    }
+    window.addEventListener("pointerdown",unlockAnnouncementSound,{once:true});
+    window.addEventListener("keydown",unlockAnnouncementSound,{once:true});
+    syncNotificationButton();
     let musicRealtimeConnected=false;
     let musicFallbackTimer=null;
     function startAnnouncementUpdates() {
@@ -1312,11 +1660,17 @@
               if(!item.scheduled_at||new Date(item.scheduled_at)<=new Date()){
                 playAnnouncementSound();
                 document.title="New announcement · Bingus Dingus";
-                if(document.hidden&&"Notification" in window&&Notification.permission==="granted"){
-                  new Notification(item.title||"New announcement",{body:item.body||"A new announcement was posted."});
-                }
+                // Background delivery is handled by Web Push through the service worker.
               }
             }
+          }
+        )
+        .on(
+          "postgres_changes",
+          { event: "*", schema: "public", table: "site_settings", filter: "setting_key=eq.site_event" },
+          (payload) => {
+            if(payload.eventType==="DELETE"){applySiteEvent({mode:"off"});return;}
+            if(payload.new&&payload.new.setting_value)applySiteEvent(payload.new.setting_value);
           }
         )
         .on(
@@ -1391,3 +1745,39 @@
     if("requestIdleCallback" in window)requestIdleCallback(startLiveServices,{timeout:2500});
     else setTimeout(startLiveServices,500);
   
+    async function loadPublicPolls(){
+      const host=document.getElementById("publicPolls");if(!host)return;
+      try{
+        const r=await fetch(SUPABASE_URL+"/rest/v1/site_polls?select=id,question,options,closes_at,created_at&is_active=eq.true&order=created_at.desc",{headers:{apikey:SUPABASE_ANON_KEY},cache:"no-store"});
+        if(!r.ok)throw new Error("Polls are not available yet.");
+        const polls=await r.json();host.replaceChildren();
+        if(!polls.length){host.textContent="No active polls right now.";return;}
+        for(const poll of polls){
+          const card=document.createElement("article");card.className="poll-card";
+          const title=document.createElement("h3");title.textContent=poll.question;card.append(title);
+          const choices=document.createElement("div");choices.setAttribute("role","group");choices.setAttribute("aria-label","Poll options");
+          const votedKey="bd_poll_voted_"+poll.id,already=localStorage.getItem(votedKey)==="1";
+          (poll.options||[]).forEach((option,index)=>{const label=document.createElement("label");label.className="poll-option";const input=document.createElement("input");input.type="radio";input.name="poll_"+poll.id;input.value=String(index);input.disabled=already;const span=document.createElement("span");span.textContent=String(option);label.append(input,span);choices.append(label);});
+          const actions=document.createElement("div");actions.className="admin-button-row";const vote=document.createElement("button");vote.type="button";vote.className="action";vote.textContent=already?"Vote recorded":"Vote";vote.disabled=already;
+          const results=document.createElement("div");results.className="poll-results";
+          const showResults=async()=>{const res=await fetch(SUPABASE_URL+"/rest/v1/rpc/get_site_poll_results",{method:"POST",headers:{apikey:SUPABASE_ANON_KEY,"Content-Type":"application/json"},body:JSON.stringify({p_poll_id:poll.id})});if(!res.ok)return;const data=await res.json(),counts=data.counts||[],total=Number(data.total||0);results.replaceChildren();(poll.options||[]).forEach((option,index)=>{const count=Number(counts[index]||0),pct=total?Math.round(count/total*100):0;const row=document.createElement("div");row.className="poll-result-row";const name=document.createElement("span");name.textContent=String(option);const value=document.createElement("strong");value.textContent=count+" · "+pct+"%";const track=document.createElement("div");track.className="poll-result-track";const fill=document.createElement("span");fill.style.width=pct+"%";track.append(fill);row.append(name,value,track);results.append(row);});const meta=document.createElement("div");meta.className="poll-meta";meta.textContent=total+" vote"+(total===1?"":"s");results.append(meta);};
+          vote.addEventListener("click",async()=>{const selected=choices.querySelector('input[type="radio"]:checked');if(!selected){alert("Choose an option first.");return;}vote.disabled=true;vote.textContent="Submitting...";try{const response=await fetch(SUPABASE_URL+"/rest/v1/rpc/cast_site_poll_vote",{method:"POST",headers:{apikey:SUPABASE_ANON_KEY,"Content-Type":"application/json"},body:JSON.stringify({p_poll_id:poll.id,p_visitor_id:visitorId,p_option_index:Number(selected.value)})});if(!response.ok){const err=await response.json().catch(()=>({message:"Vote failed"}));throw new Error(err.message||"Vote failed");}localStorage.setItem(votedKey,"1");choices.querySelectorAll("input").forEach(input=>input.disabled=true);vote.textContent="Vote recorded";await showResults();}catch(error){vote.disabled=false;vote.textContent="Vote";alert(error.message);}});
+          actions.append(vote);card.append(choices,actions,results);host.append(card);if(already)await showResults();
+        }
+      }catch(error){host.textContent=error.message||"Could not load polls.";}
+    }
+    loadPublicPolls();
+    async function loadAdminPolls(){if(!supabase||!isSiteAdmin)return;const host=document.getElementById("pollAdminList");const {data,error}=await supabase.from("site_polls").select("id,question,is_active").order("created_at",{ascending:false}).limit(30);host.replaceChildren();if(error){host.textContent="Run the community-features SQL migration first.";return;}if(!data?.length){host.textContent="No polls created yet.";return;}data.forEach(p=>{const row=document.createElement("div");row.className="tool-row";const label=document.createElement("span");label.textContent=p.question+" · "+(p.is_active?"Active":"Closed");const btn=document.createElement("button");btn.type="button";btn.className="action secondary";btn.textContent=p.is_active?"Close poll":"Reopen";btn.addEventListener("click",async()=>{btn.disabled=true;const {error}=await supabase.from("site_polls").update({is_active:!p.is_active}).eq("id",p.id);if(error)alert(error.message);await loadAdminPolls();await loadPublicPolls();});row.append(label,btn);host.append(row);});}
+    document.getElementById("pollCreateForm").addEventListener("submit",async e=>{e.preventDefault();if(!supabase||!isSiteAdmin)return;const status=document.getElementById("pollAdminStatus"),options=document.getElementById("pollOptions").value.split("\n").map(x=>x.trim()).filter(Boolean);if(options.length<2||options.length>8){status.textContent="Add between 2 and 8 options.";return;}const closes=document.getElementById("pollClosesAt").value;const {error}=await supabase.from("site_polls").insert({question:document.getElementById("pollQuestion").value.trim(),options,closes_at:closes?new Date(closes).toISOString():null});status.textContent=error?"Could not create poll: "+error.message:"Poll created.";if(!error){e.target.reset();await loadAdminPolls();await loadPublicPolls();}});
+    const themePresets={default:{accent:"#8b7cff",bg:"#101010"},midnight:{accent:"#65a9ff",bg:"#0b1424"},forest:{accent:"#67bd91",bg:"#101a14"},plum:{accent:"#d18bdc",bg:"#1a101d"}};
+    function applyLocalTheme(name){const t=themePresets[name]||themePresets.default;document.documentElement.style.setProperty("--bd-accent",t.accent);document.documentElement.style.setProperty("--bd-site-bg",t.bg);}
+    const themeSelect=document.getElementById("visitorTheme"),savedTheme=localStorage.getItem("bd_theme")||"default";themeSelect.value=savedTheme;applyLocalTheme(savedTheme);themeSelect.addEventListener("change",()=>{localStorage.setItem("bd_theme",themeSelect.value);applyLocalTheme(themeSelect.value);});
+    async function loadGlobalCustomization(){try{const r=await fetch(SUPABASE_URL+"/rest/v1/site_settings?setting_key=eq.site_customization&select=setting_value&limit=1",{headers:{apikey:SUPABASE_ANON_KEY},cache:"no-store"});if(!r.ok)return;const rows=await r.json();if(!rows[0])return;const cfg=JSON.parse(rows[0].setting_value||"{}");if(/^#[0-9a-f]{6}$/i.test(cfg.accent||""))document.documentElement.style.setProperty("--bd-accent",cfg.accent);if(/^#[0-9a-f]{6}$/i.test(cfg.background||""))document.documentElement.style.setProperty("--bd-site-bg",cfg.background);}catch(e){}}
+    loadGlobalCustomization();
+    document.getElementById("saveSiteCustomization").addEventListener("click",async()=>{if(!supabase||!isSiteAdmin)return;const accent=document.getElementById("siteAccentColor").value,bg=document.getElementById("siteBackgroundColor").value;const {error}=await supabase.from("site_settings").upsert({setting_key:"site_customization",setting_value:JSON.stringify({accent,background:bg}),updated_at:new Date().toISOString()},{onConflict:"setting_key"});document.getElementById("customizationStatus").textContent=error?"Could not save: "+error.message:"Site appearance saved for all visitors.";if(!error){document.documentElement.style.setProperty("--bd-accent",accent);document.documentElement.style.setProperty("--bd-site-bg",bg);await supabase.rpc("record_admin_activity",{p_action:"updated",p_entity:"site_customization",p_details:{accent,background:bg}});}});
+    document.getElementById("resetSiteCustomization").addEventListener("click",async()=>{if(!supabase||!isSiteAdmin)return;const {error}=await supabase.from("site_settings").delete().eq("setting_key","site_customization");document.getElementById("customizationStatus").textContent=error?"Could not reset: "+error.message:"Global appearance reset.";if(!error){document.documentElement.style.removeProperty("--bd-accent");document.documentElement.style.removeProperty("--bd-site-bg");}});
+    async function loadTemplates(){if(!supabase||!isSiteAdmin)return;const select=document.getElementById("templateSelect"),{data,error}=await supabase.from("announcement_templates").select("id,name").order("name");select.replaceChildren(new Option("Choose a template",""));if(error){document.getElementById("templateStatus").textContent="Run the community-features SQL migration first.";return;}(data||[]).forEach(t=>select.add(new Option(t.name,String(t.id))));}
+    document.getElementById("saveTemplateBtn").addEventListener("click",async()=>{if(!supabase||!isSiteAdmin)return;const name=document.getElementById("templateName").value.trim();if(!name){document.getElementById("templateStatus").textContent="Enter a template name.";return;}const {error}=await supabase.from("announcement_templates").insert({name,title:document.getElementById("title").value.trim(),body:document.getElementById("body").value.trim(),category:document.getElementById("announcementCategory").value});document.getElementById("templateStatus").textContent=error?"Could not save template: "+error.message:"Template saved.";if(!error)loadTemplates();});
+    document.getElementById("loadTemplateBtn").addEventListener("click",async()=>{if(!supabase||!isSiteAdmin)return;const id=document.getElementById("templateSelect").value;if(!id)return;const {data,error}=await supabase.from("announcement_templates").select("*").eq("id",id).single();if(error){document.getElementById("templateStatus").textContent=error.message;return;}document.getElementById("title").value=data.title;document.getElementById("body").value=data.body;document.getElementById("announcementCategory").value=data.category||"General";document.getElementById("templateStatus").textContent="Template loaded into the announcement editor.";});
+    document.getElementById("deleteTemplateBtn").addEventListener("click",async()=>{if(!supabase||!isSiteAdmin)return;const id=document.getElementById("templateSelect").value;if(!id)return;const {error}=await supabase.from("announcement_templates").delete().eq("id",id);document.getElementById("templateStatus").textContent=error?error.message:"Template deleted.";if(!error)loadTemplates();});
+    async function loadActivityDashboard(){if(!supabase||!isSiteAdmin)return;const host=document.getElementById("activityDashboard");const [posts,scheduled,polls,templates,comments]=await Promise.all([supabase.from("announcements").select("id",{count:"exact",head:true}),supabase.from("announcements").select("id",{count:"exact",head:true}).not("scheduled_at","is",null).gt("scheduled_at",new Date().toISOString()),supabase.from("site_polls").select("id",{count:"exact",head:true}),supabase.from("announcement_templates").select("id",{count:"exact",head:true}),supabase.from("announcement_comments").select("id",{count:"exact",head:true})]);host.replaceChildren();[["Announcements",posts.count],["Scheduled",scheduled.count],["Polls",polls.count],["Templates",templates.count],["Comments",comments.count]].forEach(([label,value])=>{const m=document.createElement("div");m.className="metric";m.textContent=label;const n=document.createElement("strong");n.textContent=value??"—";m.append(n);host.append(m);});const recent=document.getElementById("recentAdminActivity"),{data,error}=await supabase.from("admin_activity_log").select("action,entity,created_at,details").order("created_at",{ascending:false}).limit(8);recent.replaceChildren();if(error){recent.textContent="Activity log unavailable.";return;}if(!data?.length){recent.textContent="No recent admin activity.";return;}data.forEach(entry=>{const row=document.createElement("div");row.className="activity-log-entry";row.textContent=new Date(entry.created_at).toLocaleString()+" — "+entry.action+" "+entry.entity+(entry.details?.title?" · "+entry.details.title:"");recent.append(row);});}
