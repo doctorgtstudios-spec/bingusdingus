@@ -441,6 +441,8 @@
       loadProfileBackgroundIntoAdmin();
       loadAnalytics();
       loadExtraAdminTools();
+      stuffUploadPanel.classList.remove("hidden");
+      stuffLoaded=false;
       const statusInput=document.getElementById("statusMessage");
       fetch(SUPABASE_URL+"/rest/v1/site_settings?setting_key=eq.status_message&select=setting_value&limit=1",{headers:{apikey:SUPABASE_ANON_KEY}}).then(r=>r.json()).then(rows=>statusInput.value=rows[0]?.setting_value||"").catch(()=>{});
     }
@@ -1561,6 +1563,119 @@
     }
 
     setInterval(()=>{if(discordStatusSince){const mins=Math.floor((Date.now()-discordStatusSince)/60000);const labels={online:"Online",idle:"Idle",dnd:"Do Not Disturb"};document.getElementById("discordStatus").textContent=labels[discordStatusValue]+" · "+(mins<60?mins+"m":Math.floor(mins/60)+"h "+mins%60+"m");}},60000);
+
+    // Community content tabs and public file library.
+    (() => {
+      const tabs=[
+        {button:document.getElementById("announcementsTab"),panel:document.getElementById("announcementsTabPanel")},
+        {button:document.getElementById("pollsTab"),panel:document.getElementById("pollsTabPanel")},
+        {button:document.getElementById("stuffTab"),panel:document.getElementById("stuffTabPanel")}
+      ];
+      tabs.forEach(({button})=>button?.addEventListener("click",()=>{
+        tabs.forEach(item=>{
+          const active=item.button===button;
+          item.button.classList.toggle("active",active);
+          item.button.setAttribute("aria-selected",String(active));
+          item.panel.hidden=!active;
+        });
+        if(button.id==="stuffTab")loadStuffFiles();
+      }));
+    })();
+
+    let stuffCategory="All";
+    let stuffLoaded=false;
+    let stuffLoading=false;
+    const STUFF_BUCKET="stuff-files";
+    const STUFF_MAX_BYTES=500*1024*1024;
+    const stuffFilesEl=document.getElementById("stuffFiles");
+    const stuffUploadPanel=document.getElementById("stuffAdminUpload");
+    function formatStuffSize(bytes){
+      if(!Number.isFinite(Number(bytes)))return "Unknown size";
+      const units=["B","KB","MB","GB"];let n=Number(bytes),u=0;
+      while(n>=1024&&u<units.length-1){n/=1024;u++;}
+      return (u===0?Math.round(n):n.toFixed(1))+" "+units[u];
+    }
+    function renderStuffFiles(rows){
+      stuffFilesEl.replaceChildren();
+      if(!rows.length){const empty=document.createElement("div");empty.className="empty";empty.textContent="No files in this category yet.";stuffFilesEl.append(empty);return;}
+      rows.forEach(row=>{
+        const card=document.createElement("article");card.className="stuff-file-card";
+        const top=document.createElement("div");top.className="stuff-file-top";
+        const title=document.createElement("h3");title.textContent=row.title;
+        const badge=document.createElement("span");badge.className="stuff-category-badge";badge.textContent=row.category;
+        top.append(title,badge);card.append(top);
+        if(row.description){const desc=document.createElement("p");desc.className="stuff-file-description";desc.textContent=row.description;card.append(desc);}
+        const meta=document.createElement("div");meta.className="stuff-file-meta";
+        const name=document.createElement("span");name.textContent=row.file_name;
+        const size=document.createElement("span");size.textContent=formatStuffSize(row.file_size);
+        const date=document.createElement("span");date.textContent=new Date(row.created_at).toLocaleDateString();
+        meta.append(name,size,date);card.append(meta);
+        const actions=document.createElement("div");actions.className="stuff-file-actions";
+        const link=document.createElement("a");link.className="action";link.href=row.public_url;link.target="_blank";link.rel="noopener noreferrer";link.download=row.file_name;link.textContent="Download";actions.append(link);
+        if(isSiteAdmin){
+          const del=document.createElement("button");del.className="action danger";del.type="button";del.textContent="Delete";
+          del.addEventListener("click",()=>deleteStuffFile(row,del));actions.append(del);
+        }
+        card.append(actions);stuffFilesEl.append(card);
+      });
+    }
+    async function loadStuffFiles(force=false){
+      if(stuffLoading||(!force&&stuffLoaded))return;
+      stuffLoading=true;stuffFilesEl.innerHTML='<div class="empty">Loading files...</div>';
+      try{
+        if(!supabase)await initializeAdminSdk();
+        let query=supabase.from("site_files").select("id,title,description,category,file_name,storage_path,public_url,file_size,created_at").order("created_at",{ascending:false}).limit(250);
+        if(stuffCategory!=="All")query=query.eq("category",stuffCategory);
+        const {data,error}=await query;
+        if(error)throw error;
+        renderStuffFiles(data||[]);stuffLoaded=true;
+      }catch(error){
+        stuffFilesEl.textContent="Could not load files. Make sure the Stuff library SQL setup has been run.";
+        console.warn("Could not load Stuff files:",error);
+      }finally{stuffLoading=false;}
+    }
+    document.querySelectorAll(".stuff-filter").forEach(button=>button.addEventListener("click",()=>{
+      stuffCategory=button.dataset.stuffCategory;
+      document.querySelectorAll(".stuff-filter").forEach(item=>item.classList.toggle("active",item===button));
+      loadStuffFiles(true);
+    }));
+    async function deleteStuffFile(row,button){
+      if(!isSiteAdmin||!confirm("Delete "+row.file_name+"? This cannot be undone."))return;
+      button.disabled=true;
+      try{
+        const {error:storageError}=await supabase.storage.from(STUFF_BUCKET).remove([row.storage_path]);
+        if(storageError)throw storageError;
+        const {error}=await supabase.from("site_files").delete().eq("id",row.id);
+        if(error)throw error;
+        stuffLoaded=false;await loadStuffFiles(true);
+      }catch(error){alert("Could not delete file: "+error.message);button.disabled=false;}
+    }
+    document.getElementById("stuffUploadForm").addEventListener("submit",async event=>{
+      event.preventDefault();
+      if(!isSiteAdmin){document.getElementById("stuffUploadStatus").textContent="Admin access required.";return;}
+      const file=document.getElementById("stuffFile").files[0];
+      const title=document.getElementById("stuffTitle").value.trim();
+      const description=document.getElementById("stuffDescription").value.trim();
+      const category=document.getElementById("stuffCategory").value;
+      const status=document.getElementById("stuffUploadStatus");
+      const button=document.getElementById("stuffUploadButton");
+      if(!file||!title)return;
+      if(file.size>STUFF_MAX_BYTES){status.textContent="That file is larger than 500 MB.";return;}
+      button.disabled=true;status.textContent="Uploading...";
+      const safeName=file.name.replace(/[\\/\\?%*:|"<>]/g,"_").slice(0,180)||"download";
+      const path=crypto.randomUUID()+"/"+safeName;
+      try{
+        const {error:uploadError}=await supabase.storage.from(STUFF_BUCKET).upload(path,file,{upsert:false,contentType:file.type||"application/octet-stream"});
+        if(uploadError)throw uploadError;
+        const publicUrl=supabase.storage.from(STUFF_BUCKET).getPublicUrl(path).data.publicUrl;
+        const {error:rowError}=await supabase.from("site_files").insert({title,description,category,file_name:file.name,storage_path:path,public_url:publicUrl,file_size:file.size,content_type:file.type||"application/octet-stream"});
+        if(rowError){await supabase.storage.from(STUFF_BUCKET).remove([path]);throw rowError;}
+        event.target.reset();status.textContent="File uploaded.";
+        stuffLoaded=false;await loadStuffFiles(true);
+      }catch(error){status.textContent="Upload failed: "+error.message;console.error("Stuff upload failed:",error);}
+      finally{button.disabled=false;}
+    });
+
     let announcementSearchTimer=null;
     document.getElementById("announcementSearch").addEventListener("input",e=>{
       searchQuery=e.target.value.trim().toLowerCase();
