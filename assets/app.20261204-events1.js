@@ -648,31 +648,31 @@
       const r=await fetch(SUPABASE_URL+"/rest/v1/rpc/get_announcement_view_count",{method:"POST",headers:{apikey:SUPABASE_ANON_KEY,"Content-Type":"application/json"},body:JSON.stringify({p_announcement_id:String(id)}),cache:"no-store"});if(!r.ok)return null;return Number(await r.json());}catch(e){return null;}
     }
     const EVENT_SETTING_KEY="site_event";
-    let activeSiteEvent="off";
-    let tornadoTimer=null;
+    let activeSiteEvents=new Set();
+    let activeTornadoId=null;
     let tornadoLayer=null;
     let tornadoFrame=null;
     function clearTornado(){
-      if(tornadoTimer)clearTimeout(tornadoTimer);
-      tornadoTimer=null;
       if(tornadoFrame)cancelAnimationFrame(tornadoFrame);
       tornadoFrame=null;
       if(tornadoLayer)tornadoLayer.remove();
       tornadoLayer=null;
     }
     function applySiteEvent(raw){
-      let event={mode:"off"};
+      let event={events:[]};
       try{event=typeof raw==="string"?JSON.parse(raw):raw||event;}catch(e){}
-      if(!event||!event.mode)event={mode:"off"};
-      activeSiteEvent=event.mode;
-      document.body.classList.toggle("rainbow-event",event.mode==="rainbow");
-      document.documentElement.classList.toggle("rainbow-event",event.mode==="rainbow");
-      if(event.mode==="tornado"){
-        if(tornadoLayer&&tornadoLayer.dataset.eventId===String(event.id))return;
+      const modes=Array.isArray(event?.events)?event.events:(event?.mode&&event.mode!=="off"?[event.mode]:[]);
+      activeSiteEvents=new Set(modes.filter(mode=>mode==="rainbow"||mode==="tornado"));
+      document.body.classList.toggle("rainbow-event",activeSiteEvents.has("rainbow"));
+      document.documentElement.classList.toggle("rainbow-event",activeSiteEvents.has("rainbow"));
+      if(activeSiteEvents.has("tornado")){
+        const eventId=String(event.id||"legacy-tornado");
+        if(tornadoLayer&&tornadoLayer.dataset.eventId===eventId)return;
         clearTornado();
+        activeTornadoId=eventId;
         tornadoLayer=document.createElement("div");
         tornadoLayer.className="favicon-tornado";
-        tornadoLayer.dataset.eventId=String(event.id||"");
+        tornadoLayer.dataset.eventId=eventId;
         tornadoLayer.setAttribute("aria-hidden","true");
         const count=96;
         const cubes=[];
@@ -690,11 +690,10 @@
         }
         document.body.append(tornadoLayer);
         const bounce=()=>{
-          if(!tornadoLayer||activeSiteEvent!=="tornado")return;
+          if(!tornadoLayer||!activeSiteEvents.has("tornado"))return;
           const maxX=innerWidth,maxY=innerHeight;
           for(const cube of cubes){
-            cube.x+=cube.vx;
-            cube.y+=cube.vy;
+            cube.x+=cube.vx;cube.y+=cube.vy;
             if(cube.x<=0){cube.x=0;cube.vx=Math.abs(cube.vx);}
             else if(cube.x+cube.size>=maxX){cube.x=Math.max(0,maxX-cube.size);cube.vx=-Math.abs(cube.vx);}
             if(cube.y<=0){cube.y=0;cube.vy=Math.abs(cube.vy);}
@@ -704,7 +703,10 @@
           tornadoFrame=requestAnimationFrame(bounce);
         };
         tornadoFrame=requestAnimationFrame(bounce);
-      }else if(event.mode!=="tornado"){clearTornado();}
+      }else{
+        clearTornado();
+        activeTornadoId=null;
+      }
     }
     async function loadSiteEvent(){
       try{
@@ -714,22 +716,24 @@
         if(rows[0])applySiteEvent(rows[0].setting_value);
       }catch(error){console.warn("Could not load active site event:",error);}
     }
-    async function setSiteEvent(mode){
+    async function setSiteEvent(mode,enabled){
       if(!supabase||!isSiteAdmin)return;
-      const buttonIds=["startRainbowEvent","stopRainbowEvent","startTornadoEvent","stopSiteEvent"];
+      const buttonIds=["startRainbowEvent","stopRainbowEvent","startTornadoEvent","stopTornadoEvent"];
       buttonIds.forEach(id=>{const b=document.getElementById(id);if(b)b.disabled=true;});
-      const event=mode==="tornado"?{mode,id:crypto.randomUUID()}:{mode};
+      const modes=new Set(activeSiteEvents);
+      if(enabled)modes.add(mode);else modes.delete(mode);
+      const event={events:[...modes],id:modes.has("tornado")?(activeTornadoId||crypto.randomUUID()):null};
       const {error}=await supabase.from("site_settings").upsert({setting_key:EVENT_SETTING_KEY,setting_value:JSON.stringify(event),updated_at:new Date().toISOString()},{onConflict:"setting_key"});
       buttonIds.forEach(id=>{const b=document.getElementById(id);if(b)b.disabled=false;});
       const status=document.getElementById("eventStatus");
       if(error){status.textContent="Could not update event: "+error.message;return;}
       applySiteEvent(event);
-      status.textContent=mode==="off"?"Event stopped.":mode==="rainbow"?"Rainbow mode is live for everyone.":"Favicon tornado launched for everyone.";
+      status.textContent=event.events.length?("Active events: "+event.events.map(x=>x==="rainbow"?"Rainbow mode":"Cat cube tornado").join(" + ")+"."):"All events stopped.";
     }
-    document.getElementById("startRainbowEvent").addEventListener("click",()=>setSiteEvent("rainbow"));
-    document.getElementById("stopRainbowEvent").addEventListener("click",()=>setSiteEvent("off"));
-    document.getElementById("startTornadoEvent").addEventListener("click",()=>setSiteEvent("tornado"));
-    document.getElementById("stopSiteEvent").addEventListener("click",()=>setSiteEvent("off"));
+    document.getElementById("startRainbowEvent").addEventListener("click",()=>setSiteEvent("rainbow",true));
+    document.getElementById("stopRainbowEvent").addEventListener("click",()=>setSiteEvent("rainbow",false));
+    document.getElementById("startTornadoEvent").addEventListener("click",()=>setSiteEvent("tornado",true));
+    document.getElementById("stopTornadoEvent").addEventListener("click",()=>setSiteEvent("tornado",false));
     loadSiteEvent();
 
     async function loadExtraAdminTools(){
