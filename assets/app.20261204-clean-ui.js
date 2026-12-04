@@ -437,6 +437,7 @@
       dashboard.classList.remove("hidden");
       isSiteAdmin = true;
       loadAdminPosts();
+      loadAdminPolls();
       loadVisitorBans();
       loadMusicSettingsIntoAdmin();
       loadSocialLinksIntoAdmin();
@@ -1642,6 +1643,7 @@
       document.querySelectorAll(".stuff-filter").forEach(item=>item.classList.toggle("active",item===button));
       loadStuffFiles(true);
     }));
+    window.bdLoadStuffFiles=loadStuffFiles;
     async function deleteStuffFile(row,button){
       if(!isSiteAdmin||!confirm("Delete "+row.file_name+"? This cannot be undone."))return;
       button.disabled=true;
@@ -1680,6 +1682,173 @@
       }catch(error){status.textContent="Upload failed: "+error.message;console.error("Stuff upload failed:",error);}
       finally{button.disabled=false;}
     });
+
+    async function loadPublicPolls(){
+      const host=document.getElementById("publicPolls");if(!host)return;
+      try{
+        const r=await fetch(SUPABASE_URL+"/rest/v1/site_polls?select=id,question,options,closes_at,created_at,is_active,hide_results_until_closed&order=is_active.desc,created_at.desc&limit=30",{headers:{apikey:SUPABASE_ANON_KEY},cache:"no-store"});
+        if(!r.ok){
+          const detail=await r.text().catch(()=>"");
+          console.error("Poll list request failed:",r.status,detail);
+          if(r.status===401||r.status===403)throw new Error("Polls are blocked by database permissions. Run the poll-read-fix.sql repair in Supabase.");
+          if(r.status===404)throw new Error("The polls table was not found. Run the community-features.sql migration in Supabase.");
+          throw new Error("Polls could not load (HTTP "+r.status+"). Check the Supabase SQL setup.");
+        }
+        const polls=await r.json();host.replaceChildren();
+        if(!polls.length){host.textContent="No polls yet.";return;}
+        for(const poll of polls){
+          const card=document.createElement("article");card.className="poll-card";card.dataset.pollId=String(poll.id);
+          const title=document.createElement("h3");title.textContent=poll.question;card.append(title);
+          const status=document.createElement("div");status.className="poll-countdown";status.setAttribute("role","status");
+          const closeAt=poll.closes_at?new Date(poll.closes_at).getTime():null;
+          const hiddenResults=poll.hide_results_until_closed===true;
+          const choices=document.createElement("div");choices.setAttribute("role","group");choices.setAttribute("aria-label","Poll options");
+          const votedKey="bd_poll_voted_"+poll.id,already=localStorage.getItem(votedKey)==="1";
+          const inputs=[];
+          (poll.options||[]).forEach((option,index)=>{
+            const label=document.createElement("label");label.className="poll-option";
+            const input=document.createElement("input");input.type="radio";input.name="poll_"+poll.id;input.value=String(index);
+            input.disabled=already||poll.is_active===false||(closeAt!==null&&Number.isFinite(closeAt)&&closeAt<=Date.now());
+            const span=document.createElement("span");span.textContent=String(option);
+            label.append(input,span);choices.append(label);inputs.push(input);
+          });
+          const actions=document.createElement("div");actions.className="admin-button-row";
+          const vote=document.createElement("button");vote.type="button";vote.className="action";
+          vote.textContent=(poll.is_active===false||(closeAt!==null&&Number.isFinite(closeAt)&&closeAt<=Date.now()))?"Voting closed":already?"Vote recorded":"Vote";
+          vote.disabled=already||poll.is_active===false||(closeAt!==null&&Number.isFinite(closeAt)&&closeAt<=Date.now());
+          const results=document.createElement("div");results.className="poll-results";
+          let resultsLoaded=false;
+          const showResults=async()=>{
+            const res=await fetch(SUPABASE_URL+"/rest/v1/rpc/get_site_poll_results",{
+              method:"POST",headers:{apikey:SUPABASE_ANON_KEY,"Content-Type":"application/json"},
+              body:JSON.stringify({p_poll_id:poll.id}),cache:"no-store"
+            });
+            if(!res.ok){results.textContent="Results are unavailable right now.";return;}
+            const data=await res.json();
+            if(data&&data.hidden===true){results.textContent="Results will be available when voting closes.";return;}
+            resultsLoaded=true;results.replaceChildren();
+            const counts=data.counts||[],total=Number(data.total||0);
+            (poll.options||[]).forEach((option,index)=>{
+              const count=Number(counts[index]||0),pct=total?Math.round(count/total*100):0;
+              const row=document.createElement("div");row.className="poll-result-row";
+              const name=document.createElement("span");name.textContent=String(option);
+              const value=document.createElement("strong");value.textContent=count+" · "+pct+"%";
+              const track=document.createElement("div");track.className="poll-result-track";
+              const fill=document.createElement("span");fill.style.width=pct+"%";track.append(fill);
+              row.append(name,value,track);results.append(row);
+            });
+            const meta=document.createElement("div");meta.className="poll-meta";meta.textContent=total+" vote"+(total===1?"":"s");results.append(meta);
+          };
+          const isClosed=()=>poll.is_active===false||(closeAt!==null&&Number.isFinite(closeAt)&&closeAt<=Date.now());
+          const updateCountdown=()=>{
+            const remaining=closeAt===null?null:closeAt-Date.now();
+            if(isClosed()){
+              status.textContent="Voting closed";status.classList.add("closed");
+              vote.disabled=true;vote.textContent="Voting closed";inputs.forEach(input=>input.disabled=true);
+              if(hiddenResults&&!resultsLoaded&&!card.dataset.resultsLoading){card.dataset.resultsLoading="1";showResults();}
+            }else{
+              status.classList.remove("closed");
+              if(remaining===null||!Number.isFinite(remaining))status.textContent="Open";
+              else{
+                const seconds=Math.max(0,Math.floor(remaining/1000));
+                const days=Math.floor(seconds/86400),hours=Math.floor((seconds%86400)/3600),minutes=Math.floor((seconds%3600)/60),secs=seconds%60;
+                status.textContent="Closes in "+(days?days+"d "+hours+"h":hours?hours+"h "+minutes+"m":minutes?minutes+"m":secs+"s");
+              }
+            }
+          };
+          card.updatePollCountdown=updateCountdown;updateCountdown();
+          vote.addEventListener("click",async()=>{
+            const selected=choices.querySelector('input[type="radio"]:checked');if(!selected)return;
+            vote.disabled=true;vote.textContent="Submitting...";
+            try{
+              const response=await fetch(SUPABASE_URL+"/rest/v1/rpc/cast_site_poll_vote",{
+                method:"POST",headers:{apikey:SUPABASE_ANON_KEY,"Content-Type":"application/json"},
+                body:JSON.stringify({p_poll_id:poll.id,p_visitor_id:visitorId,p_option_index:Number(selected.value)})
+              });
+              if(!response.ok){const err=await response.json().catch(()=>({message:"Vote failed"}));throw new Error(err.message||"Vote failed");}
+              localStorage.setItem(votedKey,"1");inputs.forEach(input=>input.disabled=true);vote.textContent="Vote recorded";
+              if(hiddenResults&&!isClosed())results.textContent="Results will be available when voting closes.";
+              else await showResults();
+            }catch(error){vote.disabled=false;vote.textContent="Vote";alert(error.message);}
+          });
+          actions.append(vote);card.append(status,choices,actions,results);host.append(card);
+          if(hiddenResults&&!isClosed())results.textContent="Results will be available when voting closes.";
+          else await showResults();
+        }
+        if(window.bdPollCountdownTimer)clearInterval(window.bdPollCountdownTimer);
+        window.bdPollCountdownTimer=setInterval(()=>{
+          if(document.hidden)return;
+          document.querySelectorAll("#publicPolls .poll-card").forEach(card=>{if(typeof card.updatePollCountdown==="function")card.updatePollCountdown();});
+        },1000);
+      }catch(error){host.textContent=error.message||"Could not load polls.";}
+    }
+    loadPublicPolls();
+    async function loadAdminPolls(){
+      if(!supabase||!isSiteAdmin)return;
+      const host=document.getElementById("pollAdminList");
+      const {data,error}=await supabase.from("site_polls").select("id,question,options,is_active,closes_at,hide_results_until_closed")
+        .order("is_active",{ascending:false}).order("created_at",{ascending:false}).limit(30);
+      host.replaceChildren();
+      if(error){host.textContent="Run community-upgrades.sql to enable the new poll controls.";return;}
+      if(!data?.length){host.textContent="No polls created yet.";return;}
+      data.forEach(p=>{
+        const row=document.createElement("div");row.className="poll-admin-row";
+        const info=document.createElement("div");info.className="poll-admin-info";
+        const label=document.createElement("strong");label.textContent=p.question;
+        const meta=document.createElement("small");meta.textContent=(p.is_active?"Open":"Closed")+" · "+(p.hide_results_until_closed?"Results hidden until close":"Results visible");
+        info.append(label,meta);
+        const actions=document.createElement("div");actions.className="poll-admin-actions";
+        const closeBtn=document.createElement("button");closeBtn.type="button";closeBtn.className="action secondary";closeBtn.textContent=p.is_active?"Close":"Reopen";
+        closeBtn.addEventListener("click",async()=>{
+          closeBtn.disabled=true;const expired=p.closes_at&&new Date(p.closes_at).getTime()<=Date.now();
+          const update={is_active:!p.is_active};if(!p.is_active&&expired)update.closes_at=null;
+          const {error}=await supabase.from("site_polls").update(update).eq("id",p.id);
+          if(error)alert("Could not update poll: "+error.message);
+          await loadAdminPolls();await loadPublicPolls();
+        });
+        const visibilityBtn=document.createElement("button");visibilityBtn.type="button";visibilityBtn.className="action secondary";visibilityBtn.textContent=p.hide_results_until_closed?"Show results":"Hide results";
+        visibilityBtn.addEventListener("click",async()=>{
+          visibilityBtn.disabled=true;
+          const {error}=await supabase.from("site_polls").update({hide_results_until_closed:!p.hide_results_until_closed}).eq("id",p.id);
+          if(error)alert("Could not update results setting: "+error.message);
+          await loadAdminPolls();await loadPublicPolls();
+        });
+        const duplicateBtn=document.createElement("button");duplicateBtn.type="button";duplicateBtn.className="action secondary";duplicateBtn.textContent="Duplicate";
+        duplicateBtn.addEventListener("click",async()=>{
+          duplicateBtn.disabled=true;
+          const {error}=await supabase.from("site_polls").insert({question:p.question,options:p.options,closes_at:null,is_active:true,hide_results_until_closed:p.hide_results_until_closed});
+          if(error)alert("Could not duplicate poll: "+error.message);
+          await loadAdminPolls();await loadPublicPolls();
+        });
+        const deleteBtn=document.createElement("button");deleteBtn.type="button";deleteBtn.className="action danger";deleteBtn.textContent="Delete";
+        deleteBtn.addEventListener("click",async()=>{
+          if(!confirm("Delete this poll and all its votes?"))return;
+          deleteBtn.disabled=true;
+          const {error}=await supabase.from("site_polls").delete().eq("id",p.id);
+          if(error)alert("Could not delete poll: "+error.message);
+          await loadAdminPolls();await loadPublicPolls();
+        });
+        actions.append(closeBtn,visibilityBtn,duplicateBtn,deleteBtn);row.append(info,actions);host.append(row);
+      });
+    }
+    document.getElementById("pollCreateForm").addEventListener("submit",async e=>{
+      e.preventDefault();
+      if(!supabase||!isSiteAdmin)return;
+      const status=document.getElementById("pollAdminStatus");
+      const question=document.getElementById("pollQuestion").value.trim();
+      const options=document.getElementById("pollOptions").value.split("\n").map(x=>x.trim()).filter(Boolean);
+      if(!question||question.length>240){status.textContent="Enter a poll question (1–240 characters).";return;}
+      if(options.length<2||options.length>8){status.textContent="Add between 2 and 8 options.";return;}
+      const closes=document.getElementById("pollClosesAt").value;
+      const {error}=await supabase.from("site_polls").insert({question,options,closes_at:closes?new Date(closes).toISOString():null,hide_results_until_closed:document.getElementById("pollHideResults").checked});
+      status.textContent=error?"Could not create poll: "+error.message:"Poll created.";
+      if(!error){
+         const {error:pushError}=await supabase.functions.invoke("send-announcement-push",{body:{type:"poll",title:"New poll: "+question,body:"A new community poll is available. Cast your vote on Bingus Dingus."}});
+         if(pushError)console.warn("Poll was created, but poll notifications could not be sent:",pushError);
+         e.target.reset();await loadAdminPolls();await loadPublicPolls();
+       }
+    });
+
 
     let announcementSearchTimer=null;
     document.getElementById("announcementSearch").addEventListener("input",e=>{
