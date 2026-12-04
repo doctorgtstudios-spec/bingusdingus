@@ -74,6 +74,31 @@
     const VISITOR_ID_KEY = "bd_visitor_id";
     const visitorId = localStorage.getItem(VISITOR_ID_KEY) || crypto.randomUUID();
     localStorage.setItem(VISITOR_ID_KEY, visitorId);
+    let visitorBanState = { checked: false, banned: false };
+    const visitorBanPromise = (async () => {
+      try {
+        const response = await fetch(SUPABASE_URL + "/rest/v1/rpc/is_visitor_banned", {
+          method: "POST",
+          headers: { apikey: SUPABASE_ANON_KEY, "Content-Type": "application/json" },
+          body: JSON.stringify({ p_visitor_id: visitorId })
+        });
+        if (!response.ok) throw new Error("Ban status unavailable");
+        visitorBanState.banned = await response.json() === true;
+      } catch (error) {
+        console.warn("Could not verify visitor ban:", error);
+      } finally {
+        visitorBanState.checked = true;
+      }
+      return visitorBanState;
+    })();
+    let isSiteAdmin = false;
+    async function applyVisitorBanState() {
+      const state = await visitorBanPromise;
+      if (!state.banned) return false;
+      document.querySelectorAll(".visitor-interaction").forEach(el => el.classList.add("hidden"));
+      document.querySelectorAll(".visitor-ban-notice").forEach(el => el.classList.remove("hidden"));
+      return true;
+    }
     let allAnnouncements = [];
     let searchQuery = "";
     let selectedCategory = "";
@@ -349,6 +374,7 @@
           supabase.auth.onAuthStateChange((_event, session) => {
             if (session) checkAdmin(session);
             else {
+              isSiteAdmin = false;
               loginPanel.classList.remove("hidden");
               dashboard.classList.add("hidden");
             }
@@ -394,6 +420,7 @@
 
       if (error || !data) {
         await supabase.auth.signOut();
+        isSiteAdmin = false;
         loginPanel.classList.remove("hidden");
         dashboard.classList.add("hidden");
         setStatus(loginStatus, "This account is not an administrator.");
@@ -402,7 +429,9 @@
 
       loginPanel.classList.add("hidden");
       dashboard.classList.remove("hidden");
+      isSiteAdmin = true;
       loadAdminPosts();
+      loadVisitorBans();
       loadMusicSettingsIntoAdmin();
       loadSocialLinksIntoAdmin();
       loadProfileBackgroundIntoAdmin();
@@ -603,6 +632,7 @@
 
     async function loadAnnouncements(append=false) {
       if(announcementLoading)return;
+      await visitorBanPromise;
       announcementLoading=true;
       const loadMore=document.getElementById("loadMoreBtn");
       if(!append){announcementPage=0;announcementHasMore=true;posts.innerHTML='<div class="empty">Loading announcements...</div>';}
@@ -723,7 +753,7 @@
           }
 
           const tools=document.createElement("div");tools.className="post-tools";
-          const react=document.createElement("button");react.className="reaction-btn";react.type="button";react.textContent="Like";
+          const react=document.createElement("button");react.className="reaction-btn visitor-interaction";react.type="button";react.textContent="Like";
           const count=document.createElement("span");count.className="date";count.textContent="Loading likes...";
           async function refreshLikes(){
             try{
@@ -747,11 +777,12 @@
           const share=document.createElement("button");share.type="button";share.className="share-btn";share.textContent="Share";
           share.addEventListener("click",async()=>{const u=new URL(location.href);u.searchParams.set("announcement",announcement.id);try{await navigator.clipboard.writeText(u.href);share.textContent="Copied";}catch{share.textContent="Copy unavailable";}setTimeout(()=>share.textContent="Share",1500);});
           tools.append(react,count,share);article.append(tools);refreshLikes();
+          if(visitorBanState.banned){react.classList.add("hidden");const notice=document.createElement("div");notice.className="comment-status visitor-ban-notice";notice.textContent="You are banned from interacting with this website.";tools.append(notice);}
           const comments=document.createElement("section");comments.className="comments";
           const commentsToggle=document.createElement("button");commentsToggle.type="button";commentsToggle.className="action comments-toggle";commentsToggle.textContent="Comments";
           const commentsContent=document.createElement("div");commentsContent.className="comments-content hidden";
           const commentsList=document.createElement("div");commentsList.className="comments-list";
-          const commentForm=document.createElement("form");commentForm.className="comment-form";
+          const commentForm=document.createElement("form");commentForm.className="comment-form visitor-interaction";
           const nameInput=document.createElement("input");nameInput.type="text";nameInput.maxLength=32;nameInput.placeholder="Name (optional)";
           const commentInput=document.createElement("textarea");commentInput.maxLength=1000;commentInput.required=true;commentInput.placeholder="Write a comment...";
           const commentSubmit=document.createElement("button");commentSubmit.type="submit";commentSubmit.className="action comment-submit";commentSubmit.textContent="Post comment";
@@ -769,7 +800,7 @@
             try{
               const base=SUPABASE_URL+"/rest/v1/announcement_comments?announcement_id=eq."+encodeURIComponent(announcement.id);
               const [commentsResponse,likesResponse]=await Promise.all([
-                fetch(base+"&select=id,parent_comment_id,author_name,body,created_at&order=created_at.asc",{headers:commentHeaders,cache:"no-store"}),
+                fetch(base+"&select=id,parent_comment_id,author_name,body,created_at,visitor_id&order=created_at.asc",{headers:commentHeaders,cache:"no-store"}),
                 fetch(SUPABASE_URL+"/rest/v1/announcement_comment_likes?announcement_id=eq."+encodeURIComponent(announcement.id)+"&select=comment_id,visitor_id",{headers:commentHeaders,cache:"no-store"})
               ]);
               if(!commentsResponse.ok)throw new Error("Comments unavailable: "+await commentsResponse.text());
@@ -992,6 +1023,53 @@
       }
     });
 
+    async function createVisitorBan(targetVisitorId, reason="") {
+      const id=String(targetVisitorId||"").trim();
+      if(!id || id.length>80) throw new Error("Enter a valid visitor ID.");
+      const {error}=await supabase.from("visitor_bans").upsert({
+        visitor_id:id,
+        reason:String(reason||"").trim().slice(0,300)||null,
+        banned_by:(await supabase.auth.getUser()).data.user?.id||null
+      },{onConflict:"visitor_id"});
+      if(error)throw error;
+      loadVisitorBans();
+      return true;
+    }
+    async function loadVisitorBans() {
+      if(!supabase||!isSiteAdmin)return;
+      const list=document.getElementById("visitorBanList");
+      if(!list)return;
+      list.textContent="Loading bans...";
+      const {data,error}=await supabase.from("visitor_bans").select("visitor_id,reason,banned_at").order("banned_at",{ascending:false});
+      if(error){list.textContent=error.message;return;}
+      list.innerHTML="";
+      if(!data?.length){list.textContent="No visitors are currently banned.";return;}
+      data.forEach(ban=>{
+        const row=document.createElement("div");row.className="postrow";
+        const info=document.createElement("div");
+        const id=document.createElement("strong");id.textContent=ban.visitor_id;
+        const detail=document.createElement("small");detail.textContent=(ban.reason||"No reason provided")+" · "+new Date(ban.banned_at).toLocaleString();
+        info.append(id,detail);
+        const unban=document.createElement("button");unban.type="button";unban.className="action secondary";unban.textContent="Unban";
+        unban.addEventListener("click",async()=>{
+          unban.disabled=true;
+          const {error}=await supabase.from("visitor_bans").delete().eq("visitor_id",ban.visitor_id);
+          if(error){alert(error.message);unban.disabled=false;}else loadVisitorBans();
+        });
+        row.append(info,unban);list.append(row);
+      });
+    }
+    document.getElementById("visitorBanForm").addEventListener("submit",async event=>{
+      event.preventDefault();
+      const status=document.getElementById("visitorBanStatus");
+      const button=event.submitter;
+      button.disabled=true;status.textContent="Banning visitor...";
+      try{
+        await createVisitorBan(document.getElementById("visitorBanId").value,document.getElementById("visitorBanReason").value);
+        document.getElementById("visitorBanForm").reset();status.textContent="Visitor banned.";
+      }catch(error){status.textContent="Could not ban visitor: "+error.message;}
+      finally{button.disabled=false;}
+    });
     async function loadAdminPosts() {
       if (!supabase) return;
 
