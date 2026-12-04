@@ -29,14 +29,14 @@
     .site-status{max-width:900px;margin:0 auto 20px;padding:0 2px;text-align:center;color:#858585;font-size:12px;line-height:1.5}.site-status:empty{display:none}
     @media(max-width:520px){.live-members{top:12px;right:12px;padding:8px 10px;font-size:11px}}
 
-    header{padding:76px 20px 54px;text-align:center;border-bottom:1px solid #252525;background:radial-gradient(ellipse at top,#202020 0%,#101010 68%)}
-    .discord-card{max-width:620px;margin:0 auto;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;text-align:center;background:rgba(20,20,20,.78);border:1px solid #303030;border-radius:18px;padding:26px;box-shadow:0 16px 55px rgba(0,0,0,.24)}
+    header{padding:76px 20px 54px;text-align:center;border-bottom:1px solid rgba(255,255,255,.16);background:transparent}
+    .discord-card{max-width:620px;margin:0 auto;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;text-align:center;background:rgba(18,18,18,.48);border:1px solid rgba(255,255,255,.28);border-radius:18px;padding:30px 26px;box-shadow:0 16px 55px rgba(0,0,0,.28);backdrop-filter:blur(22px);-webkit-backdrop-filter:blur(22px)}
     .discord-avatar-wrap{position:relative;flex:0 0 auto}.discord-avatar{display:block;width:112px;height:112px;border-radius:50%;object-fit:cover;background:#252525;border:3px solid #333}
     .discord-status-dot{position:absolute;width:23px;height:23px;right:2px;bottom:2px;border:4px solid #171717;border-radius:50%;background:#747f8d}
     .discord-status-dot.online{background:#23a55a}.discord-status-dot.idle{background:#f0b232}.discord-status-dot.dnd{background:#f23f43}.discord-status-dot.offline{background:#747f8d}
     .discord-profile-info{min-width:0;width:100%;flex:0 0 100%;align-self:stretch;text-align:center;display:flex;flex-direction:column;align-items:center;justify-content:center}.discord-profile-info h1,.discord-profile-info .tagline,.discord-profile-info .discord-activity{display:block;width:100%;max-width:100%;text-align:center;margin-left:auto;margin-right:auto}.discord-profile-info h1{font-size:clamp(27px,5vw,39px);letter-spacing:-1.3px;margin-top:0;margin-bottom:7px;overflow-wrap:anywhere}
     .tagline{color:#aaa;margin:0;font-size:14px}.discord-activity{color:#ddd;font-size:13px;line-height:1.5;margin:12px 0 0;min-height:18px}
-    .music-card{max-width:620px;margin:18px auto 0;padding:16px;background:rgba(20,20,20,.78);border:1px solid #303030;border-radius:14px;display:flex;align-items:center;gap:14px;text-align:left}
+    .music-card{max-width:620px;margin:18px auto 0;padding:16px;background:rgba(18,18,18,.48);border:1px solid rgba(255,255,255,.24);border-radius:14px;display:flex;align-items:center;gap:14px;text-align:left;backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px)}
     .music-cover{width:58px;height:58px;object-fit:cover;border-radius:8px;background:#252525;flex:0 0 auto}.music-details{min-width:0;flex:1}.music-title{font-size:14px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.music-artist{font-size:12px;color:#999;margin-top:5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.music-open{color:#aaa;font-size:12px;text-decoration:none;white-space:nowrap}.music-open:hover{color:#fff}
     .spotify-frame{display:block;width:100%;max-width:620px;height:152px;border:0;border-radius:12px;margin:12px auto 0}
     main{max-width:850px;margin:0 auto;padding:42px 20px 80px}.section-title{font-size:23px;margin:0 0 20px}
@@ -63,7 +63,7 @@
     body.custom-cursor,body.custom-cursor *{cursor:none!important}
     #customCursor{position:fixed;left:0;top:0;width:18px;height:18px;border:1px solid #fff;border-radius:50%;pointer-events:none;z-index:1000;transform:translate(-50%,-50%);display:none}
     body.custom-cursor #customCursor{display:block}
-    body:before{content:"";position:fixed;inset:-30%;z-index:-1;pointer-events:none;background:radial-gradient(circle at 20% 20%,rgba(90,90,90,.12),transparent 30%),radial-gradient(circle at 80% 70%,rgba(65,65,65,.1),transparent 32%);animation:bgDrift 18s ease-in-out infinite alternate}
+    body:before{content:"";position:fixed;inset:-2%;z-index:-1;pointer-events:none;background-image:linear-gradient(rgba(8,8,8,.52),rgba(8,8,8,.58)),var(--profile-background,radial-gradient(circle at 20% 20%,rgba(90,90,90,.16),transparent 30%),radial-gradient(circle at 80% 70%,rgba(65,65,65,.12),transparent 32%));background-size:cover;background-position:center;background-repeat:no-repeat;filter:blur(3px);transform:scale(1.03);animation:bgDrift 18s ease-in-out infinite alternate}
     @keyframes bgDrift{from{transform:translate3d(-2%,0,0) scale(1)}to{transform:translate3d(2%,-2%,0) scale(1.08)}}
     .utility-row{max-width:620px;margin:18px auto 0;display:flex;justify-content:center;align-items:center;gap:12px;flex-wrap:wrap;color:#999;font-size:12px}
     .utility-row button,.theme-select{background:#1b1b1b;color:#ddd;border:1px solid #333;border-radius:20px;padding:8px 12px;font:inherit}
@@ -189,6 +189,16 @@
         <input id="statusMessage" maxlength="100" placeholder="e.g. Working on something">
         <button class="action" id="saveStatusBtn" type="button">Save status</button>
         <div class="status" id="statusSaveResult"></div>
+      </section>
+      <section class="panel">
+        <h2>Profile appearance</h2>
+        <label for="profileBackgroundFile">Background image (PNG)</label>
+        <input id="profileBackgroundFile" type="file" accept="image/png,.png">
+        <div class="filehint">Upload a PNG to use as the full-page background. The profile and music cards will use a blurred glass effect.</div>
+        <div id="profileBackgroundPreview" class="status">Loading current background...</div>
+        <button class="action" id="uploadProfileBackgroundBtn" type="button">Upload background</button>
+        <button class="action secondary" id="removeProfileBackgroundBtn" type="button">Remove background</button>
+        <div class="status" id="profileBackgroundStatus"></div>
       </section>
       <section class="panel">
         <h2>Website analytics</h2>
@@ -620,6 +630,7 @@
       loadAdminPosts();
       loadMusicSettingsIntoAdmin();
       loadSocialLinksIntoAdmin();
+      loadProfileBackgroundIntoAdmin();
       loadAnalytics();
       const statusInput=document.getElementById("statusMessage");
       fetch(SUPABASE_URL+"/rest/v1/site_settings?setting_key=eq.status_message&select=setting_value&limit=1",{headers:{apikey:SUPABASE_ANON_KEY}}).then(r=>r.json()).then(rows=>statusInput.value=rows[0]?.setting_value||"").catch(()=>{});
@@ -692,6 +703,79 @@
       }catch(e){console.warn("Could not load social links:",e);}
     }
     loadSocialLinks();
+
+    function applyProfileBackground(url){
+      const value=typeof url==="string"?url.trim():"";
+      if(value){
+        try{
+          const parsed=new URL(value);
+          if(parsed.protocol!=="https:"||parsed.hostname!=="rpihduffjazxxgzaalvd.supabase.co")return;
+          document.documentElement.style.setProperty("--profile-background",'url("'+parsed.href.replace(/["\\\\]/g,"\\\\    async function loadSocialLinksIntoAdmin(){")+'")');
+          document.body.classList.add("has-profile-background");
+        }catch(e){console.warn("Invalid profile background URL:",e);}
+      }else{
+        document.documentElement.style.removeProperty("--profile-background");
+        document.body.classList.remove("has-profile-background");
+      }
+    }
+
+    async function loadProfileBackground(){
+      try{
+        const r=await fetch(SUPABASE_URL+"/rest/v1/site_settings?setting_key=eq.profile_background_url&select=setting_value&limit=1",{headers:{apikey:SUPABASE_ANON_KEY},cache:"no-store"});
+        if(!r.ok)return;
+        const rows=await r.json();
+        applyProfileBackground(rows[0]?.setting_value||"");
+      }catch(e){console.warn("Could not load profile background:",e);}
+    }
+
+    async function loadProfileBackgroundIntoAdmin(){
+      if(!supabase)return;
+      const preview=document.getElementById("profileBackgroundPreview");
+      const {data,error}=await supabase.from("site_settings").select("setting_value").eq("setting_key","profile_background_url").maybeSingle();
+      if(error){preview.textContent="Could not load current background.";return;}
+      if(data?.setting_value){
+        preview.textContent="A custom background is currently active.";
+        applyProfileBackground(data.setting_value);
+      }else{
+        preview.textContent="No custom background is set.";
+      }
+    }
+
+    document.getElementById("uploadProfileBackgroundBtn").addEventListener("click",async()=>{
+      const file=document.getElementById("profileBackgroundFile").files[0];
+      const out=document.getElementById("profileBackgroundStatus");
+      const button=document.getElementById("uploadProfileBackgroundBtn");
+      if(!supabase){out.textContent="Log in first.";return;}
+      if(!file){out.textContent="Choose a PNG file first.";return;}
+      if(file.type!=="image/png"&&!file.name.toLowerCase().endsWith(".png")){out.textContent="Only PNG images are supported.";return;}
+      if(file.size>8*1024*1024){out.textContent="The PNG must be 8 MB or smaller.";return;}
+      button.disabled=true;out.textContent="Uploading background...";
+      try{
+        const path="site-backgrounds/"+crypto.randomUUID()+".png";
+        const {error:uploadError}=await supabase.storage.from("announcements").upload(path,file,{upsert:false,contentType:"image/png"});
+        if(uploadError)throw uploadError;
+        const publicUrl=supabase.storage.from("announcements").getPublicUrl(path).data.publicUrl;
+        const {error:saveError}=await supabase.from("site_settings").upsert({setting_key:"profile_background_url",setting_value:publicUrl,updated_at:new Date().toISOString()},{onConflict:"setting_key"});
+        if(saveError)throw saveError;
+        applyProfileBackground(publicUrl);
+        document.getElementById("profileBackgroundPreview").textContent="Custom background is active.";
+        out.textContent="Background uploaded and applied.";
+        document.getElementById("profileBackgroundFile").value="";
+      }catch(error){out.textContent="Could not upload background: "+(error.message||"Unknown error");}
+      finally{button.disabled=false;}
+    });
+
+    document.getElementById("removeProfileBackgroundBtn").addEventListener("click",async()=>{
+      const out=document.getElementById("profileBackgroundStatus");
+      if(!supabase){out.textContent="Log in first.";return;}
+      const {error}=await supabase.from("site_settings").upsert({setting_key:"profile_background_url",setting_value:"",updated_at:new Date().toISOString()},{onConflict:"setting_key"});
+      if(error){out.textContent="Could not remove background: "+error.message;return;}
+      applyProfileBackground("");
+      document.getElementById("profileBackgroundPreview").textContent="No custom background is set.";
+      out.textContent="Custom background removed.";
+    });
+
+    loadProfileBackground();
 
     async function loadSocialLinksIntoAdmin(){
       if(!supabase)return;
