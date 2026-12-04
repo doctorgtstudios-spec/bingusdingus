@@ -107,20 +107,26 @@
   </header>
 
   <main>
-    <div id="siteStatus" class="site-status"></div><h2 class="section-title">Announcements</h2>
-    <div class="announcement-filters">
-      <input id="announcementSearch" type="search" placeholder="Search announcements..." aria-label="Search announcements">
-      <select id="categoryFilter" aria-label="Filter announcements by category">
-        <option value="">All categories</option>
-        <option>General</option><option>Updates</option><option>Projects</option><option>News</option>
-      </select>
+    <div id="siteStatus" class="site-status"></div>
+    <div class="content-tabs" role="tablist" aria-label="Community content">
+      <button class="content-tab active" id="announcementsTab" type="button" role="tab" aria-selected="true" aria-controls="announcementsTabPanel">Announcements</button>
+      <button class="content-tab" id="pollsTab" type="button" role="tab" aria-selected="false" aria-controls="pollsTabPanel">Polls</button>
     </div>
-    <div class="notification-optin"><button id="notificationToggle" class="action secondary" type="button">Enable notifications</button><span id="notificationStatus" role="status" aria-live="polite">Get a browser notification when a new announcement is posted.</span></div>
-    <section id="posts">
-      <div class="empty">Loading announcements...</div>
+    <section id="announcementsTabPanel" class="content-tab-panel" role="tabpanel" aria-labelledby="announcementsTab">
+      <h2 class="section-title">Announcements</h2>
+      <div class="announcement-filters">
+        <input id="announcementSearch" type="search" placeholder="Search announcements..." aria-label="Search announcements">
+        <select id="categoryFilter" aria-label="Filter announcements by category">
+          <option value="">All categories</option><option>General</option><option>Updates</option><option>Projects</option><option>News</option>
+        </select>
+      </div>
+      <div class="notification-optin"><button id="notificationToggle" class="action secondary" type="button">Enable notifications</button><span id="notificationStatus" role="status" aria-live="polite">Get a browser notification when a new announcement is posted.</span></div>
+      <section id="posts"><div class="empty">Loading announcements...</div></section>
+      <div class="load-more-wrap"><button id="loadMoreBtn" class="action secondary hidden" type="button">Load older announcements</button></div>
     </section>
-    <section id="pollsSection" class="polls-section" aria-label="Community polls"><h2 class="section-title">Community polls</h2><div id="publicPolls"><div class="empty">Loading polls...</div></div></section>
-    <div class="load-more-wrap"><button id="loadMoreBtn" class="action secondary hidden" type="button">Load older announcements</button></div>
+    <section id="pollsTabPanel" class="content-tab-panel" role="tabpanel" aria-labelledby="pollsTab" hidden>
+      <div id="publicPolls"><div class="empty">Loading polls...</div></div>
+    </section>
   </main>
 
   <dialog id="imageLightbox" class="lightbox-dialog"><img id="lightboxImage" alt="Expanded announcement image"><button class="action secondary" id="closeLightbox" type="button">Close</button></dialog>
