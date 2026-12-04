@@ -219,6 +219,14 @@
         <button class="action secondary" id="removeProfileBackgroundBtn" type="button">Remove background</button>
       </section>
       <section class="panel">
+        <h2>Website font</h2>
+        <label for="siteFontFile">Upload font (.ttf)</label>
+        <input id="siteFontFile" type="file" accept=".ttf,font/ttf,application/x-font-ttf">
+        <button class="action" id="uploadSiteFontBtn" type="button">Apply font to everyone</button>
+        <button class="action secondary" id="resetSiteFontBtn" type="button">Reset to default font</button>
+        <div class="status" id="siteFontStatus" aria-live="polite"></div>
+      </section>
+      <section class="panel">
         <h2>Website analytics</h2>
         <div id="analyticsPanel" class="analytics-grid"><div class="metric">Loading analytics...</div></div>
       </section>
@@ -788,6 +796,66 @@
       }catch(e){console.warn("Could not load profile background:",e);}
     }
 
+    function applySiteFont(url){
+      let style=document.getElementById("customSiteFontStyle");
+      if(!style){style=document.createElement("style");style.id="customSiteFontStyle";document.head.appendChild(style);}
+      const value=typeof url==="string"?url.trim():"";
+      if(!value){style.textContent="";document.body.style.fontFamily="";return;}
+      try{
+        const parsed=new URL(value);
+        if(parsed.protocol!=="https:"||parsed.hostname!=="rpihduffjazxxgzaalvd.supabase.co")return;
+        const fontUrl=parsed.href+(parsed.search?"&":"?")+"v="+Date.now();
+        style.textContent='@font-face{font-family:"BingusCustomFont";src:url("'+fontUrl+'") format("truetype");font-style:normal;font-weight:100 900;font-display:swap}body{font-family:"BingusCustomFont",Arial,Helvetica,sans-serif}';
+      }catch(e){console.warn("Invalid custom font URL:",e);}
+    }
+
+    async function loadSiteFont(){
+      try{
+        const r=await fetch(SUPABASE_URL+"/rest/v1/site_settings?setting_key=eq.custom_font_url&select=setting_value&limit=1",{headers:{apikey:SUPABASE_ANON_KEY},cache:"no-store"});
+        if(!r.ok)return;
+        const rows=await r.json();
+        applySiteFont(rows[0]?.setting_value||"");
+      }catch(e){console.warn("Could not load custom font:",e);}
+    }
+    loadSiteFont();
+
+    document.getElementById("uploadSiteFontBtn").addEventListener("click",async()=>{
+      const file=document.getElementById("siteFontFile").files[0];
+      const button=document.getElementById("uploadSiteFontBtn");
+      const status=document.getElementById("siteFontStatus");
+      if(!supabase){status.textContent="Admin service is not ready.";return;}
+      if(!file){status.textContent="Choose a .ttf file first.";return;}
+      if(!file.name.toLowerCase().endsWith(".ttf")){status.textContent="Only .ttf files are supported.";return;}
+      if(file.size>5*1024*1024){status.textContent="The font must be 5 MB or smaller.";return;}
+      button.disabled=true;status.textContent="Uploading font...";
+      try{
+        const path="site-fonts/"+crypto.randomUUID()+".ttf";
+        const {error:uploadError}=await supabase.storage.from("announcements").upload(path,file,{upsert:false,contentType:"font/ttf"});
+        if(uploadError)throw uploadError;
+        const publicUrl=supabase.storage.from("announcements").getPublicUrl(path).data.publicUrl;
+        const {error:saveError}=await supabase.from("site_settings").upsert({setting_key:"custom_font_url",setting_value:publicUrl,updated_at:new Date().toISOString()},{onConflict:"setting_key"});
+        if(saveError)throw saveError;
+        applySiteFont(publicUrl);
+        document.getElementById("siteFontFile").value="";
+        status.textContent="Font updated for everyone.";
+      }catch(error){status.textContent="Could not upload font: "+(error.message||"unknown error");}
+      finally{button.disabled=false;}
+    });
+
+    document.getElementById("resetSiteFontBtn").addEventListener("click",async()=>{
+      const button=document.getElementById("resetSiteFontBtn");
+      const status=document.getElementById("siteFontStatus");
+      if(!supabase){status.textContent="Admin service is not ready.";return;}
+      button.disabled=true;
+      try{
+        const {error}=await supabase.from("site_settings").upsert({setting_key:"custom_font_url",setting_value:"",updated_at:new Date().toISOString()},{onConflict:"setting_key"});
+        if(error)throw error;
+        applySiteFont("");
+        status.textContent="Default font restored for everyone.";
+      }catch(error){status.textContent="Could not reset font: "+(error.message||"unknown error");}
+      finally{button.disabled=false;}
+    });
+
     async function loadProfileBackgroundIntoAdmin(){
       if(!supabase)return;
       const {data,error}=await supabase.from("site_settings").select("setting_value").eq("setting_key","profile_background_url").maybeSingle();
@@ -1302,6 +1370,13 @@
             if (updatedUrl && normalizeSpotifyTrackUrl(updatedUrl)) {
               renderSpotifyTrack(updatedUrl);
             }
+          }
+        )
+        .on(
+          "postgres_changes",
+          { event: "*", schema: "public", table: "site_settings", filter: "setting_key=eq.custom_font_url" },
+          (payload) => {
+            applySiteFont(payload.new?.setting_value||"");
           }
         )
         .subscribe();
