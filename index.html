@@ -298,7 +298,7 @@
       let width = 0, height = 0, flakes = [];
       const amount = Math.min(110, Math.max(35, Math.floor(window.innerWidth / 12)));
       function resizeSnow() {
-        const dpr = Math.min(window.devicePixelRatio || 1, 2);
+        const dpr = Math.min(window.devicePixelRatio || 1, 1.5);
         width = window.innerWidth;
         height = window.innerHeight;
         canvas.width = Math.floor(width * dpr);
@@ -700,15 +700,18 @@
     document.body.classList.add("custom-cursor");
     document.addEventListener("pointermove",e=>{const cursor=document.getElementById("customCursor");cursor.style.left=e.clientX+"px";cursor.style.top=e.clientY+"px";},{passive:true});
 
-    async function trackVisit() {
+    async function trackVisit(refreshCount=false) {
       try {
         await fetch(SUPABASE_URL+"/rest/v1/page_visits",{method:"POST",headers:{apikey:SUPABASE_ANON_KEY,"Content-Type":"application/json",Prefer:"return=minimal"},body:JSON.stringify({visitor_id:visitorId})});
-        const r=await fetch(SUPABASE_URL+"/rest/v1/page_visits?select=visitor_id",{headers:{apikey:SUPABASE_ANON_KEY},cache:"no-store"});
-        if(r.ok){const rows=await r.json();document.getElementById("visitorCount").textContent=new Set(rows.map(x=>x.visitor_id)).size.toLocaleString();}
-      } catch(e){document.getElementById("visitorCount").textContent="—";console.warn("Visitor counter unavailable",e);}
+        if(refreshCount){
+          const r=await fetch(SUPABASE_URL+"/rest/v1/page_visits?select=visitor_id",{headers:{apikey:SUPABASE_ANON_KEY},cache:"no-store"});
+          if(r.ok){const rows=await r.json();document.getElementById("visitorCount").textContent=new Set(rows.map(x=>x.visitor_id)).size.toLocaleString();}
+        }
+      } catch(e){if(refreshCount)document.getElementById("visitorCount").textContent="—";console.warn("Visitor counter unavailable",e);}
     }
-    trackVisit();
-    setInterval(trackVisit,60000);
+    trackVisit(true);
+    setInterval(()=>trackVisit(false),60000);
+    setInterval(()=>trackVisit(true),300000);
 
     // Online member presence: each browser refreshes its heartbeat, and stale
     // heartbeats expire from the count automatically.
@@ -722,7 +725,7 @@
           cache: "no-store"
         });
         if (!heartbeat.ok) throw new Error("Online member table is not configured");
-        const cutoff = new Date(Date.now() - 45000).toISOString();
+        const cutoff = new Date(Date.now() - 75000).toISOString();
         const response = await fetch(SUPABASE_URL + "/rest/v1/online_members?select=visitor_id&last_seen=gt." + encodeURIComponent(cutoff), {
           headers: { apikey: SUPABASE_ANON_KEY, Accept: "application/json" },
           cache: "no-store"
@@ -736,7 +739,7 @@
       }
     }
     updateOnlineMembers();
-    setInterval(updateOnlineMembers, 15000);
+    setInterval(()=>{if(!document.hidden)updateOnlineMembers();},30000);
 
     async function loadSocialLinks(){
       const settings=["social_github","social_youtube","social_tiktok","social_spotify"];
@@ -976,8 +979,8 @@
               if(isAudio||isVideo||isImage){
                 const el=document.createElement(isAudio?"audio":isVideo?"video":"img");
                 el.src=mediaUrl;
-                if(isAudio||isVideo){el.controls=true;el.preload="metadata";if(isVideo)el.playsInline=true;}
-                else{el.alt="Announcement image";el.loading="lazy";el.style.cursor="zoom-in";el.addEventListener("click",()=>{const d=document.getElementById("imageLightbox");document.getElementById("lightboxImage").src=mediaUrl;d.showModal();});}
+                if(isAudio||isVideo){el.controls=true;el.preload="none";if(isVideo)el.playsInline=true;}
+                else{el.alt="Announcement image";el.loading="lazy";el.decoding="async";el.style.cursor="zoom-in";el.addEventListener("click",()=>{const d=document.getElementById("imageLightbox");document.getElementById("lightboxImage").src=mediaUrl;d.showModal();});}
                 grid.append(el);
               }else{
                 const fileLink=document.createElement("a");
@@ -1291,6 +1294,8 @@
     }
     window.addEventListener("pointerdown",()=>{unlockAnnouncementSound();requestNotificationPermission();},{once:true});
     window.addEventListener("keydown",()=>{unlockAnnouncementSound();requestNotificationPermission();},{once:true});
+    let musicRealtimeConnected=false;
+    let musicFallbackTimer=null;
     function startAnnouncementUpdates() {
       if (!supabase || announcementChannel) return;
 
@@ -1324,11 +1329,23 @@
             }
           }
         )
-        .subscribe();
+        .subscribe((status) => {
+          musicRealtimeConnected=status==="SUBSCRIBED";
+          if(musicRealtimeConnected){
+            if(musicFallbackTimer){clearInterval(musicFallbackTimer);musicFallbackTimer=null;}
+          }else if(!musicFallbackTimer){
+            musicFallbackTimer=setInterval(()=>{if(!document.hidden)loadMusicSettings();},60000);
+          }
+        });
     }
 
     setInterval(()=>{if(discordStatusSince){const mins=Math.floor((Date.now()-discordStatusSince)/60000);const labels={online:"Online",idle:"Idle",dnd:"Do Not Disturb"};document.getElementById("discordStatus").textContent=labels[discordStatusValue]+" · "+(mins<60?mins+"m":Math.floor(mins/60)+"h "+mins%60+"m");}},60000);
-    document.getElementById("announcementSearch").addEventListener("input",e=>{searchQuery=e.target.value.trim().toLowerCase();loadAnnouncements();});
+    let announcementSearchTimer=null;
+    document.getElementById("announcementSearch").addEventListener("input",e=>{
+      searchQuery=e.target.value.trim().toLowerCase();
+      clearTimeout(announcementSearchTimer);
+      announcementSearchTimer=setTimeout(()=>loadAnnouncements(),250);
+    });
     document.getElementById("categoryFilter").addEventListener("change",e=>{selectedCategory=e.target.value;loadAnnouncements();});
     document.getElementById("previewBtn").addEventListener("click",()=>{
       document.getElementById("previewTitle").textContent=document.getElementById("title").value.trim()||"Untitled announcement";
@@ -1352,9 +1369,8 @@
     loadAnnouncements();
     loadMusicSettings();
 
-    // Poll as a fallback so track changes propagate even if Supabase Realtime
-    // is not enabled for site_settings in the project's publication.
-    setInterval(loadMusicSettings, 1000);
+    // Supabase Realtime handles normal track changes. A slower fallback is
+    // enabled only while the Realtime channel is disconnected.
 
     initializeAdminSdk()
       .then(() => startAnnouncementUpdates())
