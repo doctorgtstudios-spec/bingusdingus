@@ -482,8 +482,6 @@
     if(!sessionStorage.getItem(visitSessionKey)){
       sessionStorage.setItem(visitSessionKey,"1");
       trackVisit(true);
-    }else{
-      trackVisit(false);
     }
 
     // Online member presence: each browser refreshes its heartbeat, and stale
