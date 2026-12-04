@@ -1,0 +1,47 @@
+/* Responsive alignment and overflow corrections */
+*,*::before,*::after{box-sizing:border-box}
+img,video,iframe{max-width:100%}
+main,.admin-wrap,.polls-section{width:100%;min-width:0}
+.panel,.post,.feature-box,.poll-card,.comment,.music-card,.discord-card{min-width:0}
+.admin-button-row,.post-tools,.postrow-actions,.comment-actions,.poll-admin-actions,.suggestion-admin-controls,.gif-provider-tabs,.gif-view-tabs{display:flex;align-items:center;flex-wrap:wrap;gap:8px;min-width:0}
+.admin-button-row>*,.post-tools>*,.postrow-actions>*,.comment-actions>*{max-width:100%;min-width:0}
+.action,.reaction-btn,.share-btn{max-width:100%;white-space:normal;line-height:1.3}
+input,textarea,select{max-width:100%;min-width:0}
+.post,.comment,.feature-box,.metric,.poll-card,.activity-log-entry,.storage-cleanup-entry{overflow-wrap:anywhere}
+.post-meta,.comment-head{min-width:0;flex-wrap:wrap}
+.post-meta .post-date{margin-left:auto}
+.post-tools .post-stat{margin-left:auto}
+.preview-dialog,.lightbox-dialog,.gif-picker-dialog,.admin-note-dialog,.admin-history-dialog{max-width:calc(100vw - 24px);max-height:calc(100dvh - 24px);overflow:auto}
+dialog[open]{margin:auto}
+.gif-picker-shell{min-width:0}
+.gif-picker-results{width:100%;min-width:0}
+.gif-picker-item,.gif-picker-result{min-width:0}
+@media(max-width:700px){
+ header{padding-left:14px;padding-right:14px}
+ main{padding-left:14px;padding-right:14px}
+ .admin-wrap{padding-left:12px;padding-right:12px}
+ .admin-wrap .panel,.panel{min-width:0}
+ .admin-top{flex-wrap:wrap;align-items:center}
+ .postrow{min-width:0;flex-wrap:wrap}
+ .postrow>div:first-child{min-width:0;max-width:100%}
+ .postrow-actions{width:100%;justify-content:flex-start}
+ .postrow-actions .action{flex:1 1 120px}
+ .post-tools .post-stat{flex:1 1 100%;margin-left:0}
+ .poll-admin-row,.suggestion-admin-row{min-width:0}
+ .poll-admin-actions,.suggestion-admin-controls{width:100%;justify-content:flex-start}
+ .event-control{min-width:0}
+ .event-control .admin-button-row{width:100%;flex-wrap:wrap}
+ .notification-preferences,.notification-optin{min-width:0}
+}
+@media(max-width:420px){
+ .panel,.admin-wrap .panel{padding:14px}
+ .post{padding:14px}
+ .gif-picker-results{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .admin-button-row .action,.postrow-actions .action{flex:1 1 100%}
+ .preview-dialog,.lightbox-dialog,.gif-picker-dialog,.admin-note-dialog,.admin-history-dialog{width:calc(100vw - 20px);padding:14px}
+ .live-members{max-width:calc(100vw - 24px)}
+}
+@media(hover:none),(pointer:coarse){
+ .action,.reaction-btn,.share-btn,.gif-provider-tabs button,.gif-view-tabs button{min-height:44px}
+ .gif-picker-favorite{min-height:32px}
+}
