@@ -783,7 +783,7 @@
       const status=document.getElementById("eventStatus");
       if(error){status.textContent="Could not update event: "+error.message;return;}
       applySiteEvent(event);
-      status.textContent=event.events.length?("Active events: "+event.events.map(x=>x==="rainbow"?"Rainbow mode":"Bouncing Cat Cubes").join(" + ")+"."):"";
+      status.textContent=event.events.length?("Active events: "+event.events.map(x=>x==="rainbow"?"rainbow":"cat cubes").join(" + ")+"."):"";
     }
     document.getElementById("startRainbowEvent").addEventListener("click",()=>setSiteEvent("rainbow",true));
     document.getElementById("stopRainbowEvent").addEventListener("click",()=>setSiteEvent("rainbow",false));
