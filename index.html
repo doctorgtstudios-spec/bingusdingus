@@ -677,7 +677,7 @@
         if(!r.ok)return;
         const rows=await r.json();wrap.innerHTML="";
         settings.forEach(key=>{
-          const value=rows.find(row=>row.setting_key===key)?.setting_value||(key==="social_youtube"?"https://www.youtube.com/@63FDD":"");
+          const value=rows.find(row=>row.setting_key===key)?.setting_value||(key==="social_youtube"?"https://www.youtube.com/@63FDD":key==="social_spotify"?"https://open.spotify.com/user/31dwrw5gzzmfxacmjk4nri4vhm6i":"");
           if(!value)return;
           try{
             const url=new URL(value);
@@ -695,7 +695,7 @@
       const ids=["githubUrl","youtubeUrl","tiktokUrl","spotifyProfileUrl"];
       const {data,error}=await supabase.from("site_settings").select("setting_key,setting_value").in("setting_key",keys);
       if(error)return;
-      ids.forEach((id,index)=>{const row=(data||[]).find(item=>item.setting_key===keys[index]);document.getElementById(id).value=row?.setting_value||(keys[index]==="social_youtube"?"https://www.youtube.com/@63FDD":"");});
+      ids.forEach((id,index)=>{const row=(data||[]).find(item=>item.setting_key===keys[index]);document.getElementById(id).value=row?.setting_value||(keys[index]==="social_youtube"?"https://www.youtube.com/@63FDD":keys[index]==="social_spotify"?"https://open.spotify.com/user/31dwrw5gzzmfxacmjk4nri4vhm6i":"");});
     }
     document.getElementById("saveSocialsBtn").addEventListener("click",async()=>{
       if(!supabase)return;
