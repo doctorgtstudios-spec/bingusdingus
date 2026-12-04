@@ -670,20 +670,18 @@
         tornadoLayer.className="favicon-tornado";
         tornadoLayer.dataset.eventId=String(event.id||"");
         tornadoLayer.setAttribute("aria-hidden","true");
-        const count=64;
+        const count=96;
         for(let i=0;i<count;i++){
           const icon=document.createElement("img");
           icon.src="/cat-icon.svg";
           icon.alt="";
           icon.className="tornado-icon";
-          const angle=(Math.PI*2*i)/count;
-          const radius=70+Math.random()*Math.min(innerWidth,innerHeight)*.34;
-          const size=20+Math.random()*34;
-          icon.style.setProperty("--angle",angle+"rad");
-          icon.style.setProperty("--radius",radius+"px");
+          const size=18+Math.random()*34;
+          icon.style.setProperty("--x",(2+Math.random()*96)+"%");
+          icon.style.setProperty("--y",(3+Math.random()*94)+"%");
           icon.style.setProperty("--size",size+"px");
-          icon.style.setProperty("--delay",(Math.random()*-2.8)+"s");
-          icon.style.setProperty("--duration",(2.2+Math.random()*2.2)+"s");
+          icon.style.setProperty("--delay",(Math.random()*-4)+"s");
+          icon.style.setProperty("--duration",(1.8+Math.random()*3)+"s");
           tornadoLayer.append(icon);
         }
         document.body.append(tornadoLayer);
