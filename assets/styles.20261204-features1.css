@@ -106,3 +106,84 @@
     .new-badge{display:inline-block;margin-left:8px;padding:3px 7px;border-radius:12px;background:#eee;color:#111;font-size:10px}
 
 .maintenance-notice{margin:18px 0;padding:24px;border:1px solid #444;border-radius:12px;background:#151515;color:#ddd;text-align:center}.tool-row{padding:8px 0;border-bottom:1px solid #292929}.inline-setting{display:flex;align-items:center;gap:8px}
+
+/* Cleaner comment controls and admin dashboard layout */
+.comments-content{margin-top:10px}.comments-list{gap:8px}.comment{padding:10px 12px;border-radius:10px}
+.comment-head{align-items:center;justify-content:flex-start;flex-wrap:wrap;gap:5px 10px}.comment-head time{margin-left:auto;font-size:11px;color:#777}
+.comment-body{font-size:13px;line-height:1.45}.comment-actions{gap:6px;flex-wrap:wrap;margin-top:8px}
+.comment-actions .reaction-btn,.comment-admin-actions .reaction-btn{padding:5px 10px;font-size:11px}
+.comment-admin-tools{margin-top:8px;padding-top:7px;border-top:1px solid #252525}.comment-admin-tools summary{width:fit-content;color:#777;font-size:11px;cursor:pointer;user-select:none}
+.comment-admin-actions{display:flex;gap:6px;flex-wrap:wrap;padding-top:8px}.comment-form{max-width:100%;padding:10px;background:#151515;border:1px solid #292929;border-radius:8px}
+.comment-form input,.comment-form textarea{margin:0}
+.admin-wrap{max-width:980px}.admin-section-label{margin:24px 2px 10px;color:#777;font-size:11px;font-weight:700;letter-spacing:1.2px;text-transform:uppercase}
+.admin-settings-grid,.admin-management-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+.admin-settings-grid>.panel,.admin-management-grid>.panel{margin:0;min-width:0}.admin-wrap .panel{padding:20px}.admin-wrap .panel h2{margin-bottom:14px}
+.admin-button-row{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:12px}.admin-button-row .action,.admin-top .action{margin:0}.admin-button-row .action{flex:0 0 auto}
+.admin-button-row.primary-actions .action:first-child{min-width:190px}#postForm .shortcut-hint{margin-top:12px}
+#postForm .admin-button-row{margin-top:12px}#postForm .primary-actions{margin-top:14px}#postForm .primary-actions #publishBtn{flex:1}
+#extraToolsPanel h3{margin:20px 0 6px;font-size:13px;color:#ddd}#extraToolsPanel .status{padding:7px 0;border-bottom:1px solid #292929}
+#visitorBanForm .admin-button-row{margin-top:12px}#adminPosts .postrow-actions{justify-content:flex-end}
+#adminPosts .postrow-actions .action{padding:8px 11px;font-size:12px}
+@media(max-width:680px){.admin-settings-grid,.admin-management-grid{grid-template-columns:1fr}.admin-wrap{padding-left:14px;padding-right:14px}.admin-wrap .panel{padding:16px}.admin-button-row .action{flex:1}.comment-head time{margin-left:0;width:100%}}
+
+/* Cleaner announcement cards */
+#posts{gap:14px}.post{padding:22px 24px;border-radius:13px}
+.post-meta{display:flex;align-items:center;gap:7px;flex-wrap:wrap;margin-bottom:12px}
+.post-meta .category-badge,.post-meta .pin-badge{margin:0}.post-meta .post-date{margin-left:auto;color:#777;font-size:11px}
+.post h3{font-size:21px;line-height:1.3;margin:0 0 12px}.post>p{font-size:14px;line-height:1.7;color:#d0d0d0}
+.post-tools{display:flex;align-items:center;gap:7px;flex-wrap:wrap;margin-top:18px;padding-top:13px;border-top:1px solid #292929}
+.post-tools .reaction-btn,.post-tools .share-btn{font-size:12px;padding:7px 11px;border-radius:7px}
+.post-tools .date,.post-tools .post-stat{display:inline-flex;align-items:center;margin:0;color:#888;font-size:11px;padding:0 4px}
+.post-tools .post-stat{margin-left:auto}.post .media-grid{margin-top:16px;gap:10px}.post .media-download{margin-top:0}
+.post .comments{padding-top:12px;border-top:1px solid #292929}.post .comments-toggle{font-size:12px;padding:8px 12px;background:#222;color:#ddd;border-radius:7px}
+.post .comments-content{margin-top:12px}
+@media(max-width:520px){.post{padding:17px}.post h3{font-size:19px}.post-tools{gap:6px}.post-tools .post-stat{margin-left:0;width:100%;padding-top:3px}.post-meta .post-date{margin-left:auto}}
+
+/* Temporary live events */
+.event-admin-description{color:#999;font-size:13px;margin:-5px 0 16px;line-height:1.5}
+.event-controls{display:grid;gap:12px}
+.event-control{display:flex;justify-content:space-between;align-items:center;gap:16px;padding:14px;background:#111;border:1px solid #2b2b2b;border-radius:10px}
+.event-control strong,.event-control span{display:block}
+.event-control strong{font-size:14px;margin-bottom:5px}
+.event-control span{font-size:12px;color:#888;line-height:1.5}
+.event-control .admin-button-row{margin:0;flex-shrink:0}
+.event-control .action{margin:0}
+.bouncing-cat-cubes{position:fixed;inset:0;width:100vw;height:100vh;z-index:2147483647;pointer-events:none;overflow:hidden;isolation:isolate}
+.bouncing-cat-cube{position:absolute;left:0;top:0;display:block;object-fit:contain;max-width:none;max-height:none;will-change:transform;pointer-events:none;animation:none!important;rotate:0deg!important}
+body.rainbow-event{animation:siteRainbow 7s linear infinite!important}
+@keyframes siteRainbow{from{filter:hue-rotate(0deg)}to{filter:hue-rotate(360deg)}}
+@media(max-width:600px){.event-control{align-items:flex-start;flex-direction:column}.event-control .admin-button-row{width:100%}.event-control .admin-button-row .action{flex:1}}
+
+
+/* Smooth, accurately centered custom cursor; Spotify's cross-origin player keeps its native controls. */
+#customCursor{left:0;top:0;transform:translate3d(-50%,-50%,0);will-change:left,top;pointer-events:none}
+#spotifyPlayer{cursor:auto!important}
+
+
+.notification-optin{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin:0 0 16px}.notification-optin .action{margin:0}.notification-optin span{font-size:12px;color:var(--muted,#999)}.notification-optin button:disabled{opacity:.7;cursor:default}
+@media(max-width:600px){.notification-optin{align-items:flex-start;flex-direction:column;gap:7px}}
+
+
+/* Admin audit and storage cleanup tools */
+.activity-log-entry,.storage-cleanup-entry{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 0;border-bottom:1px solid #292929;font-size:12px;color:#c8c8c8;line-height:1.5;overflow-wrap:anywhere}
+.activity-log-entry:last-child,.storage-cleanup-entry:last-child{border-bottom:0}
+.storage-cleanup-entry .action{flex-shrink:0;margin:0}
+#storageCleanupAge{max-width:140px}
+
+/* Community polls and appearance controls */
+:root{--bd-accent:#8b7cff;--bd-site-bg:#101010}
+body{background:var(--bd-site-bg,#101010)}
+.action:not(.secondary):not(.danger){background:var(--bd-accent,#8b7cff);border-color:var(--bd-accent,#8b7cff)}
+.polls-section{max-width:900px;margin:32px auto;padding:0 20px}
+.poll-card{background:rgba(22,22,22,.88);border:1px solid #303030;border-radius:14px;padding:18px;margin:12px 0}
+.poll-card h3{margin:0 0 14px;font-size:18px}
+.poll-option{display:flex;align-items:center;gap:10px;padding:9px 10px;margin:7px 0;border:1px solid #353535;border-radius:9px;cursor:pointer}
+.poll-option input{accent-color:var(--bd-accent)}
+.poll-results{margin-top:12px}
+.poll-result-row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;margin:9px 0;font-size:13px}
+.poll-result-track{grid-column:1/-1;height:7px;border-radius:99px;background:#303030;overflow:hidden}
+.poll-result-track span{display:block;height:100%;background:var(--bd-accent);border-radius:99px}
+.poll-card .poll-meta{font-size:12px;color:#999;margin-top:12px}
+#siteAccentColor,#siteBackgroundColor{width:64px;height:38px;padding:3px}
+#templateSelect,#visitorTheme{width:100%;margin:7px 0 12px}
+@media(max-width:600px){.polls-section{padding:0 14px}.poll-card{padding:14px}}
