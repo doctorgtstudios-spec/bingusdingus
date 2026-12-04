@@ -707,7 +707,7 @@
       const modes=rawModes.map(mode=>mode==="tornado"?"bouncing-cats":mode);
       activeSiteEvents=new Set(modes.filter(mode=>mode==="rainbow"||mode==="bouncing-cats"));
       const countInput=document.getElementById("bouncingCatsCount");
-      if(countInput&&Number.isFinite(Number(event.count)))countInput.value=String(Math.max(1,Math.min(200,Number(event.count))));
+      if(countInput&&Number.isFinite(Number(event.count)))countInput.value=String(Math.max(1,Math.min(2000,Number(event.count))));
       document.body.classList.toggle("rainbow-event",activeSiteEvents.has("rainbow"));
       document.documentElement.classList.toggle("rainbow-event",activeSiteEvents.has("rainbow"));
       if(activeSiteEvents.has("bouncing-cats")){
@@ -715,39 +715,53 @@
         if(bouncingCatsLayer&&bouncingCatsLayer.dataset.eventId===eventId)return;
         clearBouncingCats();
         activeBouncingCatsId=eventId;
-        bouncingCatsLayer=document.createElement("div");
-        bouncingCatsLayer.className="bouncing-cat-cubes";
-        bouncingCatsLayer.dataset.eventId=eventId;
-        bouncingCatsLayer.setAttribute("aria-hidden","true");
-        const count=Math.max(1,Math.min(200,Number.parseInt(event.count,10)||72));
-        const cubes=[];
-        for(let i=0;i<count;i++){
-          const icon=document.createElement("img");
-          icon.src="/cat-icon.svg?v=bouncing-cats";
-          icon.alt="";
-          icon.className="bouncing-cat-cube";
+        const canvas=document.createElement("canvas");
+        canvas.className="bouncing-cat-cubes";
+        canvas.dataset.eventId=eventId;
+        canvas.setAttribute("aria-hidden","true");
+        canvas.style.position="fixed";
+        canvas.style.inset="0";
+        canvas.style.width="100%";
+        canvas.style.height="100%";
+        canvas.style.pointerEvents="none";
+        canvas.style.zIndex="999";
+        bouncingCatsLayer=canvas;
+        const ctx=canvas.getContext("2d",{alpha:true});
+        const icon=new Image();
+        icon.src="/cat-icon.svg?v=bouncing-cats";
+        const count=Math.max(1,Math.min(2000,Number.parseInt(event.count,10)||72));
+        const cubes=Array.from({length:count},()=> {
           const size=32+Math.random()*32;
-          const cube={el:icon,size,x:Math.random()*Math.max(1,innerWidth-size),y:Math.random()*Math.max(1,innerHeight-size),vx:(Math.random()<.5?-1:1)*(1.2+Math.random()*2.4),vy:(Math.random()<.5?-1:1)*(1.2+Math.random()*2.4)};
-          icon.style.width=size+"px";
-          icon.style.height=size+"px";
-          bouncingCatsLayer.append(icon);
-          cubes.push(cube);
-        }
-        document.documentElement.append(bouncingCatsLayer);
-        const bounce=()=>{
+          return {size,x:Math.random()*Math.max(1,innerWidth-size),y:Math.random()*Math.max(1,innerHeight-size),vx:(Math.random()<.5?-1:1)*(1.2+Math.random()*2.4),vy:(Math.random()<.5?-1:1)*(1.2+Math.random()*2.4)};
+        });
+        document.documentElement.append(canvas);
+        let width=0,height=0,lastFrame=0,lastSound=0;
+        const resize=()=>{
+          width=innerWidth;height=innerHeight;
+          canvas.width=Math.max(1,Math.floor(width));
+          canvas.height=Math.max(1,Math.floor(height));
+        };
+        resize();
+        window.addEventListener("resize",resize,{passive:true});
+        const bounce=(timestamp)=>{
           if(!bouncingCatsLayer||!activeSiteEvents.has("bouncing-cats"))return;
-          const maxX=innerWidth,maxY=innerHeight;
-          for(const cube of cubes){
-            let bounced=false;
-            cube.x+=cube.vx;cube.y+=cube.vy;
-            if(cube.x<=0){cube.x=0;cube.vx=Math.abs(cube.vx);bounced=true;}
-            else if(cube.x+cube.size>=maxX){cube.x=Math.max(0,maxX-cube.size);cube.vx=-Math.abs(cube.vx);bounced=true;}
-            if(cube.y<=0){cube.y=0;cube.vy=Math.abs(cube.vy);bounced=true;}
-            else if(cube.y+cube.size>=maxY){cube.y=Math.max(0,maxY-cube.size);cube.vy=-Math.abs(cube.vy);bounced=true;}
-            cube.el.style.transform="translate3d("+cube.x+"px,"+cube.y+"px,0)";
-            if(bounced)playCatBounceSound();
-          }
           bouncingCatsFrame=requestAnimationFrame(bounce);
+          if(document.hidden||timestamp-lastFrame<33)return;
+          const delta=lastFrame?Math.min(2,(timestamp-lastFrame)/16.67):1;
+          lastFrame=timestamp;
+          ctx.clearRect(0,0,width,height);
+          let bounced=false;
+          if(icon.complete&&icon.naturalWidth){
+            for(const cube of cubes){
+              cube.x+=cube.vx*delta;cube.y+=cube.vy*delta;
+              if(cube.x<=0){cube.x=0;cube.vx=Math.abs(cube.vx);bounced=true;}
+              else if(cube.x+cube.size>=width){cube.x=Math.max(0,width-cube.size);cube.vx=-Math.abs(cube.vx);bounced=true;}
+              if(cube.y<=0){cube.y=0;cube.vy=Math.abs(cube.vy);bounced=true;}
+              else if(cube.y+cube.size>=height){cube.y=Math.max(0,height-cube.size);cube.vy=-Math.abs(cube.vy);bounced=true;}
+              ctx.drawImage(icon,cube.x,cube.y,cube.size,cube.size);
+            }
+          }
+          if(bounced&&timestamp-lastSound>120){playCatBounceSound();lastSound=timestamp;}
         };
         bouncingCatsFrame=requestAnimationFrame(bounce);
       }else{
@@ -776,7 +790,7 @@
         if(mode==="rainbow")modes.delete("bouncing-cats");
       }else modes.delete(mode);
       const countInput=document.getElementById("bouncingCatsCount");
-      const count=Math.max(1,Math.min(200,Number.parseInt(countInput?.value,10)||72));
+      const count=Math.max(1,Math.min(2000,Number.parseInt(countInput?.value,10)||72));
       const event={events:[...modes],count,id:modes.has("bouncing-cats")?(activeBouncingCatsId||crypto.randomUUID()):null};
       const {error}=await supabase.from("site_settings").upsert({setting_key:EVENT_SETTING_KEY,setting_value:JSON.stringify(event),updated_at:new Date().toISOString()},{onConflict:"setting_key"});
       buttonIds.forEach(id=>{const b=document.getElementById(id);if(b)b.disabled=false;});
