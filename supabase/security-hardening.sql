@@ -6,7 +6,8 @@
 ALTER TABLE public.admin_users ENABLE ROW LEVEL SECURITY;
 REVOKE ALL ON public.admin_users FROM anon;
 GRANT SELECT ON public.admin_users TO authenticated;
-DO $$DECLARE p RECORD;
+DO $
+DECLARE p RECORD;
 BEGIN
   FOR p IN SELECT policyname FROM pg_policies
     WHERE schemaname='public' AND tablename='admin_users'
