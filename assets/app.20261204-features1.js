@@ -780,16 +780,21 @@
       if(!supabase)return;
       const panel=document.getElementById("analyticsPanel");
       try{
-        const [metrics,posts]=await Promise.all([
+        const weekAgo=new Date(Date.now()-7*86400000).toISOString();
+        const [metrics,posts,weekVisits,scheduled,polls,views,comments,reports]=await Promise.all([
           supabase.rpc("get_site_analytics"),
-          supabase.from("announcements").select("id",{count:"exact",head:true})
+          supabase.from("announcements").select("id",{count:"exact",head:true}),
+          supabase.from("page_visits").select("id",{count:"exact",head:true}).gte("created_at",weekAgo),
+          supabase.from("announcements").select("id",{count:"exact",head:true}).not("scheduled_at","is",null).gt("scheduled_at",new Date().toISOString()),
+          supabase.from("site_polls").select("id",{count:"exact",head:true}),
+          supabase.from("announcement_views").select("id",{count:"exact",head:true}),
+          supabase.from("announcement_comments").select("id",{count:"exact",head:true}),
+          supabase.from("announcement_comment_reports").select("id",{count:"exact",head:true})
         ]);
         if(metrics.error)throw metrics.error;
-        const unique=Number(metrics.data?.unique_visitors||0);
-        const today=Number(metrics.data?.visits_24h||0);
-        panel.innerHTML="";
-        const [views,comments,reports]=await Promise.all([supabase.from("announcement_views").select("id",{count:"exact",head:true}),supabase.from("announcement_comments").select("id",{count:"exact",head:true}),supabase.from("announcement_comment_reports").select("id",{count:"exact",head:true})]);
-        [["Unique visitors",unique],["Visits (24h)",today],["Announcements",posts.count??"—"],["Announcement views",views.error?"—":views.count??0],["Comments",comments.error?"—":comments.count??0],["Open reports",reports.error?"—":reports.count??0]].forEach(([label,value])=>{const m=document.createElement("div");m.className="metric";m.textContent=label;const n=document.createElement("strong");n.textContent=value;m.append(n);panel.append(m);});
+        const unique=Number(metrics.data?.unique_visitors||0),today=Number(metrics.data?.visits_24h||0);
+        panel.replaceChildren();
+        [["Unique visitors",unique],["Visits (24h)",today],["Visits (7d)",weekVisits.error?"—":weekVisits.count??0],["Announcements",posts.count??"—"],["Scheduled",scheduled.error?"—":scheduled.count??0],["Active polls",polls.error?"—":polls.count??0],["Announcement views",views.error?"—":views.count??0],["Comments",comments.error?"—":comments.count??0],["Reports",reports.error?"—":reports.count??0]].forEach(([label,value])=>{const m=document.createElement("div");m.className="metric";m.textContent=label;const n=document.createElement("strong");n.textContent=Number(value).toLocaleString();m.append(n);panel.append(m);});
       }catch(e){panel.textContent="Analytics tables are not configured yet.";}
     }
 
