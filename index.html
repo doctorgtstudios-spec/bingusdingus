@@ -135,7 +135,7 @@
       </div>
       <a id="musicOpen" class="music-open" href="#" target="_blank" rel="noopener noreferrer">Spotify</a>
     </div>
-    <iframe id="spotifyPlayer" class="spotify-frame hidden" title="Spotify music player" allow="autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture" loading="eager"></iframe>
+    <iframe id="spotifyPlayer" class="spotify-frame hidden" title="Spotify music player" allow="autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture" loading="lazy"></iframe>
   </header>
 
   <main>
@@ -289,7 +289,16 @@
           opacity: Math.random() * 0.55 + 0.2
         }));
       }
-      function drawSnow() {
+      let lastSnowFrame = 0;
+      let snowFrame = 0;
+      function drawSnow(timestamp = 0) {
+        snowFrame = 0;
+        if (document.hidden) return;
+        if (timestamp - lastSnowFrame < 33) {
+          snowFrame = requestAnimationFrame(drawSnow);
+          return;
+        }
+        lastSnowFrame = timestamp;
         ctx.clearRect(0, 0, width, height);
         for (const flake of flakes) {
           ctx.beginPath();
@@ -305,11 +314,20 @@
           if (flake.x < -5) flake.x = width + 5;
           if (flake.x > width + 5) flake.x = -5;
         }
-        requestAnimationFrame(drawSnow);
+        snowFrame = requestAnimationFrame(drawSnow);
       }
       resizeSnow();
       window.addEventListener("resize", resizeSnow, { passive: true });
-      drawSnow();
+      document.addEventListener("visibilitychange", () => {
+        if (document.hidden) {
+          if (snowFrame) cancelAnimationFrame(snowFrame);
+          snowFrame = 0;
+        } else {
+          lastSnowFrame = 0;
+          if (!snowFrame) snowFrame = requestAnimationFrame(drawSnow);
+        }
+      });
+      snowFrame = requestAnimationFrame(drawSnow);
     })();
 
     const VISITOR_ID_KEY = "bd_visitor_id";
@@ -352,7 +370,6 @@
         const response = await fetch("https://open.spotify.com/oembed?url=" + encodeURIComponent(normalized));
         if (!response.ok) throw new Error("Track details unavailable");
         const data = await response.json();
-        allAnnouncements = data;
         document.getElementById("musicTitle").textContent = data.title || "Spotify track";
         document.getElementById("musicArtist").textContent = data.author_name || "Spotify";
         const cover = document.getElementById("musicCover");
@@ -851,8 +868,17 @@
         }
 
         posts.innerHTML = "";
+        const visibleAnnouncements = data.filter(a => (!searchQuery || (a.title+" "+a.body).toLowerCase().includes(searchQuery)) && (!selectedCategory || (a.category||"General")===selectedCategory));
+        const visibleIds = visibleAnnouncements.map(a => a.id);
+        let initialReactions = [];
+        if (visibleIds.length) {
+          try {
+            const reactionResponse = await fetch(SUPABASE_URL + "/rest/v1/announcement_reactions?announcement_id=in.(" + visibleIds.map(encodeURIComponent).join(",") + ")&select=announcement_id,visitor_id", { headers: { apikey: SUPABASE_ANON_KEY }, cache: "no-store" });
+            if (reactionResponse.ok) initialReactions = await reactionResponse.json();
+          } catch (error) { console.warn("Could not load announcement reactions:", error); }
+        }
 
-        data.filter(a => (!searchQuery || (a.title+" "+a.body).toLowerCase().includes(searchQuery)) && (!selectedCategory || (a.category||"General")===selectedCategory)).forEach((announcement) => {
+        visibleAnnouncements.forEach((announcement) => {
           const article = document.createElement("article");
           article.className = "post";
 
@@ -899,8 +925,11 @@
           const react=document.createElement("button");react.className="reaction-btn";react.type="button";react.textContent="Like";
           const count=document.createElement("span");count.className="date";count.textContent="Loading likes...";
           async function refreshLikes(){
-            try{const rr=await fetch(SUPABASE_URL+"/rest/v1/announcement_reactions?announcement_id=eq."+encodeURIComponent(announcement.id)+"&select=visitor_id",{headers:{apikey:SUPABASE_ANON_KEY},cache:"no-store"});if(rr.ok){const list=await rr.json();count.textContent="♥ "+list.length;react.textContent=list.some(x=>x.visitor_id===visitorId)?"Unlike":"Like";}}
-            catch(e){count.textContent="";}
+            try{
+              const list=initialReactions.filter(x=>String(x.announcement_id)===String(announcement.id));
+              count.textContent="♥ "+list.length;
+              react.textContent=list.some(x=>x.visitor_id===visitorId)?"Unlike":"Like";
+            }catch(e){count.textContent="";}
           }
           react.addEventListener("click",async()=>{
             react.disabled=true;
@@ -909,6 +938,8 @@
               const rows=check.ok?await check.json():[];
               if(rows.length)await fetch(SUPABASE_URL+"/rest/v1/announcement_reactions?announcement_id=eq."+encodeURIComponent(announcement.id)+"&visitor_id=eq."+encodeURIComponent(visitorId),{method:"DELETE",headers:{apikey:SUPABASE_ANON_KEY}});
               else await fetch(SUPABASE_URL+"/rest/v1/announcement_reactions",{method:"POST",headers:{apikey:SUPABASE_ANON_KEY,"Content-Type":"application/json",Prefer:"return=minimal"},body:JSON.stringify({announcement_id:announcement.id,visitor_id:visitorId})});
+              initialReactions = initialReactions.filter(x=>!(String(x.announcement_id)===String(announcement.id)&&x.visitor_id===visitorId));
+              if(!rows.length) initialReactions.push({announcement_id:announcement.id,visitor_id:visitorId});
               refreshLikes();
             }finally{react.disabled=false;}
           });
