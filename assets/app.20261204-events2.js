@@ -649,31 +649,31 @@
     }
     const EVENT_SETTING_KEY="site_event";
     let activeSiteEvents=new Set();
-    let activeTornadoId=null;
-    let tornadoLayer=null;
-    let tornadoFrame=null;
-    function clearTornado(){
-      if(tornadoFrame)cancelAnimationFrame(tornadoFrame);
-      tornadoFrame=null;
-      if(tornadoLayer)tornadoLayer.remove();
-      tornadoLayer=null;
+    let activeBouncingCatsId=null;
+    let bouncingCatsLayer=null;
+    let bouncingCatsFrame=null;
+    function clearBouncingCats(){
+      if(bouncingCatsFrame)cancelAnimationFrame(bouncingCatsFrame);
+      bouncingCatsFrame=null;
+      if(bouncingCatsLayer)bouncingCatsLayer.remove();
+      bouncingCatsLayer=null;
     }
     function applySiteEvent(raw){
       let event={events:[]};
       try{event=typeof raw==="string"?JSON.parse(raw):raw||event;}catch(e){}
       const modes=Array.isArray(event?.events)?event.events:(event?.mode&&event.mode!=="off"?[event.mode]:[]);
-      activeSiteEvents=new Set(modes.filter(mode=>mode==="rainbow"||mode==="tornado"));
+      activeSiteEvents=new Set(modes.filter(mode=>mode==="rainbow"||mode==="bouncing-cats"));
       document.body.classList.toggle("rainbow-event",activeSiteEvents.has("rainbow"));
       document.documentElement.classList.toggle("rainbow-event",activeSiteEvents.has("rainbow"));
-      if(activeSiteEvents.has("tornado")){
-        const eventId=String(event.id||"legacy-tornado");
-        if(tornadoLayer&&tornadoLayer.dataset.eventId===eventId)return;
-        clearTornado();
-        activeTornadoId=eventId;
-        tornadoLayer=document.createElement("div");
-        tornadoLayer.className="bouncing-cat-cubes";
-        tornadoLayer.dataset.eventId=eventId;
-        tornadoLayer.setAttribute("aria-hidden","true");
+      if(activeSiteEvents.has("bouncing-cats")){
+        const eventId=String(event.id||"legacy-bouncing-cats");
+        if(bouncingCatsLayer&&bouncingCatsLayer.dataset.eventId===eventId)return;
+        clearBouncingCats();
+        activeBouncingCatsId=eventId;
+        bouncingCatsLayer=document.createElement("div");
+        bouncingCatsLayer.className="bouncing-cat-cubes";
+        bouncingCatsLayer.dataset.eventId=eventId;
+        bouncingCatsLayer.setAttribute("aria-hidden","true");
         const count=96;
         const cubes=[];
         for(let i=0;i<count;i++){
@@ -685,12 +685,12 @@
           const cube={el:icon,size,x:Math.random()*Math.max(1,innerWidth-size),y:Math.random()*Math.max(1,innerHeight-size),vx:(Math.random()<.5?-1:1)*(1.2+Math.random()*2.4),vy:(Math.random()<.5?-1:1)*(1.2+Math.random()*2.4)};
           icon.style.width=size+"px";
           icon.style.height=size+"px";
-          tornadoLayer.append(icon);
+          bouncingCatsLayer.append(icon);
           cubes.push(cube);
         }
-        document.body.append(tornadoLayer);
+        document.body.append(bouncingCatsLayer);
         const bounce=()=>{
-          if(!tornadoLayer||!activeSiteEvents.has("tornado"))return;
+          if(!bouncingCatsLayer||!activeSiteEvents.has("bouncing-cats"))return;
           const maxX=innerWidth,maxY=innerHeight;
           for(const cube of cubes){
             cube.x+=cube.vx;cube.y+=cube.vy;
@@ -700,12 +700,12 @@
             else if(cube.y+cube.size>=maxY){cube.y=Math.max(0,maxY-cube.size);cube.vy=-Math.abs(cube.vy);}
             cube.el.style.transform="translate3d("+cube.x+"px,"+cube.y+"px,0)";
           }
-          tornadoFrame=requestAnimationFrame(bounce);
+          bouncingCatsFrame=requestAnimationFrame(bounce);
         };
-        tornadoFrame=requestAnimationFrame(bounce);
+        bouncingCatsFrame=requestAnimationFrame(bounce);
       }else{
-        clearTornado();
-        activeTornadoId=null;
+        clearBouncingCats();
+        activeBouncingCatsId=null;
       }
     }
     async function loadSiteEvent(){
@@ -718,22 +718,22 @@
     }
     async function setSiteEvent(mode,enabled){
       if(!supabase||!isSiteAdmin)return;
-      const buttonIds=["startRainbowEvent","stopRainbowEvent","startTornadoEvent","stopTornadoEvent"];
+      const buttonIds=["startRainbowEvent","stopRainbowEvent","startBouncingCatsEvent","stopBouncingCatsEvent"];
       buttonIds.forEach(id=>{const b=document.getElementById(id);if(b)b.disabled=true;});
       const modes=new Set(activeSiteEvents);
       if(enabled)modes.add(mode);else modes.delete(mode);
-      const event={events:[...modes],id:modes.has("tornado")?(activeTornadoId||crypto.randomUUID()):null};
+      const event={events:[...modes],id:modes.has("bouncing-cats")?(activeBouncingCatsId||crypto.randomUUID()):null};
       const {error}=await supabase.from("site_settings").upsert({setting_key:EVENT_SETTING_KEY,setting_value:JSON.stringify(event),updated_at:new Date().toISOString()},{onConflict:"setting_key"});
       buttonIds.forEach(id=>{const b=document.getElementById(id);if(b)b.disabled=false;});
       const status=document.getElementById("eventStatus");
       if(error){status.textContent="Could not update event: "+error.message;return;}
       applySiteEvent(event);
-      status.textContent=event.events.length?("Active events: "+event.events.map(x=>x==="rainbow"?"Rainbow mode":"Bouncing cat cubes").join(" + ")+"."):"All events stopped.";
+      status.textContent=event.events.length?("Active events: "+event.events.map(x=>x==="rainbow"?"Rainbow mode":"Bouncing Cat Cubes").join(" + ")+"."):"All events stopped.";
     }
     document.getElementById("startRainbowEvent").addEventListener("click",()=>setSiteEvent("rainbow",true));
     document.getElementById("stopRainbowEvent").addEventListener("click",()=>setSiteEvent("rainbow",false));
-    document.getElementById("startTornadoEvent").addEventListener("click",()=>setSiteEvent("tornado",true));
-    document.getElementById("stopTornadoEvent").addEventListener("click",()=>setSiteEvent("tornado",false));
+    document.getElementById("startBouncingCatsEvent").addEventListener("click",()=>setSiteEvent("bouncing-cats",true));
+    document.getElementById("stopBouncingCatsEvent").addEventListener("click",()=>setSiteEvent("bouncing-cats",false));
     loadSiteEvent();
 
     async function loadExtraAdminTools(){
