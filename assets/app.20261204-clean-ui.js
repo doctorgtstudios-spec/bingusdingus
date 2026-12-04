@@ -697,7 +697,7 @@
     function clearBouncingCats(){
       if(bouncingCatsFrame)cancelAnimationFrame(bouncingCatsFrame);
       bouncingCatsFrame=null;
-      if(bouncingCatsLayer)bouncingCatsLayer.remove();
+      if(bouncingCatsLayer){if(bouncingCatsLayer._resizeHandler)window.removeEventListener("resize",bouncingCatsLayer._resizeHandler);bouncingCatsLayer.remove();}
       bouncingCatsLayer=null;
     }
     function applySiteEvent(raw){
@@ -712,12 +712,14 @@
       document.documentElement.classList.toggle("rainbow-event",activeSiteEvents.has("rainbow"));
       if(activeSiteEvents.has("bouncing-cats")){
         const eventId=String(event.id||"legacy-bouncing-cats");
-        if(bouncingCatsLayer&&bouncingCatsLayer.dataset.eventId===eventId)return;
+        const requestedCount=Math.max(1,Math.min(2000,Number.parseInt(event.count,10)||72));
+        if(bouncingCatsLayer&&bouncingCatsLayer.dataset.eventId===eventId&&Number(bouncingCatsLayer.dataset.count)===requestedCount)return;
         clearBouncingCats();
         activeBouncingCatsId=eventId;
         const canvas=document.createElement("canvas");
         canvas.className="bouncing-cat-cubes";
         canvas.dataset.eventId=eventId;
+        canvas.dataset.count=String(count);
         canvas.setAttribute("aria-hidden","true");
         canvas.style.position="fixed";
         canvas.style.inset="0";
@@ -729,7 +731,7 @@
         const ctx=canvas.getContext("2d",{alpha:true});
         const icon=new Image();
         icon.src="/cat-icon.svg?v=bouncing-cats";
-        const count=Math.max(1,Math.min(2000,Number.parseInt(event.count,10)||72));
+        const count=requestedCount;
         const cubes=Array.from({length:count},()=> {
           const size=32+Math.random()*32;
           return {size,x:Math.random()*Math.max(1,innerWidth-size),y:Math.random()*Math.max(1,innerHeight-size),vx:(Math.random()<.5?-1:1)*(1.2+Math.random()*2.4),vy:(Math.random()<.5?-1:1)*(1.2+Math.random()*2.4)};
@@ -742,6 +744,7 @@
           canvas.height=Math.max(1,Math.floor(height));
         };
         resize();
+        canvas._resizeHandler=resize;
         window.addEventListener("resize",resize,{passive:true});
         const bounce=(timestamp)=>{
           if(!bouncingCatsLayer||!activeSiteEvents.has("bouncing-cats"))return;
