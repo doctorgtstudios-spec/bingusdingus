@@ -42,8 +42,12 @@ ALTER TABLE public.announcement_views ENABLE ROW LEVEL SECURITY;
 GRANT INSERT ON public.announcement_views TO anon,authenticated;
 GRANT USAGE,SELECT ON SEQUENCE public.announcement_views_id_seq TO anon,authenticated;
 CREATE OR REPLACE FUNCTION public.get_announcement_view_count(p_announcement_id TEXT)
-RETURNS BIGINT LANGUAGE SQL STABLE SECURITY DEFINER SET search_path=public,pg_temp AS $1  SELECT COUNT(*) FROM public.announcement_views WHERE announcement_id=p_announcement_id;
-$;
+RETURNS BIGINT
+LANGUAGE SQL STABLE SECURITY DEFINER
+SET search_path=public,pg_temp
+AS $$
+  SELECT COUNT(*) FROM public.announcement_views WHERE announcement_id=p_announcement_id;
+$$;
 REVOKE ALL ON FUNCTION public.get_announcement_view_count(TEXT) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION public.get_announcement_view_count(TEXT) TO anon,authenticated;
 DROP POLICY IF EXISTS "Visitors can record announcement views" ON public.announcement_views;
