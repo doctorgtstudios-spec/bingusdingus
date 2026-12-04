@@ -661,7 +661,8 @@
     function applySiteEvent(raw){
       let event={events:[]};
       try{event=typeof raw==="string"?JSON.parse(raw):raw||event;}catch(e){}
-      const modes=Array.isArray(event?.events)?event.events:(event?.mode&&event.mode!=="off"?[event.mode]:[]);
+      const rawModes=Array.isArray(event?.events)?event.events:(event?.mode&&event.mode!=="off"?[event.mode]:[]);
+      const modes=rawModes.map(mode=>mode==="tornado"?"bouncing-cats":mode);
       activeSiteEvents=new Set(modes.filter(mode=>mode==="rainbow"||mode==="bouncing-cats"));
       document.body.classList.toggle("rainbow-event",activeSiteEvents.has("rainbow"));
       document.documentElement.classList.toggle("rainbow-event",activeSiteEvents.has("rainbow"));
