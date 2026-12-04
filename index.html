@@ -1039,22 +1039,6 @@
     document.getElementById("loadDraftBtn").addEventListener("click",()=>{const d=JSON.parse(localStorage.getItem(DRAFT_KEY)||"[]")[0];if(!d){setStatus(postStatus,"No saved draft in this browser.");return;}document.getElementById("title").value=d.title||"";document.getElementById("body").value=d.body||"";document.getElementById("announcementCategory").value=d.category||"General";document.getElementById("scheduleAt").value=d.scheduleAt||"";document.getElementById("expiresAt").value=d.expiresAt||"";setStatus(postStatus,"Latest draft loaded.");});
     document.addEventListener("keydown",e=>{if(e.key==="/"&&!/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName)){e.preventDefault();document.getElementById("announcementSearch").focus();}if((e.ctrlKey||e.metaKey)&&e.key==="Enter"&&!dashboard.classList.contains("hidden")){e.preventDefault();document.getElementById("publishBtn").click();}});
     window.addEventListener("focus",()=>{document.title="Bingus Dingus";});
-    document.getElementById("closeLightbox").addEventListener("click",()=>document.getElementById("imageLightbox").close());
-    document.getElementById("imageLightbox").addEventListener("click",e=>{if(e.target.id==="imageLightbox")e.currentTarget.close();});
-    const DRAFT_KEY="bd_admin_drafts";
-    document.getElementById("saveDraftBtn").addEventListener("click",()=>{
-      const d={title:document.getElementById("title").value,body:document.getElementById("body").value,category:document.getElementById("announcementCategory").value,scheduleAt:document.getElementById("scheduleAt").value,expiresAt:document.getElementById("expiresAt").value};
-      const list=JSON.parse(localStorage.getItem(DRAFT_KEY)||"[]");list.unshift(d);localStorage.setItem(DRAFT_KEY,JSON.stringify(list.slice(0,10)));setStatus(postStatus,"Draft saved in this browser.");
-    });
-    document.getElementById("loadDraftBtn").addEventListener("click",()=>{
-      const d=JSON.parse(localStorage.getItem(DRAFT_KEY)||"[]")[0];if(!d){setStatus(postStatus,"No saved draft in this browser.");return;}
-      document.getElementById("title").value=d.title||"";document.getElementById("body").value=d.body||"";document.getElementById("announcementCategory").value=d.category||"General";document.getElementById("scheduleAt").value=d.scheduleAt||"";document.getElementById("expiresAt").value=d.expiresAt||"";setStatus(postStatus,"Latest draft loaded.");
-    });
-    document.addEventListener("keydown",e=>{
-      if(e.key==="/"&&!/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName)){e.preventDefault();document.getElementById("announcementSearch").focus();}
-      if((e.ctrlKey||e.metaKey)&&e.key==="Enter"&&!dashboard.classList.contains("hidden")){e.preventDefault();document.getElementById("publishBtn").click();}
-    });
-
     document.getElementById("adminToggle").addEventListener("click", async () => {
       if (adminArea.classList.contains("hidden")) {
         showLogin();
