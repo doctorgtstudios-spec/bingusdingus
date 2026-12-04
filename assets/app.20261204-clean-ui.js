@@ -1782,6 +1782,7 @@
         },1000);
       }catch(error){host.textContent=error.message||"Could not load polls.";}
     }
+    window.bdLoadPublicPolls=loadPublicPolls;
     loadPublicPolls();
     async function loadAdminPolls(){
       if(!supabase||!isSiteAdmin)return;
