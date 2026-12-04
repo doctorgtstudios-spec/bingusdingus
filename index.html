@@ -20,7 +20,7 @@
   <link rel="canonical" href="https://bingusdingus.pages.dev/">
   <link rel="icon" type="image/svg+xml" href="/cat-icon.svg">
   <title>Bingus Dingus</title>
-  <link rel="stylesheet" href="/assets/styles.20261204-features1.css">
+  <link rel="stylesheet" href="/assets/styles.20261204-layout1.css">
 </head>
 <body>
   <canvas id="snowCanvas" aria-hidden="true"></canvas>
@@ -98,98 +98,37 @@
     </section>
 
     <section id="dashboard" class="hidden">
-      <section class="panel">
-        <h2>Site status</h2>
-        <label for="statusMessage">Status message</label>
-        <input id="statusMessage" maxlength="100" placeholder="e.g. Working on something">
-        <button class="action" id="saveStatusBtn" type="button">Save status</button>
-        <div class="status" id="statusSaveResult"></div>
-      </section>
-      <section class="panel">
-        <h2>Website background</h2>
-        <label for="profileBackgroundFile">Background image (PNG)</label>
-        <input id="profileBackgroundFile" type="file" accept="image/png,.png">
-        <button class="action" id="uploadProfileBackgroundBtn" type="button">Upload background</button>
-        <button class="action secondary" id="removeProfileBackgroundBtn" type="button">Remove background</button>
-      </section>
-            <section class="panel">
-        <h2>Website analytics</h2>
-        <div id="analyticsPanel" class="analytics-grid"><div class="metric">Loading analytics...</div></div>
-      </section>
-      <section class="panel">
-        <h2>Social links</h2>
-        <label for="githubUrl">GitHub profile</label>
-        <input id="githubUrl" type="url" placeholder="https://github.com/username">
-        <label for="youtubeUrl">YouTube channel</label>
-        <input id="youtubeUrl" type="url" placeholder="https://youtube.com/@username">
-        <label for="tiktokUrl">TikTok profile</label>
-        <input id="tiktokUrl" type="url" placeholder="https://tiktok.com/@username">
-        <label for="spotifyProfileUrl">Spotify profile</label>
-        <input id="spotifyProfileUrl" type="url" placeholder="https://open.spotify.com/user/username">
-        <button class="action" id="saveSocialsBtn" type="button">Save social links</button>
-        <div class="status" id="socialsStatus"></div>
-      </section>
-      <section class="panel">
-        <h2>Music settings</h2>
-        <label for="spotifyTrackUrl">Spotify track link</label>
-        <input id="spotifyTrackUrl" type="url" placeholder="https://open.spotify.com/track/...">
-        <button class="action" id="saveMusicBtn" type="button">Save music</button>
-      </section>
-      <section class="panel">
-        <div class="admin-top">
-          <h2>New announcement</h2>
-          <button class="action secondary" id="logoutBtn" type="button">Log out</button>
-        </div>
-
+      <div class="admin-section-label">Website</div>
+      <div class="admin-settings-grid">
+        <section class="panel"><h2>Site status</h2><label for="statusMessage">Status message</label><input id="statusMessage" maxlength="100" placeholder="e.g. Working on something"><div class="admin-button-row"><button class="action" id="saveStatusBtn" type="button">Save status</button></div><div class="status" id="statusSaveResult"></div></section>
+        <section class="panel"><h2>Website background</h2><label for="profileBackgroundFile">Background image (PNG)</label><input id="profileBackgroundFile" type="file" accept="image/png,.png"><div class="admin-button-row"><button class="action" id="uploadProfileBackgroundBtn" type="button">Upload background</button><button class="action secondary" id="removeProfileBackgroundBtn" type="button">Remove background</button></div></section>
+        <section class="panel"><h2>Website analytics</h2><div id="analyticsPanel" class="analytics-grid"><div class="metric">Loading analytics...</div></div></section>
+        <section class="panel"><h2>Social links</h2><label for="githubUrl">GitHub profile</label><input id="githubUrl" type="url" placeholder="https://github.com/username"><label for="youtubeUrl">YouTube channel</label><input id="youtubeUrl" type="url" placeholder="https://youtube.com/@username"><label for="tiktokUrl">TikTok profile</label><input id="tiktokUrl" type="url" placeholder="https://tiktok.com/@username"><label for="spotifyProfileUrl">Spotify profile</label><input id="spotifyProfileUrl" type="url" placeholder="https://open.spotify.com/user/username"><div class="admin-button-row"><button class="action" id="saveSocialsBtn" type="button">Save social links</button></div><div class="status" id="socialsStatus"></div></section>
+        <section class="panel"><h2>Music settings</h2><label for="spotifyTrackUrl">Spotify track link</label><input id="spotifyTrackUrl" type="url" placeholder="https://open.spotify.com/track/..."><div class="admin-button-row"><button class="action" id="saveMusicBtn" type="button">Save music</button></div></section>
+      </div>
+      <section class="panel"><div class="admin-top"><h2>New announcement</h2><button class="action secondary" id="logoutBtn" type="button">Log out</button></div>
         <form id="postForm">
-          <label for="title">Title</label>
-          <input id="title" maxlength="100" required>
-
-          <label for="body">Message</label>
-          <textarea id="body" maxlength="5000" required></textarea>
-
-          <label for="announcementCategory">Category</label>
-          <select id="announcementCategory" class="category-select">
-            <option>General</option><option>Updates</option><option>Projects</option><option>News</option>
-          </select>
-
-          <label for="image">Images, videos or audio (optional)</label>
-          <input id="image" type="file" multiple accept="image/*,video/*,audio/*">
-          <label for="scheduleAt">Publish at (optional)</label>
-          <input id="scheduleAt" type="datetime-local">
-          <label for="expiresAt">Expire at (optional)</label>
-          <input id="expiresAt" type="datetime-local">
-          <button class="action secondary" type="button" id="saveDraftBtn">Save draft</button>
-          <button class="action secondary" type="button" id="loadDraftBtn">Load latest draft</button>
+          <label for="title">Title</label><input id="title" maxlength="100" required>
+          <label for="body">Message</label><textarea id="body" maxlength="5000" required></textarea>
+          <label for="announcementCategory">Category</label><select id="announcementCategory" class="category-select"><option>General</option><option>Updates</option><option>Projects</option><option>News</option></select>
+          <label for="image">Images, videos or audio (optional)</label><input id="image" type="file" multiple accept="image/*,video/*,audio/*">
+          <label for="scheduleAt">Publish at (optional)</label><input id="scheduleAt" type="datetime-local">
+          <label for="expiresAt">Expire at (optional)</label><input id="expiresAt" type="datetime-local">
+          <div class="admin-button-row secondary-actions"><button class="action secondary" type="button" id="saveDraftBtn">Save draft</button><button class="action secondary" type="button" id="loadDraftBtn">Load latest draft</button><button class="action secondary" type="button" id="previewBtn">Preview</button></div>
           <div class="shortcut-hint">Shortcuts: / search · Ctrl+Enter publish</div>
-          <button class="action secondary" type="button" id="previewBtn">Preview</button>
-          <button class="action" type="submit" id="publishBtn">Publish announcement</button>
-          <button class="action secondary hidden" type="button" id="cancelEditBtn">Cancel edit</button>
+          <div class="admin-button-row primary-actions"><button class="action" type="submit" id="publishBtn">Publish announcement</button><button class="action secondary hidden" type="button" id="cancelEditBtn">Cancel edit</button></div>
           <input id="editingId" type="hidden">
-        </form>
-        <div class="status" id="postStatus"></div>
+        </form><div class="status" id="postStatus"></div>
       </section>
-
-      <section class="panel" id="visitorBansPanel">
-        <h2>Visitor bans</h2>
-        <form id="visitorBanForm">
-          <label for="visitorBanId">Visitor ID</label>
-          <input id="visitorBanId" maxlength="80" required placeholder="Paste a visitor ID">
-          <label for="visitorBanReason">Reason (optional)</label>
-          <input id="visitorBanReason" maxlength="300" placeholder="Reason for ban">
-          <button class="action danger" type="submit">Ban visitor</button>
-        </form>
-        <div class="status" id="visitorBanStatus"></div>
-        <div id="visitorBanList" class="status">Loading bans...</div>
-      </section>
-      <section class="panel" id="extraToolsPanel"><h2>More admin tools</h2><label><input id="maintenanceToggle" type="checkbox"> Enable maintenance mode</label><div class="status" id="maintenanceStatus">Maintenance mode is off.</div><h3>Scheduled announcements</h3><div id="scheduleCalendar" class="status">Loading...</div><h3>Announcement drafts</h3><div id="draftList" class="status">Loading...</div><h3>Comment reports</h3><div id="reportList" class="status">Loading...</div><h3>Visitor ban history</h3><div id="banHistoryList" class="status">Loading...</div></section>
-      <section class="panel">
-        <h2>Published announcements</h2>
-        <div id="adminPosts" class="status">Loading...</div>
-      </section>
+      <div class="admin-section-label">Moderation &amp; tools</div>
+      <div class="admin-management-grid">
+        <section class="panel" id="visitorBansPanel"><h2>Visitor bans</h2><form id="visitorBanForm"><label for="visitorBanId">Visitor ID</label><input id="visitorBanId" maxlength="80" required placeholder="Paste a visitor ID"><label for="visitorBanReason">Reason (optional)</label><input id="visitorBanReason" maxlength="300" placeholder="Reason for ban"><div class="admin-button-row"><button class="action danger" type="submit">Ban visitor</button></div></form><div class="status" id="visitorBanStatus"></div><div id="visitorBanList" class="status">Loading bans...</div></section>
+        <section class="panel" id="extraToolsPanel"><h2>More admin tools</h2><label class="inline-setting"><input id="maintenanceToggle" type="checkbox"> Enable maintenance mode</label><div class="status" id="maintenanceStatus">Maintenance mode is off.</div><h3>Scheduled announcements</h3><div id="scheduleCalendar" class="status">Loading...</div><h3>Announcement drafts</h3><div id="draftList" class="status">Loading...</div><h3>Comment reports</h3><div id="reportList" class="status">Loading...</div><h3>Visitor ban history</h3><div id="banHistoryList" class="status">Loading...</div></section>
+      </div>
+      <section class="panel"><h2>Published announcements</h2><div id="adminPosts" class="status">Loading...</div></section>
     </section>
   </section>
 
-  <script src="/assets/app.20261204-sessionfix1.js" defer></script>
+  <script src="/assets/app.20261204-layout1.js" defer></script>
 </body>
 </html>
