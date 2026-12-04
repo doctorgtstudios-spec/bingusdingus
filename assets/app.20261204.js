@@ -862,7 +862,21 @@
                   catch(error){replyStatus.textContent="Could not post reply. "+error.message.slice(0,120);}
                   finally{replySubmit.disabled=false;}
                 });
+                if(isSiteAdmin){
+                  const banButton=document.createElement("button");banButton.type="button";banButton.className="reaction-btn";banButton.textContent="Ban visitor";
+                  banButton.addEventListener("click",async()=>{
+                    const reason=prompt("Reason for banning this visitor (optional):","Abuse of comments");
+                    if(reason===null)return;
+                    try{await createVisitorBan(row.visitor_id,reason);banButton.textContent="Banned";banButton.disabled=true;}
+                    catch(error){alert("Could not ban visitor: "+error.message);}
+                  });
+                  actions.append(banButton);
+                }
                 actions.append(likeButton,replyButton,reportButton);item.append(head,body,actions,replyForm,reportForm);
+                if(visitorBanState.banned){
+                  [likeButton,replyButton,reportButton].forEach(button=>button.classList.add("hidden"));
+                  replyForm.classList.add("hidden");reportForm.classList.add("hidden");
+                }
                 (children.get(String(row.id))||[]).forEach(child=>item.append(renderComment(child,depth+1)));
                 return item;
               }
