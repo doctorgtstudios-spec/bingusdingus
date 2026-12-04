@@ -1081,6 +1081,24 @@
                     await loadComments();
                   }catch(error){likeButton.disabled=false;console.warn(error);alert("Could not like this comment. "+error.message.slice(0,100));}
                 });
+                const reportButton=document.createElement("button");reportButton.type="button";reportButton.className="reaction-btn";reportButton.textContent="Report";
+                const reportForm=document.createElement("form");reportForm.className="comment-form hidden";
+                const reportReason=document.createElement("select");reportReason.required=true;
+                [["","Select a reason"],["spam","Spam"],["harassment","Harassment or bullying"],["hate","Hate or abusive content"],["inappropriate","Inappropriate content"],["other","Other"]].forEach(([value,label])=>{const option=document.createElement("option");option.value=value;option.textContent=label;reportReason.append(option);});
+                const reportDetails=document.createElement("textarea");reportDetails.maxLength=500;reportDetails.placeholder="Additional details (optional)";
+                const reportSubmit=document.createElement("button");reportSubmit.type="submit";reportSubmit.className="action comment-submit";reportSubmit.textContent="Submit report";
+                const reportStatus=document.createElement("div");reportStatus.className="comment-status";
+                reportForm.append(reportReason,reportDetails,reportSubmit,reportStatus);
+                reportButton.addEventListener("click",()=>reportForm.classList.toggle("hidden"));
+                reportForm.addEventListener("submit",async event=>{
+                  event.preventDefault();if(!reportReason.value)return;
+                  reportSubmit.disabled=true;reportStatus.textContent="Submitting...";
+                  try{
+                    const response=await fetch(SUPABASE_URL+"/rest/v1/announcement_comment_reports",{method:"POST",headers:{...commentHeaders,"Content-Type":"application/json",Prefer:"return=minimal"},body:JSON.stringify({announcement_id:String(announcement.id),comment_id:row.id,visitor_id:visitorId,reason:reportReason.value,details:reportDetails.value.trim().slice(0,500)||null})});
+                    if(!response.ok){const detail=await response.text();if(detail.includes("duplicate key"))throw new Error("You have already reported this comment.");throw new Error(detail||"Could not submit report");}
+                    reportStatus.textContent="Report submitted. Thank you.";reportReason.disabled=true;reportDetails.disabled=true;reportSubmit.disabled=true;reportButton.disabled=true;reportButton.textContent="Reported";
+                  }catch(error){reportStatus.textContent=error.message.slice(0,160);reportSubmit.disabled=false;}
+                });
                 const replyButton=document.createElement("button");replyButton.type="button";replyButton.className="reaction-btn";replyButton.textContent="Reply";
                 const replyForm=document.createElement("form");replyForm.className="comment-form hidden";
                 const replyName=document.createElement("input");replyName.type="text";replyName.maxLength=32;replyName.placeholder="Name (optional)";
@@ -1096,7 +1114,7 @@
                   catch(error){replyStatus.textContent="Could not post reply. "+error.message.slice(0,120);}
                   finally{replySubmit.disabled=false;}
                 });
-                actions.append(likeButton,replyButton);item.append(head,body,actions,replyForm);
+                actions.append(likeButton,replyButton,reportButton);item.append(head,body,actions,replyForm,reportForm);
                 (children.get(String(row.id))||[]).forEach(child=>item.append(renderComment(child,depth+1)));
                 return item;
               }
