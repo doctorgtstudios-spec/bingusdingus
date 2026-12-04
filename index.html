@@ -121,6 +121,7 @@
     <section id="posts">
       <div class="empty">Loading announcements...</div>
     </section>
+    <section id="pollsSection" class="polls-section" aria-label="Community polls"><h2 class="section-title">Community polls</h2><div id="publicPolls"><div class="empty">Loading polls...</div></div></section>
     <div class="load-more-wrap"><button id="loadMoreBtn" class="action secondary hidden" type="button">Load older announcements</button></div>
   </main>
 
@@ -175,6 +176,13 @@
           <input id="editingId" type="hidden">
         </form><div class="status" id="postStatus"></div>
       </section>
+      <div class="admin-section-label">Community &amp; appearance</div>
+      <div class="admin-management-grid">
+        <section class="panel" id="pollAdminPanel"><h2>Poll management</h2><form id="pollCreateForm"><label for="pollQuestion">Question</label><input id="pollQuestion" maxlength="240" required><label for="pollOptions">Options (one per line, 2–8)</label><textarea id="pollOptions" rows="5" required placeholder="Option one&#10;Option two"></textarea><label for="pollClosesAt">Close poll at (optional)</label><input id="pollClosesAt" type="datetime-local"><div class="admin-button-row"><button class="action" type="submit">Create poll</button></div></form><div id="pollAdminStatus" class="status"></div><div id="pollAdminList" class="status">Loading polls...</div></section>
+        <section class="panel" id="siteCustomizePanel"><h2>Website customization</h2><label for="siteAccentColor">Accent colour</label><input id="siteAccentColor" type="color" value="#8b7cff"><label for="siteBackgroundColor">Page background</label><input id="siteBackgroundColor" type="color" value="#101010"><div class="admin-button-row"><button class="action" id="saveSiteCustomization" type="button">Save site appearance</button><button class="action secondary" id="resetSiteCustomization" type="button">Reset</button></div><div id="customizationStatus" class="status"></div><label for="visitorTheme">Preview theme on this device</label><select id="visitorTheme"><option value="default">Default</option><option value="midnight">Midnight blue</option><option value="forest">Forest</option><option value="plum">Plum</option></select><div class="status">The preview theme is saved only in this browser.</div></section>
+        <section class="panel" id="templatePanel"><h2>Announcement templates</h2><label for="templateName">Template name</label><input id="templateName" maxlength="80" placeholder="e.g. Update announcement"><div class="admin-button-row"><button class="action" id="saveTemplateBtn" type="button">Save current draft as template</button></div><label for="templateSelect">Saved templates</label><select id="templateSelect"><option value="">Choose a template</option></select><div class="admin-button-row"><button class="action secondary" id="loadTemplateBtn" type="button">Load template</button><button class="action danger" id="deleteTemplateBtn" type="button">Delete template</button></div><div id="templateStatus" class="status"></div></section>
+        <section class="panel" id="activityDashboardPanel"><h2>Activity dashboard</h2><div id="activityDashboard" class="analytics-grid"><div class="metric">Loading dashboard...</div></div><div id="recentAdminActivity" class="status"></div></section>
+      </div>
       <div class="admin-section-label">Events</div>
       <section class="panel event-admin-panel" id="eventsPanel"><h2>Live events</h2><p class="event-admin-description">Run a temporary effect across the website for everyone who's visiting.</p><div class="event-controls"><div class="event-control"><div><strong>Rainbow mode</strong><span>Give the whole website a shifting rainbow look.</span></div><div class="admin-button-row"><button class="action" id="startRainbowEvent" type="button">Start rainbow</button><button class="action secondary" id="stopRainbowEvent" type="button">Stop</button></div></div><div class="event-control"><div><strong>Bouncing Cat Cubes</strong><span>Cat icons bounce independently around the screen like the DVD logo.</span><label for="bouncingCatsCount">Cat cube count</label><input id="bouncingCatsCount" type="number" min="1" max="200" step="1" value="72" inputmode="numeric"></div><div class="admin-button-row"><button class="action" id="startBouncingCatsEvent" type="button">Start bouncing cubes</button><button class="action secondary" id="stopBouncingCatsEvent" type="button">Stop</button></div></div></div><div class="status" id="eventStatus" aria-live="polite">No event is running.</div></section>
       <div class="admin-section-label">Moderation &amp; tools</div>
@@ -188,6 +196,6 @@
     </section>
   </section>
 
-  <script src="/assets/app.20261204-optimized7.js" defer></script>
+  <script src="/assets/app.20261204-features1.js" defer></script>
 </body>
 </html>
