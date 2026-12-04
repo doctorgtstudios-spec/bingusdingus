@@ -1,3 +1,20 @@
+const OFFLINE_CACHE="bd-offline-v1";
+self.addEventListener("install",event=>{
+  event.waitUntil(caches.open(OFFLINE_CACHE).then(cache=>cache.add("/offline.html")).then(()=>self.skipWaiting()));
+});
+self.addEventListener("activate",event=>{
+  event.waitUntil(caches.keys().then(keys=>Promise.all(keys.filter(key=>key.startsWith("bd-offline-")&&key!==OFFLINE_CACHE).map(key=>caches.delete(key)))).then(()=>self.clients.claim()));
+});
+self.addEventListener("fetch",event=>{
+  const request=event.request;
+  if(request.method!=="GET"||request.mode!=="navigate")return;
+  const url=new URL(request.url);
+  if(url.origin!==self.location.origin)return;
+  event.respondWith(fetch(request).catch(async()=>{
+    const cache=await caches.open(OFFLINE_CACHE);
+    return (await cache.match("/offline.html"))||new Response("You are offline.",{status:503,headers:{"Content-Type":"text/plain; charset=utf-8"}});
+  }));
+});
 self.addEventListener("push",event=>{
   let data={};
   try{data=event.data?event.data.json():{};}catch(_){data={body:event.data?event.data.text():"A new announcement was posted."};}
