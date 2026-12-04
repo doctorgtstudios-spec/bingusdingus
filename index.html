@@ -1166,12 +1166,20 @@
         announcementSoundLoading=fetch(announcementSoundData).then(response=>response.arrayBuffer()).then(bytes=>announcementAudioContext.decodeAudioData(bytes)).then(buffer=>{announcementSoundBuffer=buffer;}).catch(error=>console.warn("Could not load announcement sound:",error));
       }
     }
-    function playAnnouncementSound(){
-      if(!announcementAudioContext||announcementAudioContext.state!=="running"||!announcementSoundBuffer)return;
-      const source=announcementAudioContext.createBufferSource();
-      source.buffer=announcementSoundBuffer;
-      source.connect(announcementAudioContext.destination);
-      source.start();
+    async function playAnnouncementSound(){
+      if(!announcementAudioContext)unlockAnnouncementSound();
+      if(!announcementAudioContext)return;
+      try{
+        if(announcementAudioContext.state==="suspended")await announcementAudioContext.resume();
+        if(!announcementSoundBuffer&&announcementSoundLoading)await announcementSoundLoading;
+        if(!announcementSoundBuffer||announcementAudioContext.state!=="running")return;
+        const source=announcementAudioContext.createBufferSource();
+        source.buffer=announcementSoundBuffer;
+        source.connect(announcementAudioContext.destination);
+        source.start();
+      }catch(error){
+        console.warn("Could not play announcement sound:",error);
+      }
     }
     async function requestNotificationPermission(){
       if(notificationPermissionRequested||!("Notification" in window)||Notification.permission!=="default")return;
