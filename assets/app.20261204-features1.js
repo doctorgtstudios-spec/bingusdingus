@@ -645,7 +645,7 @@
     }
     async function recordAnnouncementView(id){
       try{await fetch(SUPABASE_URL+"/rest/v1/announcement_views?on_conflict=announcement_id,visitor_id",{method:"POST",headers:{apikey:SUPABASE_ANON_KEY,"Content-Type":"application/json",Prefer:"resolution=ignore-duplicates,return=minimal"},body:JSON.stringify({announcement_id:String(id),visitor_id:visitorId})});
-      const r=await fetch(SUPABASE_URL+"/rest/v1/announcement_views?announcement_id=eq."+encodeURIComponent(id)+"&select=id",{headers:{apikey:SUPABASE_ANON_KEY},cache:"no-store"});if(!r.ok)return null;return (await r.json()).length;}catch(e){return null;}
+      const r=await fetch(SUPABASE_URL+"/rest/v1/rpc/get_announcement_view_count",{method:"POST",headers:{apikey:SUPABASE_ANON_KEY,"Content-Type":"application/json"},body:JSON.stringify({p_announcement_id:String(id)}),cache:"no-store"});if(!r.ok)return null;return Number(await r.json());}catch(e){return null;}
     }
     async function loadExtraAdminTools(){
       if(!supabase||!isSiteAdmin)return;
