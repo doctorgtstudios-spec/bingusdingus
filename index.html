@@ -876,7 +876,7 @@
         const pageSize=(searchQuery||selectedCategory)?1000:ANNOUNCEMENTS_PER_PAGE;
         const from=announcementPage*pageSize;
         const url = SUPABASE_URL +
-          "/rest/v1/announcements?select=id,title,body,image_url,media_urls,is_pinned,scheduled_at,expires_at,created_at,category&or=(scheduled_at.is.null,scheduled_at.lte." + encodeURIComponent(new Date().toISOString()) + ")&or=(expires_at.is.null,expires_at.gt." + encodeURIComponent(new Date().toISOString()) + ")&order=is_pinned.desc,created_at.desc&limit="+pageSize+"&offset="+from+"&apikey=" +
+          "/rest/v1/announcements?select=id,title,body,image_url,media_urls,is_pinned,scheduled_at,expires_at,created_at,category&and=(or(scheduled_at.is.null,scheduled_at.lte." + encodeURIComponent(new Date().toISOString()) + "),or(expires_at.is.null,expires_at.gt." + encodeURIComponent(new Date().toISOString()) + "))&order=is_pinned.desc,created_at.desc&limit="+pageSize+"&offset="+from+"&apikey=" +
           encodeURIComponent(SUPABASE_ANON_KEY);
         const controller = new AbortController();
         const timeout = setTimeout(() => controller.abort(), 15000);
@@ -925,6 +925,8 @@
 
           const title = document.createElement("h3");
           title.textContent = announcement.title;
+          const lastSeen=Number(localStorage.getItem("bd_last_seen_at")||0);
+          if(lastSeen && new Date(announcement.created_at).getTime()>lastSeen){const badge=document.createElement("span");badge.className="new-badge";badge.textContent="NEW";title.append(badge);}
 
           const message = document.createElement("p");
           message.textContent = announcement.body;
@@ -996,6 +998,7 @@
           posts.append(article);
         });
         announcementPage++;
+        if(!append && data.length && !localStorage.getItem("bd_last_seen_at")){const newest=data.reduce((n,a)=>Math.max(n,new Date(a.created_at).getTime()||0),0);localStorage.setItem("bd_last_seen_at",String(newest));}
         const requestedId=new URLSearchParams(location.search).get("announcement");
         if(requestedId){const target=posts.querySelector('[data-announcement-id="'+CSS.escape(requestedId)+'"]');if(target)target.scrollIntoView({behavior:"smooth",block:"center"});}
         loadMore.classList.toggle("hidden",!announcementHasMore);
