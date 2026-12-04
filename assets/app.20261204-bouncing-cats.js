@@ -447,7 +447,25 @@
 
 
     document.body.classList.add("custom-cursor");
-    document.addEventListener("pointermove",e=>{const cursor=document.getElementById("customCursor");cursor.style.left=e.clientX+"px";cursor.style.top=e.clientY+"px";},{passive:true});
+    (() => {
+      const cursor=document.getElementById("customCursor");
+      let targetX=innerWidth/2,targetY=innerHeight/2,currentX=targetX,currentY=targetY,frame=0;
+      const spotify=document.getElementById("spotifyPlayer");
+      function animateCursor(){
+        frame=0;currentX+=(targetX-currentX)*0.28;currentY+=(targetY-currentY)*0.28;
+        cursor.style.left=currentX+"px";cursor.style.top=currentY+"px";
+        if(Math.abs(targetX-currentX)>0.15||Math.abs(targetY-currentY)>0.15)frame=requestAnimationFrame(animateCursor);
+      }
+      document.addEventListener("pointermove",e=>{
+        targetX=e.clientX;targetY=e.clientY;
+        const rect=spotify&&!spotify.classList.contains("hidden")?spotify.getBoundingClientRect():null;
+        const overSpotify=rect&&targetX>=rect.left-14&&targetX<=rect.right+14&&targetY>=rect.top-14&&targetY<=rect.bottom+14;
+        cursor.style.display=overSpotify?"none":"block";
+        if(!frame)frame=requestAnimationFrame(animateCursor);
+      },{passive:true});
+      document.addEventListener("pointerleave",()=>{cursor.style.display="none";});
+      document.addEventListener("pointerenter",()=>{cursor.style.display="block";});
+    })();
 
     async function trackVisit(refreshCount=false) {
       try {
@@ -647,6 +665,17 @@
       try{await fetch(SUPABASE_URL+"/rest/v1/announcement_views?on_conflict=announcement_id,visitor_id",{method:"POST",headers:{apikey:SUPABASE_ANON_KEY,"Content-Type":"application/json",Prefer:"resolution=ignore-duplicates,return=minimal"},body:JSON.stringify({announcement_id:String(id),visitor_id:visitorId})});
       const r=await fetch(SUPABASE_URL+"/rest/v1/rpc/get_announcement_view_count",{method:"POST",headers:{apikey:SUPABASE_ANON_KEY,"Content-Type":"application/json"},body:JSON.stringify({p_announcement_id:String(id)}),cache:"no-store"});if(!r.ok)return null;return Number(await r.json());}catch(e){return null;}
     }
+    const catBounceSounds=Array.from({length:10},()=>{const audio=new Audio("/assets/cat-bounce.mp3");audio.preload="auto";return audio;});
+    let catBounceSoundIndex=0,catBounceSoundUnlocked=false;
+    const unlockCatBounceSound=()=>{catBounceSoundUnlocked=true;};
+    document.addEventListener("pointerdown",unlockCatBounceSound,{once:true});
+    document.addEventListener("keydown",unlockCatBounceSound,{once:true});
+    function playCatBounceSound(){
+      if(!catBounceSoundUnlocked)return;
+      const audio=catBounceSounds[catBounceSoundIndex++%catBounceSounds.length];
+      try{audio.currentTime=0;const playback=audio.play();if(playback)playback.catch(()=>{});}catch(e){}
+    }
+
     const EVENT_SETTING_KEY="site_event";
     let activeSiteEvents=new Set();
     let activeBouncingCatsId=null;
@@ -664,6 +693,8 @@
       const rawModes=Array.isArray(event?.events)?event.events:(event?.mode&&event.mode!=="off"?[event.mode]:[]);
       const modes=rawModes.map(mode=>mode==="tornado"?"bouncing-cats":mode);
       activeSiteEvents=new Set(modes.filter(mode=>mode==="rainbow"||mode==="bouncing-cats"));
+      const countInput=document.getElementById("bouncingCatsCount");
+      if(countInput&&Number.isFinite(Number(event.count)))countInput.value=String(Math.max(1,Math.min(200,Number(event.count))));
       document.body.classList.toggle("rainbow-event",activeSiteEvents.has("rainbow"));
       document.documentElement.classList.toggle("rainbow-event",activeSiteEvents.has("rainbow"));
       if(activeSiteEvents.has("bouncing-cats")){
@@ -675,7 +706,7 @@
         bouncingCatsLayer.className="bouncing-cat-cubes";
         bouncingCatsLayer.dataset.eventId=eventId;
         bouncingCatsLayer.setAttribute("aria-hidden","true");
-        const count=72;
+        const count=Math.max(1,Math.min(200,Number.parseInt(event.count,10)||72));
         const cubes=[];
         for(let i=0;i<count;i++){
           const icon=document.createElement("img");
@@ -694,12 +725,14 @@
           if(!bouncingCatsLayer||!activeSiteEvents.has("bouncing-cats"))return;
           const maxX=innerWidth,maxY=innerHeight;
           for(const cube of cubes){
+            let bounced=false;
             cube.x+=cube.vx;cube.y+=cube.vy;
-            if(cube.x<=0){cube.x=0;cube.vx=Math.abs(cube.vx);}
-            else if(cube.x+cube.size>=maxX){cube.x=Math.max(0,maxX-cube.size);cube.vx=-Math.abs(cube.vx);}
-            if(cube.y<=0){cube.y=0;cube.vy=Math.abs(cube.vy);}
-            else if(cube.y+cube.size>=maxY){cube.y=Math.max(0,maxY-cube.size);cube.vy=-Math.abs(cube.vy);}
+            if(cube.x<=0){cube.x=0;cube.vx=Math.abs(cube.vx);bounced=true;}
+            else if(cube.x+cube.size>=maxX){cube.x=Math.max(0,maxX-cube.size);cube.vx=-Math.abs(cube.vx);bounced=true;}
+            if(cube.y<=0){cube.y=0;cube.vy=Math.abs(cube.vy);bounced=true;}
+            else if(cube.y+cube.size>=maxY){cube.y=Math.max(0,maxY-cube.size);cube.vy=-Math.abs(cube.vy);bounced=true;}
             cube.el.style.transform="translate3d("+cube.x+"px,"+cube.y+"px,0)";
+            if(bounced)playCatBounceSound();
           }
           bouncingCatsFrame=requestAnimationFrame(bounce);
         };
@@ -729,7 +762,9 @@
         // allows both effects to run together.
         if(mode==="rainbow")modes.delete("bouncing-cats");
       }else modes.delete(mode);
-      const event={events:[...modes],id:modes.has("bouncing-cats")?(activeBouncingCatsId||crypto.randomUUID()):null};
+      const countInput=document.getElementById("bouncingCatsCount");
+      const count=Math.max(1,Math.min(200,Number.parseInt(countInput?.value,10)||72));
+      const event={events:[...modes],count,id:modes.has("bouncing-cats")?(activeBouncingCatsId||crypto.randomUUID()):null};
       const {error}=await supabase.from("site_settings").upsert({setting_key:EVENT_SETTING_KEY,setting_value:JSON.stringify(event),updated_at:new Date().toISOString()},{onConflict:"setting_key"});
       buttonIds.forEach(id=>{const b=document.getElementById(id);if(b)b.disabled=false;});
       const status=document.getElementById("eventStatus");
