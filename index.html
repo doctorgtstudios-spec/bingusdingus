@@ -1376,11 +1376,15 @@
     // Supabase Realtime handles normal track changes. A slower fallback is
     // enabled only while the Realtime channel is disconnected.
 
-    initializeAdminSdk()
-      .then(() => startAnnouncementUpdates())
-      .catch((error) => {
-        console.error("Live announcement updates could not start:", error);
-      });
+    const startLiveServices=()=>{
+      initializeAdminSdk()
+        .then(() => startAnnouncementUpdates())
+        .catch((error) => {
+          console.error("Live announcement updates could not start:", error);
+        });
+    };
+    if("requestIdleCallback" in window)requestIdleCallback(startLiveServices,{timeout:2500});
+    else setTimeout(startLiveServices,500);
   </script>
 </body>
 </html>
