@@ -636,7 +636,6 @@
 
     async function loadAnnouncements(append=false) {
       if(announcementLoading)return;
-      await visitorBanPromise;
       announcementLoading=true;
       const loadMore=document.getElementById("loadMoreBtn");
       if(!append){announcementPage=0;announcementHasMore=true;posts.innerHTML='<div class="empty">Loading announcements...</div>';}
@@ -795,6 +794,7 @@
           commentForm.append(nameInput,commentInput,commentSubmit,commentStatus);
           commentsContent.append(commentsList,commentForm);comments.append(commentsToggle,commentsContent);article.append(comments);
           let commentsLoaded=false;
+          let commentsLoading=false;
           let commentsRefreshTimer=null;
           const commentHeaders={apikey:SUPABASE_ANON_KEY};
           const refreshCommentsLive=()=>{
@@ -804,11 +804,19 @@
           };
           if(!window.bdCommentRefreshers)window.bdCommentRefreshers=new Map();
           window.bdCommentRefreshers.set(String(announcement.id),refreshCommentsLive);
+          // Keep open comment threads fresh even if Supabase Realtime is not enabled.
+          const commentsPollTimer=setInterval(()=>{
+            if(!document.hidden&&!commentsContent.classList.contains("hidden")&&commentsLoaded&&!commentsLoading&&!commentsContent.contains(document.activeElement)){
+              loadComments(true);
+            }
+          },3000);
           async function sendComment(text,parentId=null,authorName=null){
             const response=await fetch(SUPABASE_URL+"/rest/v1/announcement_comments",{method:"POST",headers:{...commentHeaders,"Content-Type":"application/json",Prefer:"return=minimal"},body:JSON.stringify({announcement_id:String(announcement.id),visitor_id:visitorId,author_name:(authorName??nameInput.value).trim().slice(0,32)||"Guest",body:text,parent_comment_id:parentId})});
             if(!response.ok){const detail=await response.text();throw new Error(detail||"Could not post comment");}
           }
           async function loadComments(silent=false){
+            if(commentsLoading)return;
+            commentsLoading=true;
             if(!silent)commentsList.innerHTML='<div class="comment-status">Loading comments...</div>';
             try{
               const base=SUPABASE_URL+"/rest/v1/announcement_comments?announcement_id=eq."+encodeURIComponent(announcement.id);
@@ -901,6 +909,7 @@
               }
               commentsLoaded=true;commentsToggle.textContent="Comments ("+rows.length+")";
             }catch(error){commentsList.innerHTML='<div class="comment-status">Could not load comments. Check the comments and likes SQL setup.</div>';console.warn(error);}
+            finally{commentsLoading=false;}
           }
           commentsToggle.addEventListener("click",()=>{commentsContent.classList.toggle("hidden");if(!commentsContent.classList.contains("hidden")&&!commentsLoaded)loadComments();});
           commentForm.addEventListener("submit",async event=>{
