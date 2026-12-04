@@ -1043,8 +1043,8 @@
           commentsContent.append(commentsList,commentForm);comments.append(commentsToggle,commentsContent);article.append(comments);
           let commentsLoaded=false;
           const commentHeaders={apikey:SUPABASE_ANON_KEY};
-          async function sendComment(text,parentId=null){
-            const response=await fetch(SUPABASE_URL+"/rest/v1/announcement_comments",{method:"POST",headers:{...commentHeaders,"Content-Type":"application/json",Prefer:"return=minimal"},body:JSON.stringify({announcement_id:String(announcement.id),visitor_id:visitorId,author_name:nameInput.value.trim().slice(0,32)||"Guest",body:text,parent_comment_id:parentId})});
+          async function sendComment(text,parentId=null,authorName=null){
+            const response=await fetch(SUPABASE_URL+"/rest/v1/announcement_comments",{method:"POST",headers:{...commentHeaders,"Content-Type":"application/json",Prefer:"return=minimal"},body:JSON.stringify({announcement_id:String(announcement.id),visitor_id:visitorId,author_name:(authorName??nameInput.value).trim().slice(0,32)||"Guest",body:text,parent_comment_id:parentId})});
             if(!response.ok){const detail=await response.text();throw new Error(detail||"Could not post comment");}
           }
           async function loadComments(){
@@ -1083,15 +1083,16 @@
                 });
                 const replyButton=document.createElement("button");replyButton.type="button";replyButton.className="reaction-btn";replyButton.textContent="Reply";
                 const replyForm=document.createElement("form");replyForm.className="comment-form hidden";
+                const replyName=document.createElement("input");replyName.type="text";replyName.maxLength=32;replyName.placeholder="Name (optional)";
                 const replyInput=document.createElement("textarea");replyInput.maxLength=1000;replyInput.required=true;replyInput.placeholder="Write a reply...";
                 const replySubmit=document.createElement("button");replySubmit.type="submit";replySubmit.className="action comment-submit";replySubmit.textContent="Post reply";
                 const replyStatus=document.createElement("div");replyStatus.className="comment-status";
-                replyForm.append(replyInput,replySubmit,replyStatus);
+                replyForm.append(replyName,replyInput,replySubmit,replyStatus);
                 replyButton.addEventListener("click",()=>replyForm.classList.toggle("hidden"));
                 replyForm.addEventListener("submit",async event=>{
                   event.preventDefault();const text=replyInput.value.trim();if(!text)return;
                   replySubmit.disabled=true;replyStatus.textContent="Posting...";
-                  try{await sendComment(text,row.id);replyInput.value="";replyStatus.textContent="";await loadComments();}
+                  try{await sendComment(text,row.id,replyName.value);replyInput.value="";replyName.value="";replyStatus.textContent="";await loadComments();}
                   catch(error){replyStatus.textContent="Could not post reply. "+error.message.slice(0,120);}
                   finally{replySubmit.disabled=false;}
                 });
