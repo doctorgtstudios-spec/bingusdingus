@@ -76,17 +76,21 @@
     localStorage.setItem(VISITOR_ID_KEY, visitorId);
     let visitorBanState = { checked: false, banned: false };
     const visitorBanPromise = (async () => {
+      const controller = new AbortController();
+      const timeout = setTimeout(() => controller.abort(), 2500);
       try {
         const response = await fetch(SUPABASE_URL + "/rest/v1/rpc/is_visitor_banned", {
           method: "POST",
           headers: { apikey: SUPABASE_ANON_KEY, "Content-Type": "application/json" },
-          body: JSON.stringify({ p_visitor_id: visitorId })
+          body: JSON.stringify({ p_visitor_id: visitorId }),
+          signal: controller.signal
         });
         if (!response.ok) throw new Error("Ban status unavailable");
         visitorBanState.banned = await response.json() === true;
       } catch (error) {
         console.warn("Could not verify visitor ban:", error);
       } finally {
+        clearTimeout(timeout);
         visitorBanState.checked = true;
       }
       return visitorBanState;
@@ -791,13 +795,21 @@
           commentForm.append(nameInput,commentInput,commentSubmit,commentStatus);
           commentsContent.append(commentsList,commentForm);comments.append(commentsToggle,commentsContent);article.append(comments);
           let commentsLoaded=false;
+          let commentsRefreshTimer=null;
           const commentHeaders={apikey:SUPABASE_ANON_KEY};
+          const refreshCommentsLive=()=>{
+            if(!commentsLoaded||commentsContent.classList.contains("hidden"))return;
+            clearTimeout(commentsRefreshTimer);
+            commentsRefreshTimer=setTimeout(()=>loadComments(true),180);
+          };
+          if(!window.bdCommentRefreshers)window.bdCommentRefreshers=new Map();
+          window.bdCommentRefreshers.set(String(announcement.id),refreshCommentsLive);
           async function sendComment(text,parentId=null,authorName=null){
             const response=await fetch(SUPABASE_URL+"/rest/v1/announcement_comments",{method:"POST",headers:{...commentHeaders,"Content-Type":"application/json",Prefer:"return=minimal"},body:JSON.stringify({announcement_id:String(announcement.id),visitor_id:visitorId,author_name:(authorName??nameInput.value).trim().slice(0,32)||"Guest",body:text,parent_comment_id:parentId})});
             if(!response.ok){const detail=await response.text();throw new Error(detail||"Could not post comment");}
           }
-          async function loadComments(){
-            commentsList.innerHTML='<div class="comment-status">Loading comments...</div>';
+          async function loadComments(silent=false){
+            if(!silent)commentsList.innerHTML='<div class="comment-status">Loading comments...</div>';
             try{
               const base=SUPABASE_URL+"/rest/v1/announcement_comments?announcement_id=eq."+encodeURIComponent(announcement.id);
               const [commentsResponse,likesResponse]=await Promise.all([
@@ -1247,6 +1259,15 @@
             if (updatedUrl && normalizeSpotifyTrackUrl(updatedUrl)) {
               renderSpotifyTrack(updatedUrl);
             }
+          }
+        )
+        .on(
+          "postgres_changes",
+          { event: "*", schema: "public", table: "announcement_comments" },
+          (payload) => {
+            const row = payload.new && payload.new.announcement_id ? payload.new : payload.old;
+            const refresh = row && window.bdCommentRefreshers && window.bdCommentRefreshers.get(String(row.announcement_id));
+            if (refresh) refresh();
           }
         )
         .subscribe((status) => {
