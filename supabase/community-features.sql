@@ -22,9 +22,16 @@ ALTER TABLE public.site_poll_votes ENABLE ROW LEVEL SECURITY;
 REVOKE ALL ON public.site_poll_votes FROM anon, authenticated;
 GRANT SELECT ON public.site_polls TO anon, authenticated;
 GRANT INSERT, UPDATE, DELETE ON public.site_polls TO authenticated;
+GRANT USAGE ON SCHEMA public TO anon, authenticated;
+GRANT SELECT ON public.site_polls TO anon, authenticated;
 DROP POLICY IF EXISTS "Public read active polls" ON public.site_polls;
-CREATE POLICY "Public read active polls" ON public.site_polls FOR SELECT TO anon,authenticated
-USING (is_active OR EXISTS (SELECT 1 FROM public.admin_users a WHERE a.user_id=auth.uid()));
+DROP POLICY IF EXISTS "Authenticated read polls" ON public.site_polls;
+-- Keep the anonymous read policy simple: visitors only need active polls.
+CREATE POLICY "Public read active polls" ON public.site_polls FOR SELECT TO anon
+USING (is_active = TRUE);
+-- Authenticated users can read active polls; admins can also see closed polls.
+CREATE POLICY "Authenticated read polls" ON public.site_polls FOR SELECT TO authenticated
+USING (is_active = TRUE OR EXISTS (SELECT 1 FROM public.admin_users a WHERE a.user_id=auth.uid()));
 DROP POLICY IF EXISTS "Admins manage polls" ON public.site_polls;
 CREATE POLICY "Admins manage polls" ON public.site_polls FOR ALL TO authenticated
 USING (EXISTS (SELECT 1 FROM public.admin_users a WHERE a.user_id=auth.uid()))
