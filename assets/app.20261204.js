@@ -783,6 +783,7 @@
           const commentsContent=document.createElement("div");commentsContent.className="comments-content hidden";
           const commentsList=document.createElement("div");commentsList.className="comments-list";
           const commentForm=document.createElement("form");commentForm.className="comment-form visitor-interaction";
+          if(visitorBanState.banned)commentForm.classList.add("hidden");
           const nameInput=document.createElement("input");nameInput.type="text";nameInput.maxLength=32;nameInput.placeholder="Name (optional)";
           const commentInput=document.createElement("textarea");commentInput.maxLength=1000;commentInput.required=true;commentInput.placeholder="Write a comment...";
           const commentSubmit=document.createElement("button");commentSubmit.type="submit";commentSubmit.className="action comment-submit";commentSubmit.textContent="Post comment";
@@ -882,6 +883,10 @@
               }
               (children.get("root")||[]).forEach(row=>commentsList.append(renderComment(row)));
               if(!rows.length)commentsList.innerHTML='<div class="comment-status">No comments yet.</div>';
+              if(visitorBanState.banned){
+                commentForm.classList.add("hidden");
+                const notice=document.createElement("div");notice.className="comment-status visitor-ban-notice";notice.textContent="You are banned from interacting with this website.";commentsContent.append(notice);
+              }
               commentsLoaded=true;commentsToggle.textContent="Comments ("+rows.length+")";
             }catch(error){commentsList.innerHTML='<div class="comment-status">Could not load comments. Check the comments and likes SQL setup.</div>';console.warn(error);}
           }
