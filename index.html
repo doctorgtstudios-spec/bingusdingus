@@ -121,6 +121,8 @@
         button.setAttribute("aria-selected", String(active));
         panel.hidden = !active;
       });
+      if (id === 'polls' && typeof window.bdLoadPublicPolls === 'function') window.bdLoadPublicPolls();
+      if (id === 'stuff' && typeof window.bdLoadStuffFiles === 'function') window.bdLoadStuffFiles();
     };
   </script>
   <div class="content-tabs" role="tablist" aria-label="Community content">
