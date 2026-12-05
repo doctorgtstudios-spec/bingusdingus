@@ -977,29 +977,17 @@ button,.action,a,[role="button"],input,select,textarea,summary{pointer-events:au
 
 
 
-/* Simple Stuff file cards */
-.stuff-file-card{
-  min-width:0;min-height:0;padding:14px;
-  border:1px solid rgba(255,255,255,.12);
-  border-radius:10px;background:rgba(24,24,24,.82);
-  box-shadow:none;display:flex;flex-direction:column;
-}
-.stuff-file-card:before,.stuff-file-card:after{display:none}
-.stuff-file-card:hover{transform:none;border-color:rgba(255,255,255,.22);box-shadow:none}
-.stuff-file-title-wrap{display:flex;align-items:center;gap:10px;min-width:0}
-.stuff-file-title-wrap h3{min-width:0;overflow-wrap:anywhere;line-height:1.35}
-.stuff-file-icon{
-  flex:none;width:38px;height:38px;display:grid;place-items:center;
-  padding:4px;border:1px solid rgba(255,255,255,.12);border-radius:7px;
-  background:rgba(255,255,255,.045);color:#ccc;
-  font-size:9px;font-weight:700;letter-spacing:0;
-  box-shadow:none;
-}
-.stuff-category-badge{border:0;border-radius:5px;background:rgba(255,255,255,.07);white-space:nowrap}
-.stuff-file-description{line-height:1.45}
-.stuff-file-meta{margin-top:auto;padding-top:12px;border-top:1px solid rgba(255,255,255,.08)}
+
+/* Plain framed file cards */
+.stuff-file-card{min-width:0;padding:14px;border:1px solid rgba(255,255,255,.13);border-radius:8px;background:rgba(255,255,255,.025);box-shadow:none}
+.stuff-file-card:before,.stuff-file-card:after{display:none!important}
+.stuff-file-card:hover{transform:none;box-shadow:none;border-color:rgba(255,255,255,.2)}
+.stuff-file-top{display:flex;align-items:flex-start;justify-content:space-between;gap:10px}
+.stuff-file-top h3{margin:0;min-width:0;font-size:15px;font-weight:600;overflow-wrap:anywhere}
+.stuff-category-badge{padding:3px 7px;border:1px solid rgba(255,255,255,.12);border-radius:4px;background:transparent;color:#aaa;font-size:10px}
+.stuff-file-description{margin:9px 0;color:#aaa;font-size:13px;line-height:1.4}
+.stuff-file-meta{display:flex;flex-wrap:wrap;gap:6px 12px;margin:12px 0;color:#888;font-size:11px}
 .stuff-file-name{max-width:100%;overflow-wrap:anywhere}
-.stuff-file-actions{padding-top:2px}
-.stuff-file-actions .stuff-download{background:transparent;border:1px solid rgba(255,255,255,.16);box-shadow:none}
-@media(hover:none){.stuff-file-card:hover{transform:none}}
-@media(max-width:600px){.stuff-file-card{min-height:0;padding:13px}.stuff-file-meta{gap:7px 10px}}
+.stuff-file-actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+.stuff-file-actions .stuff-download{min-width:0;padding:7px 12px;background:transparent;border:1px solid rgba(255,255,255,.16);box-shadow:none}
+@media(max-width:600px){.stuff-file-card{padding:12px}.stuff-file-top{flex-wrap:wrap}}
