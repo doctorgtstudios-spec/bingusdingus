@@ -1604,18 +1604,21 @@
       if(!rows.length){const empty=document.createElement("div");empty.className="empty";empty.textContent="No files in this category yet.";stuffFilesEl.append(empty);return;}
       rows.forEach(row=>{
         const card=document.createElement("article");card.className="stuff-file-card";
+        const ext=(String(row.file_name||"FILE").split(".").pop()||"FILE").toUpperCase().slice(0,6);
+        const icon=document.createElement("div");icon.className="stuff-file-icon";icon.setAttribute("aria-hidden","true");icon.textContent=ext;
         const top=document.createElement("div");top.className="stuff-file-top";
-        const title=document.createElement("h3");title.textContent=row.title;
+        const titleWrap=document.createElement("div");titleWrap.className="stuff-file-title-wrap";titleWrap.append(icon);
+        const title=document.createElement("h3");title.textContent=row.title;titleWrap.append(title);
         const badge=document.createElement("span");badge.className="stuff-category-badge";badge.textContent=row.category;
-        top.append(title,badge);card.append(top);
+        top.append(titleWrap,badge);card.append(top);
         if(row.description){const desc=document.createElement("p");desc.className="stuff-file-description";desc.textContent=row.description;card.append(desc);}
         const meta=document.createElement("div");meta.className="stuff-file-meta";
-        const name=document.createElement("span");name.textContent=row.file_name;
+        const name=document.createElement("span");name.className="stuff-file-name";name.textContent=row.file_name;
         const size=document.createElement("span");size.textContent=formatStuffSize(row.file_size);
         const date=document.createElement("span");date.textContent=new Date(row.created_at).toLocaleDateString();
         meta.append(name,size,date);card.append(meta);
         const actions=document.createElement("div");actions.className="stuff-file-actions";
-        const link=document.createElement("a");link.className="action";link.href=row.public_url;link.target="_blank";link.rel="noopener noreferrer";link.download=row.file_name;link.textContent="Download";actions.append(link);
+        const link=document.createElement("a");link.className="action stuff-download";link.href=row.public_url;link.target="_blank";link.rel="noopener noreferrer";link.download=row.file_name;link.textContent="Download";actions.append(link);
         if(isSiteAdmin){
           const del=document.createElement("button");del.className="action danger";del.type="button";del.textContent="Delete";
           del.addEventListener("click",()=>deleteStuffFile(row,del));actions.append(del);
@@ -1623,7 +1626,7 @@
         card.append(actions);stuffFilesEl.append(card);
       });
     }
-    async function loadStuffFiles(force=false){
+        async function loadStuffFiles(force=false){
       if(stuffLoading||(!force&&stuffLoaded))return;
       stuffLoading=true;stuffFilesEl.innerHTML='<div class="empty">Loading files...</div>';
       try{
