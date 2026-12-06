@@ -700,7 +700,11 @@
     let activeBouncingCatsId=null;
     let bouncingCatsLayer=null;
     let bouncingCatsFrame=null;
+    let bouncingCatsExpiryTimer=null;
+    let activeBouncingCatsExpiresAt=null;
     function clearBouncingCats(){
+      if(bouncingCatsExpiryTimer)clearTimeout(bouncingCatsExpiryTimer);
+      bouncingCatsExpiryTimer=null;
       if(bouncingCatsFrame)cancelAnimationFrame(bouncingCatsFrame);
       bouncingCatsFrame=null;
       if(bouncingCatsLayer){if(bouncingCatsLayer._resizeHandler)window.removeEventListener("resize",bouncingCatsLayer._resizeHandler);bouncingCatsLayer.remove();}
@@ -710,7 +714,16 @@
       let event={events:[]};
       try{event=typeof raw==="string"?JSON.parse(raw):raw||event;}catch(e){}
       const rawModes=Array.isArray(event?.events)?event.events:(event?.mode&&event.mode!=="off"?[event.mode]:[]);
-      const modes=rawModes.map(mode=>mode==="tornado"?"bouncing-cats":mode);
+      let modes=rawModes.map(mode=>mode==="tornado"?"bouncing-cats":mode);
+      activeBouncingCatsExpiresAt=Number(event?.expiresAt)||null;
+      if(modes.includes("bouncing-cats")&&activeBouncingCatsExpiresAt){
+        const remaining=activeBouncingCatsExpiresAt-Date.now();
+        if(remaining<=0){modes=modes.filter(mode=>mode!=="bouncing-cats");activeBouncingCatsExpiresAt=null;}
+        else bouncingCatsExpiryTimer=setTimeout(()=>{
+          const remainingModes=[...activeSiteEvents].filter(mode=>mode!=="bouncing-cats");
+          applySiteEvent({...event,events:remainingModes,expiresAt:null});
+        },remaining);
+      }
       activeSiteEvents=new Set(modes.filter(mode=>mode==="rainbow"||mode==="bouncing-cats"));
       const countInput=document.getElementById("bouncingCatsCount");
       if(countInput&&Number.isFinite(Number(event.count)))countInput.value=String(Math.max(1,Math.min(2000,Number(event.count))));
@@ -800,7 +813,10 @@
       }else modes.delete(mode);
       const countInput=document.getElementById("bouncingCatsCount");
       const count=Math.max(1,Math.min(2000,Number.parseInt(countInput?.value,10)||72));
-      const event={events:[...modes],count,id:modes.has("bouncing-cats")?(activeBouncingCatsId||crypto.randomUUID()):null};
+      const expiresAt=modes.has("bouncing-cats")
+        ?(mode==="bouncing-cats"&&enabled?Date.now()+10000:activeBouncingCatsExpiresAt)
+        :null;
+      const event={events:[...modes],count,id:modes.has("bouncing-cats")?(activeBouncingCatsId||crypto.randomUUID()):null,expiresAt};
       const {error}=await supabase.from("site_settings").upsert({setting_key:EVENT_SETTING_KEY,setting_value:JSON.stringify(event),updated_at:new Date().toISOString()},{onConflict:"setting_key"});
       buttonIds.forEach(id=>{const b=document.getElementById(id);if(b)b.disabled=false;});
       const status=document.getElementById("eventStatus");
