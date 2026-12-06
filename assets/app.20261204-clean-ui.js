@@ -725,7 +725,7 @@
         const canvas=document.createElement("canvas");
         canvas.className="bouncing-cat-cubes";
         canvas.dataset.eventId=eventId;
-        canvas.dataset.count=String(count);
+        canvas.dataset.count=String(requestedCount);
         canvas.setAttribute("aria-hidden","true");
         canvas.style.position="fixed";
         canvas.style.inset="0";
