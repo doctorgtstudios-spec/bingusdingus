@@ -726,7 +726,7 @@
       }
       activeSiteEvents=new Set(modes.filter(mode=>mode==="rainbow"||mode==="bouncing-cats"));
       const countInput=document.getElementById("bouncingCatsCount");
-      if(countInput&&Number.isFinite(Number(event.count)))countInput.value=String(Math.max(1,Math.min(2000,Number(event.count))));
+      if(countInput&&Number.isFinite(Number(event.count)))countInput.value=String(Math.max(1,Math.min(99999999,Number(event.count))));
       document.body.classList.toggle("rainbow-event",activeSiteEvents.has("rainbow"));
       document.documentElement.classList.toggle("rainbow-event",activeSiteEvents.has("rainbow"));
       if(activeSiteEvents.has("bouncing-cats")){
@@ -812,7 +812,7 @@
         if(mode==="rainbow")modes.delete("bouncing-cats");
       }else modes.delete(mode);
       const countInput=document.getElementById("bouncingCatsCount");
-      const count=Math.max(1,Math.min(2000,Number.parseInt(countInput?.value,10)||72));
+      const count=Math.max(1,Math.min(99999999,Number.parseInt(countInput?.value,10)||72));
       const expiresAt=modes.has("bouncing-cats")
         ?(mode==="bouncing-cats"&&enabled?Date.now()+10000:activeBouncingCatsExpiresAt)
         :null;
