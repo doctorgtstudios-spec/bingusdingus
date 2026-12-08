@@ -444,6 +444,7 @@
       loadProfileBackgroundIntoAdmin();
       loadAnalytics();
       loadExtraAdminTools();
+      loadAdminSuggestions();
       stuffUploadPanel.classList.remove("hidden");
       stuffLoaded=false;
       if(!document.getElementById("stuffTabPanel").hidden)loadStuffFiles(true);
@@ -1814,6 +1815,65 @@
     }
     window.bdLoadPublicPolls=loadPublicPolls;
     loadPublicPolls();
+    async function loadAdminSuggestions(){
+      const host=document.getElementById("suggestionAdminList");
+      if(!host||!supabase||!isSiteAdmin)return;
+      host.textContent="Loading suggestions...";
+      try{
+        const result=await Promise.race([
+          supabase.from("community_suggestions").select("id,display_name,suggestion,status,created_at").order("created_at",{ascending:false}).limit(100),
+          new Promise((_,reject)=>setTimeout(()=>reject(new Error("Request timed out. Check your connection and Supabase.")),12000))
+        ]);
+        host.replaceChildren();
+        if(result.error)throw result.error;
+        if(!result.data?.length){host.textContent="No suggestions yet.";return;}
+        result.data.forEach(item=>{
+          const row=document.createElement("div");row.className="suggestion-admin-row";
+          const main=document.createElement("div");main.className="suggestion-admin-main";
+          const heading=document.createElement("strong");heading.textContent=item.display_name||"Guest";
+          const date=document.createElement("small");date.textContent=item.created_at?new Date(item.created_at).toLocaleString():"";
+          const body=document.createElement("p");body.textContent=item.suggestion||"";
+          main.append(heading,date,body);
+          const controls=document.createElement("div");controls.className="suggestion-admin-controls";
+          const state=document.createElement("select");
+          [["new","New"],["reviewed","Reviewed"],["accepted","Accepted"],["declined","Declined"]].forEach(([value,label])=>state.add(new Option(label,value)));
+          state.value=item.status||"new";
+          state.addEventListener("change",async()=>{
+            state.disabled=true;
+            const {error}=await supabase.from("community_suggestions").update({status:state.value}).eq("id",item.id);
+            if(error){alert("Could not update suggestion: "+error.message);state.value=item.status||"new";}
+            else item.status=state.value;
+            state.disabled=false;
+          });
+          const remove=document.createElement("button");remove.type="button";remove.className="action danger";remove.textContent="Delete";
+          remove.addEventListener("click",async()=>{
+            if(!confirm("Delete this suggestion?"))return;
+            remove.disabled=true;
+            const {error}=await supabase.from("community_suggestions").delete().eq("id",item.id);
+            if(error){alert("Could not delete suggestion: "+error.message);remove.disabled=false;}
+            else row.remove();
+          });
+          controls.append(state,remove);row.append(main,controls);host.append(row);
+        });
+      }catch(error){host.textContent="Could not load suggestions: "+(error.message||"Unknown error");}
+    }
+
+    document.getElementById("suggestionForm")?.addEventListener("submit",async event=>{
+      event.preventDefault();
+      const status=document.getElementById("suggestionStatus"),button=document.getElementById("sendSuggestionBtn");
+      if(visitorBanState.banned){status.textContent="Your visitor ID is banned from interacting with this website.";return;}
+      const textValue=document.getElementById("suggestionText").value.trim();
+      const name=document.getElementById("suggestionName").value.trim().slice(0,32)||"Guest";
+      if(textValue.length<5||textValue.length>1000){status.textContent="Suggestions must be 5–1000 characters.";return;}
+      button.disabled=true;status.textContent="Sending...";
+      try{
+        const {error}=await supabase.from("community_suggestions").insert({visitor_id:visitorId,display_name:name,suggestion:textValue,status:"new"});
+        if(error)throw error;
+        event.target.reset();status.textContent="Suggestion sent. Thank you!";
+      }catch(error){status.textContent="Could not send suggestion: "+(error.message||"Unknown error");}
+      finally{button.disabled=false;}
+    });
+
     async function loadAdminPolls(){
       if(!supabase||!isSiteAdmin)return;
       const host=document.getElementById("pollAdminList");
