@@ -661,21 +661,31 @@
 
     async function loadAnalytics(){
       if(!supabase)return;
-      const panel=document.getElementById("analyticsPanel");
+      const panel=document.getElementById("activityDashboard")||document.getElementById("analyticsPanel");
+      if(!panel)return;
+      panel.textContent="Loading dashboard...";
       try{
-        const [visits,posts]=await Promise.all([
+        const [visits,posts,views,comments,reports]=await Promise.all([
           supabase.from("page_visits").select("visitor_id,created_at"),
-          supabase.from("announcements").select("id",{count:"exact",head:true})
+          supabase.from("announcements").select("id",{count:"exact",head:true}),
+          supabase.from("announcement_views").select("id",{count:"exact",head:true}),
+          supabase.from("announcement_comments").select("id",{count:"exact",head:true}),
+          supabase.from("announcement_comment_reports").select("id",{count:"exact",head:true})
         ]);
         if(visits.error)throw visits.error;
-        const unique=new Set((visits.data||[]).map(x=>x.visitor_id)).size;
-        const today=(visits.data||[]).filter(x=>new Date(x.created_at)>new Date(Date.now()-86400000)).length;
-        panel.innerHTML="";
-        const [views,comments,reports]=await Promise.all([supabase.from("announcement_views").select("id",{count:"exact",head:true}),supabase.from("announcement_comments").select("id",{count:"exact",head:true}),supabase.from("announcement_comment_reports").select("id",{count:"exact",head:true})]);
-        [["Unique visitors",unique],["Visits (24h)",today],["Announcements",posts.count??"—"],["Announcement views",views.error?"—":views.count??0],["Comments",comments.error?"—":comments.count??0],["Open reports",reports.error?"—":reports.count??0]].forEach(([label,value])=>{const m=document.createElement("div");m.className="metric";m.textContent=label;const n=document.createElement("strong");n.textContent=value;m.append(n);panel.append(m);});
-      }catch(e){panel.textContent="Analytics tables are not configured yet.";}
+        const rows=visits.data||[];
+        const unique=new Set(rows.map(x=>x.visitor_id)).size;
+        const today=rows.filter(x=>new Date(x.created_at)>new Date(Date.now()-86400000)).length;
+        panel.replaceChildren();
+        [["Unique visitors",unique],["Visits (24h)",today],["Announcements",posts.error?"—":posts.count??0],["Announcement views",views.error?"—":views.count??0],["Comments",comments.error?"—":comments.count??0],["Open reports",reports.error?"—":reports.count??0]].forEach(([label,value])=>{
+          const m=document.createElement("div");m.className="metric";m.textContent=label;
+          const n=document.createElement("strong");n.textContent=value;m.append(n);panel.append(m);
+        });
+      }catch(e){
+        panel.textContent="Could not load dashboard: "+(e.message||"Check Supabase permissions and connection.");
+        console.warn("Could not load activity dashboard:",e);
+      }
     }
-
 
     function renderAnnouncementText(value){
       const escaped=String(value).replace(/[&<>"]/g,ch=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[ch]));
