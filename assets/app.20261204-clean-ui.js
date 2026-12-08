@@ -660,18 +660,20 @@
     });
 
     async function loadAnalytics(){
-      if(!supabase)return;
       const panel=document.getElementById("activityDashboard")||document.getElementById("analyticsPanel");
       if(!panel)return;
+      if(!supabase){panel.textContent="Dashboard unavailable: admin connection is not ready.";return;}
       panel.textContent="Loading dashboard...";
+      const timeout=new Promise((_,reject)=>setTimeout(()=>reject(new Error("Supabase request timed out after 15 seconds. Check the Supabase project and network connection.")),15000));
       try{
-        const [visits,posts,views,comments,reports]=await Promise.all([
+        const results=await Promise.race([Promise.all([
           supabase.from("page_visits").select("visitor_id,created_at"),
           supabase.from("announcements").select("id",{count:"exact",head:true}),
           supabase.from("announcement_views").select("id",{count:"exact",head:true}),
           supabase.from("announcement_comments").select("id",{count:"exact",head:true}),
           supabase.from("announcement_comment_reports").select("id",{count:"exact",head:true})
-        ]);
+        ]),timeout]);
+        const [visits,posts,views,comments,reports]=results;
         if(visits.error)throw visits.error;
         const rows=visits.data||[];
         const unique=new Set(rows.map(x=>x.visitor_id)).size;
@@ -682,8 +684,8 @@
           const n=document.createElement("strong");n.textContent=value;m.append(n);panel.append(m);
         });
       }catch(e){
-        panel.textContent="Could not load dashboard: "+(e.message||"Check Supabase permissions and connection.");
-        console.warn("Could not load activity dashboard:",e);
+        panel.textContent="Dashboard error: "+(e.message||"Unknown error");
+        console.warn("Activity dashboard failed:",e);
       }
     }
 
