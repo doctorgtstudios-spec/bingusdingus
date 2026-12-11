@@ -106,91 +106,138 @@
     let allAnnouncements = [];
     let searchQuery = "";
     let selectedCategory = "";
-    const DEFAULT_SPOTIFY_TRACK = "https://open.spotify.com/track/4xJ0lzdFBB8LV7VZUYTqoZ";
-    let currentSpotifyTrack = null;
-
-    function normalizeSpotifyTrackUrl(value) {
-      try {
-        const url = new URL(value.trim());
-        if (url.hostname !== "open.spotify.com" || !/^\/track\/[A-Za-z0-9]+\/?$/.test(url.pathname)) return null;
-        return "https://open.spotify.com" + url.pathname.replace(/\/$/, "");
-      } catch { return null; }
+    let currentAudioUrl = "";
+    const audioEl = document.getElementById("siteAudio");
+    const audioCard = document.getElementById("musicCard");
+    const audioPlayBtn = document.getElementById("audioPlayBtn");
+    const audioProgress = document.getElementById("audioProgress");
+    const audioCurrentTime = document.getElementById("audioCurrentTime");
+    const audioDuration = document.getElementById("audioDuration");
+    const musicTitle = document.getElementById("musicTitle");
+    const musicArtist = document.getElementById("musicArtist");
+    const musicAdminStatus = document.getElementById("musicAdminStatus");
+    function formatAudioTime(seconds){
+      if(!Number.isFinite(seconds)||seconds<0)return "0:00";
+      const mins=Math.floor(seconds/60),secs=Math.floor(seconds%60);
+      return mins+":"+String(secs).padStart(2,"0");
     }
-
-    async function renderSpotifyTrack(trackUrl) {
-      const normalized = normalizeSpotifyTrackUrl(trackUrl);
-      const card = document.getElementById("musicCard");
-      const frame = document.getElementById("spotifyPlayer");
-      if (!normalized) {
-        currentSpotifyTrack = null;
-        card.classList.add("hidden");
-        frame.classList.add("hidden");
-        frame.removeAttribute("src");
+    function updateAudioPlayState(){
+      const playing=!audioEl.paused&&!audioEl.ended;
+      audioPlayBtn.classList.toggle("is-playing",playing);
+      audioPlayBtn.setAttribute("aria-label",playing?"Pause audio":"Play audio");
+      audioCard.classList.toggle("is-playing",playing);
+    }
+    function renderAudioFile(url,name){
+      if(!url||!/^https:\/\//i.test(url)){
+        currentAudioUrl="";
+        audioEl.pause();audioEl.removeAttribute("src");audioEl.load();
+        audioCard.classList.add("hidden");
         return;
       }
-      if (normalized === currentSpotifyTrack) return;
-      currentSpotifyTrack = normalized;
-      frame.src = normalized.replace("open.spotify.com/track/", "open.spotify.com/embed/track/") + "?utm_source=generator&theme=0&autoplay=1";
-      frame.classList.remove("hidden");
-      card.classList.remove("hidden");
-      document.getElementById("musicTitle").textContent = "Loading track...";
-      document.getElementById("musicArtist").textContent = "Spotify";
-      document.getElementById("musicOpen").href = normalized;
-      try {
-        const response = await fetch("https://open.spotify.com/oembed?url=" + encodeURIComponent(normalized));
-        if (!response.ok) throw new Error("Track details unavailable");
-        const data = await response.json();
-        document.getElementById("musicTitle").textContent = data.title || "Spotify track";
-        document.getElementById("musicArtist").textContent = data.author_name || "Spotify";
-        const cover = document.getElementById("musicCover");
-        if (data.thumbnail_url) cover.src = data.thumbnail_url;
-      } catch (error) {
-        document.getElementById("musicTitle").textContent = "Listen on Spotify";
-        document.getElementById("musicArtist").textContent = "Track details could not be loaded";
-      }
+      if(url===currentAudioUrl)return;
+      currentAudioUrl=url;
+      audioEl.pause();audioEl.src=url;audioEl.load();
+      musicTitle.textContent=(name||"Now playing").replace(/\.[^.]+$/,"");
+      musicArtist.textContent="Bingus Dingus";
+      audioCard.classList.remove("hidden");
+      audioProgress.value="0";audioCurrentTime.textContent="0:00";audioDuration.textContent="0:00";
+      updateAudioPlayState();
     }
-
-    async function loadMusicSettings() {
-      try {
-        const response = await fetch(SUPABASE_URL + "/rest/v1/site_settings?setting_key=eq.spotify_track_url&select=setting_value&limit=1", {
-          headers: { apikey: SUPABASE_ANON_KEY, Accept: "application/json" }, cache: "no-store"
+    async function loadMusicSettings(){
+      try{
+        const response=await fetch(SUPABASE_URL+"/rest/v1/site_settings?setting_key=in.(music_audio_url,music_audio_name)&select=setting_key,setting_value",{
+          headers:{apikey:SUPABASE_ANON_KEY,Accept:"application/json"},cache:"no-store"
         });
-        if (!response.ok) throw new Error("Music settings table is not ready");
-        const rows = await response.json();
-        renderSpotifyTrack(rows[0] && rows[0].setting_value || DEFAULT_SPOTIFY_TRACK);
-      } catch (error) {
-        console.warn("Could not load saved music settings:", error);
-        renderSpotifyTrack(DEFAULT_SPOTIFY_TRACK);
-      }
+        if(!response.ok)throw new Error("Audio settings unavailable");
+        const rows=await response.json(),settings=Object.fromEntries(rows.map(row=>[row.setting_key,row.setting_value]));
+        renderAudioFile(settings.music_audio_url,settings.music_audio_name);
+      }catch(error){console.warn("Could not load site audio:",error);}
     }
-
-    async function loadMusicSettingsIntoAdmin() {
-      if (!supabase) return;
-      try {
-        const { data, error } = await supabase.from("site_settings").select("setting_value").eq("setting_key", "spotify_track_url").maybeSingle();
-        if (error) throw error;
-        document.getElementById("spotifyTrackUrl").value = data && data.setting_value || DEFAULT_SPOTIFY_TRACK;
-      } catch (error) {
-        console.warn("Could not load music settings:", error);
-      }
+    async function loadMusicSettingsIntoAdmin(){
+      if(!supabase)return;
+      try{
+        const {data,error}=await supabase.from("site_settings").select("setting_key,setting_value").in("setting_key",["music_audio_url","music_audio_name"]);
+        if(error)throw error;
+        const settings=Object.fromEntries((data||[]).map(row=>[row.setting_key,row.setting_value]));
+        if(musicAdminStatus)musicAdminStatus.textContent=settings.music_audio_name?"Current audio: "+settings.music_audio_name:"No audio uploaded.";
+      }catch(error){console.warn("Could not load admin audio settings:",error);}
     }
-
-    document.getElementById("saveMusicBtn").addEventListener("click", async () => {
-      const trackUrl = normalizeSpotifyTrackUrl(document.getElementById("spotifyTrackUrl").value);
-      const status = null;
-      if (!trackUrl) { console.warn("Enter a valid Spotify track link."); return; }
-      if (!supabase) { console.warn("Admin service is not ready."); return; }
-      const button = document.getElementById("saveMusicBtn");
-      button.disabled = true;
-
-      const { error } = await supabase.from("site_settings").upsert({
-        setting_key: "spotify_track_url", setting_value: trackUrl, updated_at: new Date().toISOString()
-      }, { onConflict: "setting_key" });
-      button.disabled = false;
-      if (error) { console.warn("Could not save music:", error); return; }
-      await renderSpotifyTrack(trackUrl);
+    audioPlayBtn.addEventListener("click",async()=>{
+      if(!audioEl.src)return;
+      try{if(audioEl.paused)await audioEl.play();else audioEl.pause();}
+      catch(error){console.warn("Audio playback was blocked:",error);}
+      updateAudioPlayState();
     });
-
+    audioEl.addEventListener("play",updateAudioPlayState);
+    audioEl.addEventListener("pause",updateAudioPlayState);
+    audioEl.addEventListener("ended",updateAudioPlayState);
+    audioEl.addEventListener("loadedmetadata",()=>{
+      audioDuration.textContent=formatAudioTime(audioEl.duration);
+      audioProgress.value="0";
+    });
+    audioEl.addEventListener("timeupdate",()=>{
+      audioCurrentTime.textContent=formatAudioTime(audioEl.currentTime);
+      if(Number.isFinite(audioEl.duration)&&audioEl.duration>0&&!audioProgress.matches(":active"))
+        audioProgress.value=String(Math.round(audioEl.currentTime/audioEl.duration*1000));
+    });
+    audioProgress.addEventListener("input",()=>{
+      if(Number.isFinite(audioEl.duration)&&audioEl.duration>0)
+        audioEl.currentTime=audioEl.duration*(Number(audioProgress.value)/1000);
+    });
+    // The entry-screen click is a real user gesture, allowing audible playback
+    // on browsers that block autoplay before interaction.
+    document.getElementById("bdEnterGate")?.addEventListener("click",()=>{
+      if(audioEl.src)audioEl.play().catch(error=>console.info("Browser did not allow audio autoplay:",error));
+    },{once:true});
+    document.getElementById("saveMusicBtn").addEventListener("click",async()=>{
+      const file=document.getElementById("siteAudioFile").files[0];
+      const button=document.getElementById("saveMusicBtn");
+      if(!file){if(musicAdminStatus)musicAdminStatus.textContent="Choose an MP3, OGG, or WAV file first.";return;}
+      const extension=(file.name.split(".").pop()||"").toLowerCase();
+      const allowed=["mp3","ogg","wav"];
+      if(!allowed.includes(extension)){if(musicAdminStatus)musicAdminStatus.textContent="Only MP3, OGG, and WAV files are supported.";return;}
+      if(file.size>50*1024*1024){if(musicAdminStatus)musicAdminStatus.textContent="Audio files must be 50 MB or smaller.";return;}
+      button.disabled=true;
+      if(musicAdminStatus)musicAdminStatus.textContent="Uploading audio...";
+      try{
+        const client=await initializeAdminSdk();
+        if(!client)throw new Error("Admin connection is unavailable.");
+        const path="site-audio/"+Date.now()+"-"+file.name.replace(/[^a-zA-Z0-9._-]/g,"_");
+        const contentType=extension==="mp3"?"audio/mpeg":extension==="ogg"?"audio/ogg":"audio/wav";
+        const {error:uploadError}=await client.storage.from("announcements").upload(path,file,{upsert:false,contentType});
+        if(uploadError)throw uploadError;
+        const url=client.storage.from("announcements").getPublicUrl(path).data.publicUrl;
+        const {error:saveError}=await client.from("site_settings").upsert([
+          {setting_key:"music_audio_url",setting_value:url,updated_at:new Date().toISOString()},
+          {setting_key:"music_audio_name",setting_value:file.name,updated_at:new Date().toISOString()}
+        ],{onConflict:"setting_key"});
+        if(saveError)throw saveError;
+        renderAudioFile(url,file.name);
+        document.getElementById("siteAudioFile").value="";
+        if(musicAdminStatus)musicAdminStatus.textContent="Audio uploaded and saved.";
+      }catch(error){
+        console.error("Could not upload site audio:",error);
+        if(musicAdminStatus)musicAdminStatus.textContent="Upload failed: "+(error.message||"check storage permissions and try again.");
+      }finally{button.disabled=false;}
+    });
+    document.getElementById("removeMusicBtn").addEventListener("click",async()=>{
+      const button=document.getElementById("removeMusicBtn");
+      button.disabled=true;
+      if(musicAdminStatus)musicAdminStatus.textContent="Removing audio...";
+      try{
+        const client=await initializeAdminSdk();
+        if(!client)throw new Error("Admin connection is unavailable.");
+        const {error}=await client.from("site_settings").upsert([
+          {setting_key:"music_audio_url",setting_value:"",updated_at:new Date().toISOString()},
+          {setting_key:"music_audio_name",setting_value:"",updated_at:new Date().toISOString()}
+        ],{onConflict:"setting_key"});
+        if(error)throw error;
+        renderAudioFile("","");
+        if(musicAdminStatus)musicAdminStatus.textContent="Site audio removed.";
+      }catch(error){if(musicAdminStatus)musicAdminStatus.textContent="Could not remove audio: "+(error.message||"check admin permissions.");}
+      finally{button.disabled=false;}
+    });
+    loadMusicSettings();
     let activityStartedAt = null;
     let activityTimer = null;
     function updateActivityElapsed(){
