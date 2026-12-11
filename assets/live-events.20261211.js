@@ -362,7 +362,8 @@
           if(attempt!==presenceAttempt)return;
           refreshBoss();
           if(data?.id!==playerId)animateBossHit();
-          setMessage(cleanName(data?.name||"Someone")+" hit the Catcube boss!");
+          const amount=clamp(Number(data?.damage)||0,0,20);
+          setMessage(amount>0?cleanName(data?.name||"Someone")+" dealt -"+amount+" HP!":cleanName(data?.name||"Someone")+" hit the Catcube boss!");
         });
         await client.connect();
         if(attempt!==presenceAttempt){client.dispose();return;}
@@ -418,10 +419,13 @@
           const text=document.getElementById("bdBossHealthText"),fill=document.getElementById("bdBossHealthFill");
           if(text)text.textContent=boss.hp.toLocaleString()+" / "+boss.max_hp.toLocaleString()+" HP";
           if(fill)fill.style.width=clamp(boss.hp/boss.max_hp*100,0,100)+"%";
-          setMessage(boss.hp<=0?"Catcube boss defeated!":"Shared hit — everyone sees it.");
+          const damage=clamp(Number(boss.damage)||0,0,20);
+          setMessage(boss.hp<=0?"Catcube boss defeated!":damage>0?"You dealt -"+damage+" HP!":"The boss is already defeated.");
+          animateBossHit();
+          try{presenceChannel?.sendEvent(2,{id:playerId,name:cleanName(playerName),hp:boss?.hp,damage,at:Date.now()});}catch(_){}
+          return;
         }
         animateBossHit();
-        try{presenceChannel?.sendEvent(2,{id:playerId,name:cleanName(playerName),hp:boss?.hp,at:Date.now()});}catch(_){}
       }catch(error){setMessage(error.message||"Could not hit the boss.");}
       finally{hitBusy=false;}
     }
