@@ -269,9 +269,11 @@
     async function connectPresence(){
       const list=document.getElementById("bdBossPlayers");
       try{
-        // Use the same CDN build as the site's existing Supabase client.
-        const mod=await import("https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm");
-        if(typeof mod.createClient!=="function")throw new Error("Supabase Realtime client could not be loaded.");
+        // Try two ESM CDNs so a single blocked CDN does not disable multiplayer.
+        let mod,cdnError;
+        try{mod=await import("https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm");}
+        catch(error){cdnError=error;try{mod=await import("https://esm.sh/@supabase/supabase-js@2");}catch(second){throw new Error("Could not load Supabase client from either CDN: "+(second?.message||cdnError?.message||"network error"));}}
+        if(typeof mod.createClient!=="function")throw new Error("Supabase client loaded without createClient.");
         presenceClient=mod.createClient(API,KEY,{
           auth:{persistSession:false,autoRefreshToken:false,detectSessionInUrl:false},
           realtime:{params:{eventsPerSecond:10}}
@@ -327,7 +329,13 @@
           });
       }catch(error){
         console.warn("[Bingus Dingus] Boss presence unavailable:",error);
-        if(list)list.textContent="Live player connection unavailable";
+        if(list)list.textContent="Live player connection unavailable: "+(error?.message||String(error));
+        if(!presenceRetryTimer){
+          presenceRetryTimer=setTimeout(()=>{
+            presenceRetryTimer=0;
+            if(bossHud?.isConnected)connectPresence();
+          },6000);
+        }
       }
     }
     const restoreUi=()=>{restoreDamage.forEach(fn=>fn());restoreDamage=[];damageTimers.forEach(clearTimeout);damageTimers=[];};
