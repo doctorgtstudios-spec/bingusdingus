@@ -507,7 +507,8 @@
     const adminTabLoaded=new Set();
     function loadAdminTab(tab){
       if(!isSiteAdmin||!tab)return;
-      if(tab==="events"){if(!adminTabLoaded.has(tab)){adminTabLoaded.add(tab);setupPhotonAppIdSetting();loadPhotonAppIdSetting();}}\n      else if(tab==="website"){
+      if(tab==="events"){if(!adminTabLoaded.has(tab)){adminTabLoaded.add(tab);setupPhotonAppIdSetting();loadPhotonAppIdSetting();}}
+      else if(tab==="website"){
         if(adminTabLoaded.has(tab))return;adminTabLoaded.add(tab);
         loadMusicSettingsIntoAdmin();loadSocialLinksIntoAdmin();loadProfileBackgroundIntoAdmin();loadAnalytics();
         const statusInput=document.getElementById("statusMessage");
