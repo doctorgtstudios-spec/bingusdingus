@@ -623,7 +623,7 @@
       let tx=0,ty=0,x=0,y=0,raf=0;
       function animate(){
         x+=(tx-x)*.16;y+=(ty-y)*.16;
-        targets.forEach(el=>{el.style.setProperty("--pointer-x",x.toFixed(2)+"px");el.style.setProperty("--pointer-y",y.toFixed(2)+"px");});
+        targets.forEach(el=>{el.style.setProperty("--pointer-x",x.toFixed(2)+"px");el.style.setProperty("--pointer-y",y.toFixed(2)+"px");el.style.setProperty("--pointer-tilt-x",(x/28*6).toFixed(2)+"deg");el.style.setProperty("--pointer-tilt-y",(-y/28*6).toFixed(2)+"deg");});
         if(Math.abs(tx-x)>.08||Math.abs(ty-y)>.08)raf=requestAnimationFrame(animate);else raf=0;
       }
       function move(e){
