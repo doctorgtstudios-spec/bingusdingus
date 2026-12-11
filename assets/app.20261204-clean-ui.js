@@ -107,6 +107,7 @@
     let searchQuery = "";
     let selectedCategory = "";
     let currentAudioUrl = "";
+    let entryWasClicked = false;
     const audioEl = document.getElementById("siteAudio");
     const audioCard = document.getElementById("musicCard");
     const audioPlayBtn = document.getElementById("audioPlayBtn");
@@ -136,7 +137,7 @@
       }
       if(url===currentAudioUrl)return;
       currentAudioUrl=url;
-      audioEl.pause();audioEl.src=url;audioEl.load();
+      audioEl.pause();audioEl.src=url;audioEl.loop=true;audioEl.load();
       musicTitle.textContent=(name||"Now playing").replace(/\.[^.]+$/,"");
       musicArtist.textContent="Bingus Dingus";
       audioCard.classList.remove("hidden");
@@ -152,6 +153,7 @@
         if(!response.ok)throw new Error("Audio settings unavailable");
         const rows=await response.json(),settings=Object.fromEntries(rows.map(row=>[row.setting_key,row.setting_value]));
         renderAudioFile(settings.music_audio_url,settings.music_audio_name);
+        if(entryWasClicked&&settings.music_audio_url)audioEl.play().catch(error=>console.info("Audio autoplay needs a tap:",error));
       }catch(error){console.warn("Could not load site audio:",error);}
     }
     async function loadMusicSettingsIntoAdmin(){
@@ -188,6 +190,7 @@
     // The entry-screen click is a real user gesture, allowing audible playback
     // on browsers that block autoplay before interaction.
     document.getElementById("bdEnterGate")?.addEventListener("click",()=>{
+      entryWasClicked=true;
       if(audioEl.src)audioEl.play().catch(error=>console.info("Browser did not allow audio autoplay:",error));
     },{once:true});
     document.getElementById("saveMusicBtn").addEventListener("click",async()=>{
