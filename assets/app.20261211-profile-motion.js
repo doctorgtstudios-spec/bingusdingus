@@ -1023,8 +1023,18 @@
     document.getElementById("stopRainbowEvent").addEventListener("click",()=>setSiteEvent("rainbow",false));
     const catSpeedInput=document.getElementById("bouncingCatsSpeed");
     const catSpeedValue=document.getElementById("bouncingCatsSpeedValue");
+    let catSpeedSaveTimer=0;
     catSpeedInput?.addEventListener("input",()=>{
-      if(catSpeedValue)catSpeedValue.textContent=Number(catSpeedInput.value).toFixed(1)+"×";
+      const speed=Math.max(0.1,Math.min(5,Number(catSpeedInput.value)||1));
+      if(catSpeedValue)catSpeedValue.textContent=speed.toFixed(1)+"×";
+      if(bouncingCatsLayer) bouncingCatsLayer.dataset.speed=String(speed);
+      if(!activeSiteEvents.has("bouncing-cats")||!isSiteAdmin||!supabase)return;
+      clearTimeout(catSpeedSaveTimer);
+      catSpeedSaveTimer=setTimeout(async()=>{
+        const event={events:[...activeSiteEvents],count:Math.max(1,Math.min(10000,Number.parseInt(document.getElementById("bouncingCatsCount")?.value,10)||72)),speed,id:activeBouncingCatsId,expiresAt:activeBouncingCatsExpiresAt};
+        const {error}=await supabase.from("site_settings").upsert({setting_key:EVENT_SETTING_KEY,setting_value:JSON.stringify(event),updated_at:new Date().toISOString()},{onConflict:"setting_key"});
+        if(error)console.warn("Could not save cat cube speed:",error);
+      },300);
     });
     document.getElementById("startBouncingCatsEvent").addEventListener("click",()=>{const requested=Math.max(1,Number.parseInt(document.getElementById("bouncingCatsCount")?.value,10)||72);if(requested>2000&&!confirm(`You are about to show ${requested.toLocaleString()} cat cubes. This may significantly slow down browsers. Continue?`))return;setSiteEvent("bouncing-cats",true);});
     document.getElementById("stopBouncingCatsEvent").addEventListener("click",()=>setSiteEvent("bouncing-cats",false));
