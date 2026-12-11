@@ -240,14 +240,26 @@
     bossHud=document.createElement("section");bossHud.id="communityBossHud";bossHud.setAttribute("aria-label","Community boss event");
     bossHud.innerHTML='<div class="bd-boss-top"><strong>Community boss</strong><span id="bdBossHealthText">Loading health...</span></div><div class="bd-boss-health"><span id="bdBossHealthFill"></span></div><div class="bd-player-health"><span>Player HP</span><strong id="bdPlayerHp">100 / 100</strong><i><b id="bdPlayerHpFill"></b></i></div><div class="bd-boss-arena"><img id="bdBossCat" src="/cat-icon.svg" alt="Moving boss cat"><span id="bdBossMessage" role="status">Click the cat to damage it. Dodge the attacks.</span></div>';
     document.body.append(bossHud);
-    const cat=document.getElementById("bdBossCat");let x=40,y=110,vx=2.2,vy=1.7,last=0,frame=0,shot=0,hp=100,shots=[];
-    cat.addEventListener("click",()=>{const n=Math.min(9,Number(cat.dataset.hits||0)+1);cat.dataset.hits=String(n);cat.style.setProperty("--shatter",n);cat.classList.add("bd-cat-hit");setTimeout(()=>cat.classList.remove("bd-cat-hit"),220);damageBoss();});
+    const cat=document.getElementById("bdBossCat");let x=40,y=110,vx=2.2,vy=1.7,last=0,frame=0,shot=0,hp=100,shots=[],damageTimers=[],restoreDamage=[];
+    const restoreUi=()=>{restoreDamage.forEach(fn=>fn());restoreDamage=[];damageTimers.forEach(clearTimeout);damageTimers=[];};
+    const damageUi=()=>{
+      const pool=[...document.querySelectorAll("button,a,h1,h2,h3,p,img,.discord-card,.post,.poll-card")].filter(el=>!el.closest("#communityBossHud,#gravityControl,#maintenanceGate,#bdEnterGate")&&!el.closest(".audio-player")&&el.getBoundingClientRect().width>12&&getComputedStyle(el).visibility!=="hidden");
+      if(!pool.length)return;const target=pool[Math.floor(Math.random()*pool.length)],oldStyle=target.getAttribute("style"),oldText=target.childElementCount?null:target.textContent,oldHidden=target.hidden;
+      const kind=Math.floor(Math.random()*4);
+      if(kind===0){target.style.opacity=".12";target.style.filter="blur(2px) grayscale(1)";}
+      else if(kind===1&&oldText){target.textContent=oldText.split("").map(ch=>/[a-z0-9]/i.test(ch)?"#":ch).join("");}
+      else if(kind===2&&target.tagName==="IMG"){target.style.visibility="hidden";}
+      else{target.style.transform=(oldStyle||"")+" translate("+((Math.random()*18)-9)+"px,"+((Math.random()*18)-9)+"px) skew(8deg)";}
+      const timer=setTimeout(()=>{if(target.isConnected){if(oldStyle===null)target.removeAttribute("style");else target.setAttribute("style",oldStyle);if(oldText!==null)target.textContent=oldText;target.hidden=oldHidden;}},2300);
+      damageTimers.push(timer);restoreDamage.push(()=>{clearTimeout(timer);if(target.isConnected){if(oldStyle===null)target.removeAttribute("style");else target.setAttribute("style",oldStyle);if(oldText!==null)target.textContent=oldText;target.hidden=oldHidden;}});
+    };
+    cat.addEventListener("click",()=>{const n=Math.min(9,Number(cat.dataset.hits||0)+1);cat.dataset.hits=String(n);cat.style.setProperty("--shatter",n);cat.classList.add("bd-cat-hit");for(let j=0;j<Math.min(n,5);j++){const bit=document.createElement("i");bit.className="bd-cat-shard";bit.style.setProperty("--sx",(Math.random()*130-65)+"px");bit.style.setProperty("--sy",(Math.random()*130-65)+"px");cat.parentElement.append(bit);setTimeout(()=>bit.remove(),850);}setTimeout(()=>cat.classList.remove("bd-cat-hit"),220);damageBoss();});
     const move=e=>window.__bdBossCursor={x:e.clientX,y:e.clientY};window.addEventListener("pointermove",move,{passive:true});
     const tick=now=>{if(!bossHud?.isConnected)return;frame=requestAnimationFrame(tick);if(document.hidden||now-last<28)return;const d=last?Math.min(2,(now-last)/16.67):1;last=now;x+=vx*d;y+=vy*d;const mx=Math.max(0,innerWidth-70),my=Math.max(80,innerHeight-170);if(x<0||x>mx)vx*=-1;if(y<70||y>my)vy*=-1;cat.style.transform="translate("+clamp(x,0,mx)+"px,"+clamp(y,70,my)+"px)";
-      if(now-shot>2300){const r=cat.getBoundingClientRect(),c=window.__bdBossCursor||{x:innerWidth/2,y:innerHeight/2},dx=c.x-r.left-r.width/2,dy=c.y-r.top-r.height/2,len=Math.hypot(dx,dy)||1,p=document.createElement("span");p.className="bd-boss-projectile";p.textContent=Math.random()<.5?"🔥":"🔪";document.body.append(p);shots.push({el:p,x:r.left+r.width/2,y:r.top+r.height/2,vx:dx/len*5.5,vy:dy/len*5.5});shot=now;}
+      if(now-shot>2300){damageUi();const r=cat.getBoundingClientRect(),c=window.__bdBossCursor||{x:innerWidth/2,y:innerHeight/2},dx=c.x-r.left-r.width/2,dy=c.y-r.top-r.height/2,len=Math.hypot(dx,dy)||1,p=document.createElement("span");p.className="bd-boss-projectile";p.textContent=Math.random()<.5?"🔥":"🔪";document.body.append(p);shots.push({el:p,x:r.left+r.width/2,y:r.top+r.height/2,vx:dx/len*5.5,vy:dy/len*5.5});shot=now;}
       const c=window.__bdBossCursor||{x:-1000,y:-1000};shots=shots.filter(p=>{p.x+=p.vx*d;p.y+=p.vy*d;p.el.style.left=p.x+"px";p.el.style.top=p.y+"px";if(Math.hypot(p.x-c.x,p.y-c.y)<26){hp=Math.max(0,hp-5);document.getElementById("bdPlayerHp").textContent=hp+" / 100";document.getElementById("bdPlayerHpFill").style.width=hp+"%";p.el.remove();return false;}if(p.x<0||p.y<0||p.x>innerWidth||p.y>innerHeight){p.el.remove();return false;}return true;});
     };frame=requestAnimationFrame(tick);refreshBoss();bossTimer=setInterval(refreshBoss,10000);
-    bossHud._bdCleanup=()=>{cancelAnimationFrame(frame);clearInterval(bossTimer);window.removeEventListener("pointermove",move);shots.forEach(p=>p.el.remove());};
+    bossHud._bdCleanup=()=>{cancelAnimationFrame(frame);clearInterval(bossTimer);window.removeEventListener("pointermove",move);shots.forEach(p=>p.el.remove());restoreUi();};
   }
 
   async function refreshBoss() {
