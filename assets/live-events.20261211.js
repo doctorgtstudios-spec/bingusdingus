@@ -129,10 +129,10 @@
     document.documentElement.classList.add("bd-gravity-active");
     gravityHud=document.createElement("div");
     gravityHud.id="gravityControl";
-    gravityHud.innerHTML='<span>Gravity active</span><button type="button" id="gravityTiltToggle">Enable phone tilt</button><span id="gravityTiltStatus" role="status">Falling downward</span>';
+    gravityHud.innerHTML='<strong>Gravity active</strong><button type="button" id="gravityTiltToggle">Enable phone tilt</button><button type="button" id="gravityDragToggle">Admin drag: off</button><span id="gravityTiltStatus" role="status">Falling downward</span>';
     document.body.append(gravityHud);
     document.getElementById("gravityTiltToggle").addEventListener("click",enableTilt);
-    const selector="button,input,select,textarea,h1,h2,h3,p,a,img,label,.discord-card,.audio-player,.content-tabs,.post,.poll-card,.stuff-file-card";
+    const selector="button,input,select,textarea,h1,h2,h3,h4,p,a,img,label,li,strong,em,span,.discord-card,.audio-player,.content-tabs,.post,.poll-card,.stuff-file-card";
     const candidates=[...document.querySelectorAll(selector)].filter(el=>{
       if(el.closest("#gravityControl,#communityBossHud,#maintenanceGate,#bdEnterGate,#matrixRainCanvas"))return false;
       const style=getComputedStyle(el),rect=el.getBoundingClientRect();
@@ -143,8 +143,20 @@
       return true;
     }).map(el=>{
       const rect=el.getBoundingClientRect();
-      return {el,x:0,y:0,vx:0,vy:0,w:rect.width,h:rect.height,angle:0,oldTranslate:el.style.translate,oldRotate:el.style.rotate};
+      return {el,x:0,y:0,vx:0,vy:0,w:rect.width,h:rect.height,angle:0,oldTranslate:el.style.translate,oldRotate:el.style.rotate,drag:false};
     });
+    const dragButton=document.getElementById("gravityDragToggle");
+    let dragMode=false,dragged=null,lastPointer={x:0,y:0};
+    dragButton.addEventListener("click",()=>{
+      const session=getSession(),dashboard=document.getElementById("dashboard");
+      if(!session?.access_token||!dashboard||dashboard.classList.contains("hidden")){document.getElementById("gravityTiltStatus").textContent="Admin login required to drag elements.";return;}
+      dragMode=!dragMode;dragButton.textContent="Admin drag: "+(dragMode?"on":"off");
+    });
+    const onDown=e=>{if(!dragMode)return;dragged=gravityItems.find(item=>item.el===e.target||item.el.contains(e.target));if(dragged){dragged.drag=true;lastPointer={x:e.clientX,y:e.clientY};e.preventDefault();}};
+    const onMove=e=>{if(!dragged)return;dragged.x+=e.clientX-lastPointer.x;dragged.y+=e.clientY-lastPointer.y;lastPointer={x:e.clientX,y:e.clientY};};
+    const onUp=()=>{if(dragged)dragged.drag=false;dragged=null;};
+    document.addEventListener("pointerdown",onDown,true);document.addEventListener("pointermove",onMove,true);document.addEventListener("pointerup",onUp,true);
+    gravityHud._cleanup=()=>{document.removeEventListener("pointerdown",onDown,true);document.removeEventListener("pointermove",onMove,true);document.removeEventListener("pointerup",onUp,true);};
     gravityLast=0;
     const tick=now=>{
       if(!gravityItems.length||!document.documentElement.classList.contains("bd-gravity-active")){gravityFrame=0;return;}
@@ -154,6 +166,7 @@
       gravityLast=now;
       const ax=gravityTilt.x*980, ay=780+gravityTilt.y*980;
       for(const item of gravityItems){
+        if(item.drag)continue;
         item.vx+=ax*dt;item.vy+=ay*dt;
         item.x+=item.vx*dt;item.y+=item.vy*dt;
         const maxX=Math.max(0,innerWidth-item.w),maxY=Math.max(0,innerHeight-item.h);
@@ -164,6 +177,14 @@
         item.angle=clamp(item.vx*.012,-16,16);
         item.el.style.translate=item.x.toFixed(1)+"px "+item.y.toFixed(1)+"px";
         item.el.style.rotate=item.angle.toFixed(1)+"deg";
+      }
+      for(let a=0;a<gravityItems.length;a++)for(let b=a+1;b<gravityItems.length;b++){
+        const one=gravityItems[a],two=gravityItems[b];if(one.drag||two.drag)continue;
+        const ar=one.el.getBoundingClientRect(),br=two.el.getBoundingClientRect();
+        if(ar.right>br.left&&ar.left<br.right&&ar.bottom>br.top&&ar.top<br.bottom){
+          const impulse=(one.vy-two.vy)*.1;one.vy-=impulse;two.vy+=impulse;
+          const side=(one.vx-two.vx)*.08;one.vx-=side;two.vx+=side;
+        }
       }
     };
     gravityFrame=requestAnimationFrame(tick);
@@ -204,7 +225,7 @@
     if(orientationHandler)window.removeEventListener("deviceorientation",orientationHandler,true);
     orientationHandler=null;gravityTilt={x:0,y:0};
     gravityItems.forEach(item=>{item.el.style.translate=item.oldTranslate;item.el.style.rotate=item.oldRotate;});
-    gravityItems=[];gravityHud?.remove();gravityHud=null;
+    gravityItems=[];gravityHud?._cleanup?.();gravityHud?.remove();gravityHud=null;
     document.documentElement.classList.remove("bd-gravity-active");
   }
 
