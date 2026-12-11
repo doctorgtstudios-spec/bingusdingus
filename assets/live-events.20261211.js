@@ -508,7 +508,7 @@
           throw new Error("Could not load the self-hosted Photon SDK. "+(error?.message||String(error)));
         }
         if(typeof photon.createRealtimeClient!=="function")throw new Error("Self-hosted Photon SDK is missing createRealtimeClient.");
-        const client=await photon.createRealtimeClient({appId,appVersion:"bingusdingus-catcube-boss-v1",wasm:{url:wasmUrl},autoPump:{intervalMs:33}});
+        const client=await photon.createRealtimeClient({appId,appVersion:"bingusdingus-catcube-boss-v1",wasm:{binary:new Uint8Array(wasmBytes)},autoPump:{intervalMs:33}});
         if(attempt!==presenceAttempt){client.dispose();return;}
         presenceClient=client;
         client.on("disconnected",({cause}={})=>{
