@@ -1880,7 +1880,7 @@
         const date=document.createElement("span");date.textContent=new Date(row.created_at).toLocaleDateString();
         meta.append(name,size,date);card.append(meta);
         const actions=document.createElement("div");actions.className="stuff-file-actions";
-        const link=document.createElement("a");link.className="action stuff-download";link.href=row.public_url;link.target="_blank";link.rel="noopener noreferrer";link.download=row.file_name;link.textContent="Download";actions.append(link);
+        const link=document.createElement("a");link.className="action stuff-download";link.href=row.public_url;link.target="_blank";link.rel="noopener noreferrer";link.textContent="Download";actions.append(link);
         if(isSiteAdmin){const del=document.createElement("button");del.className="action danger";del.type="button";del.textContent="Delete";del.addEventListener("click",()=>deleteStuffFile(row,del));actions.append(del);}
         card.append(actions);stuffFilesEl.append(card);
       });
@@ -1920,8 +1920,10 @@
       if(!isSiteAdmin||!confirm("Delete "+row.file_name+"? This cannot be undone."))return;
       button.disabled=true;
       try{
-        const {error:storageError}=await supabase.storage.from(STUFF_BUCKET).remove([row.storage_path]);
-        if(storageError)throw storageError;
+        if(!String(row.storage_path||"").startsWith("gofile:")){
+          const {error:storageError}=await supabase.storage.from(STUFF_BUCKET).remove([row.storage_path]);
+          if(storageError)throw storageError;
+        }
         const {error}=await supabase.from("site_files").delete().eq("id",row.id);
         if(error)throw error;
         stuffLoaded=false;await loadStuffFiles(true);
@@ -1929,29 +1931,33 @@
     }
     document.getElementById("stuffUploadForm").addEventListener("submit",async event=>{
       event.preventDefault();
-      if(!isSiteAdmin){document.getElementById("stuffUploadStatus").textContent="Admin access required.";return;}
-      const file=document.getElementById("stuffFile").files[0];
+      const status=document.getElementById("stuffUploadStatus");
+      const button=document.getElementById("stuffUploadButton");
+      if(!isSiteAdmin){status.textContent="Admin access required.";return;}
       const title=document.getElementById("stuffTitle").value.trim();
       const description=document.getElementById("stuffDescription").value.trim();
       const category=document.getElementById("stuffCategory").value;
-      const status=document.getElementById("stuffUploadStatus");
-      const button=document.getElementById("stuffUploadButton");
-      if(!file||!title)return;
-      if(file.size>STUFF_MAX_BYTES){status.textContent="That file is larger than 500 MB.";return;}
-      button.disabled=true;status.textContent="Uploading...";
-      const safeName=file.name.replace(/[\\/\\?%*:|"<>]/g,"_").slice(0,180)||"download";
-      const path=crypto.randomUUID()+"/"+safeName;
+      const rawUrl=document.getElementById("stuffGofileUrl").value.trim();
+      if(!title||!rawUrl)return;
+      let gofileUrl;
       try{
-        const {error:uploadError}=await supabase.storage.from(STUFF_BUCKET).upload(path,file,{upsert:false,contentType:file.type||"application/octet-stream"});
-        if(uploadError)throw uploadError;
-        const publicUrl=supabase.storage.from(STUFF_BUCKET).getPublicUrl(path).data.publicUrl;
+        gofileUrl=new URL(rawUrl);
+        if(gofileUrl.protocol!=="https:"||!["gofile.io","www.gofile.io"].includes(gofileUrl.hostname)||!/^\\/d\\//.test(gofileUrl.pathname)){
+          throw new Error("Use a valid Gofile share link, such as https://gofile.io/d/...");
+        }
+      }catch(error){status.textContent=error.message||"Enter a valid Gofile share link.";return;}
+      button.disabled=true;status.textContent="Adding Gofile link...";
+      try{
         const {data:userData,error:userError}=await supabase.auth.getUser();
         if(userError||!userData?.user)throw userError||new Error("Admin session expired. Please log in again.");
-        const {error:rowError}=await supabase.from("site_files").insert({title,description,category,file_name:file.name,storage_path:path,public_url:publicUrl,file_size:file.size,content_type:file.type||"application/octet-stream",uploaded_by:userData.user.id});
-        if(rowError){await supabase.storage.from(STUFF_BUCKET).remove([path]);throw rowError;}
-        event.target.reset();status.textContent="File uploaded.";
+        const {error:rowError}=await supabase.from("site_files").insert({
+          title,description,category,file_name:"Gofile download",storage_path:"gofile:"+gofileUrl.toString(),
+          public_url:gofileUrl.toString(),file_size:0,content_type:"application/octet-stream",uploaded_by:userData.user.id
+        });
+        if(rowError)throw rowError;
+        event.target.reset();status.textContent="Gofile link added.";
         stuffLoaded=false;await loadStuffFiles(true);
-      }catch(error){status.textContent="Upload failed: "+error.message;console.error("Stuff upload failed:",error);}
+      }catch(error){status.textContent="Could not add link: "+error.message;console.error("Gofile link save failed:",error);}
       finally{button.disabled=false;}
     });
 
