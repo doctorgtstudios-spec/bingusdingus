@@ -1206,7 +1206,14 @@ body>header,body>main,body>footer{position:relative;z-index:1}
 
 /* Keep the player panel, but clear only the area directly behind the volume control. */
 .audio-player{
-  background:linear-gradient(90deg,rgba(30,29,30,.82) 0%,rgba(17,17,19,.78) calc(100% - 122px),transparent calc(100% - 122px))!important;
+  background:linear-gradient(90deg,rgba(30,29,30,.82) 0%,rgba(17,17,19,.78) calc(100% - 165px),transparent calc(100% - 165px))!important;
+}
+.audio-volume-control{
+  background:transparent!important;
+  background-image:none!important;
+  border:0!important;
+  box-shadow:none!important;
+  outline:0!important;
 }
 .audio-volume-control,
 .audio-volume-control input[type="range"]{
