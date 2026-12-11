@@ -2058,6 +2058,7 @@
           document.querySelectorAll("#publicPolls .poll-card").forEach(card=>{if(typeof card.updatePollCountdown==="function")card.updatePollCountdown();});
         },1000);
       }catch(error){host.textContent=error.name==="AbortError"?"Poll request timed out.":(error.message||"Could not load polls.");console.warn("Could not load polls:",error);}
+      finally{publicPollsLoading=false;publicPollsLastLoaded=Date.now();if(publicPollsQueued){publicPollsQueued=false;setTimeout(()=>{publicPollsLastLoaded=0;loadPublicPolls();},350);}}
     }
     window.bdLoadPublicPolls=loadPublicPolls;
     loadPublicPolls();
@@ -2118,8 +2119,6 @@
         event.target.reset();status.textContent="Suggestion sent. Thank you!";
       }catch(error){status.textContent="Could not send suggestion: "+(error.message||"Unknown error");}
       finally{button.disabled=false;}
-      } finally { publicPollsLoading=false; publicPollsLastLoaded=Date.now(); if(publicPollsQueued){publicPollsQueued=false;setTimeout(()=>{publicPollsLastLoaded=0;loadPublicPolls();},350);} }
-
     });
 
     async function loadAdminPolls(){
