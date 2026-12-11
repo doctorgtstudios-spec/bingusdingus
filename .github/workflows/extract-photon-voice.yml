@@ -21,6 +21,7 @@ jobs:
             echo "SDK already extracted; nothing to do."
             exit 0
           fi
+          mkdir -p vendor/photon-voice-sdk
           unzip -q photon-voice-javascript-sdk_v4-3-2-0.zip -d vendor/photon-voice-sdk
           echo "Extracted SDK file listing:"
           find vendor/photon-voice-sdk -maxdepth 4 -type f | sort | head -250
