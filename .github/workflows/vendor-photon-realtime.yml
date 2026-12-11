@@ -20,15 +20,16 @@ jobs:
           cd /tmp/photon-package
           npm pack @photonengine/realtime-core@6.0.3
           tar -xzf photonengine-realtime-core-6.0.3.tgz
-          cp package/dist/native/realtimecore.mjs "$GITHUB_WORKSPACE/vendor/photon-realtime-core/realtimecore.mjs"
-          cp package/dist/native/realtimecore.wasm "$GITHUB_WORKSPACE/vendor/photon-realtime-core/realtimecore.wasm"
-          test -s "$GITHUB_WORKSPACE/vendor/photon-realtime-core/realtimecore.mjs"
-          test -s "$GITHUB_WORKSPACE/vendor/photon-realtime-core/realtimecore.wasm"
+          cp -R package/dist/. "$GITHUB_WORKSPACE/vendor/photon-realtime-core/"
+          test -s "$GITHUB_WORKSPACE/vendor/photon-realtime-core/index.js"
+          test -s "$GITHUB_WORKSPACE/vendor/photon-realtime-core/native/loader.js"
+          test -s "$GITHUB_WORKSPACE/vendor/photon-realtime-core/native/realtimecore.mjs"
+          test -s "$GITHUB_WORKSPACE/vendor/photon-realtime-core/native/realtimecore.wasm"
       - name: Commit vendored SDK files
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add vendor/photon-realtime-core/realtimecore.mjs vendor/photon-realtime-core/realtimecore.wasm
+          git add vendor/photon-realtime-core/
           if git diff --cached --quiet; then
             echo "Photon files are already up to date."
           else
