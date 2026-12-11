@@ -1368,3 +1368,27 @@ body.bd-live-text-selecting,body.bd-live-text-selecting *{cursor:crosshair!impor
 @media(hover:none),(pointer:coarse){
  .bd-reveal{transform:translate3d(0,10px,0);transition-duration:.32s}
 }
+
+/* Admin dashboard tabs and panel transitions. */
+.admin-tabs{
+ display:flex;gap:7px;flex-wrap:wrap;align-items:center;
+ margin:0 0 18px;padding:5px;border:1px solid rgba(255,255,255,.11);
+ border-radius:13px;background:rgba(18,18,18,.76);
+ -webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);
+}
+.admin-tab{
+ flex:1 1 110px;min-height:42px;padding:9px 13px;border:1px solid transparent;
+ border-radius:9px;background:transparent;color:#999;font:inherit;font-size:12px;
+ font-weight:700;cursor:pointer;transition:background .18s ease,color .18s ease,border-color .18s ease,transform .18s ease;
+}
+.admin-tab:hover{color:#fff;background:rgba(255,255,255,.045)}
+.admin-tab.active{color:#fff;background:color-mix(in srgb,var(--bd-accent,#8b7cff) 20%,#171717);border-color:color-mix(in srgb,var(--bd-accent,#8b7cff) 45%,transparent)}
+.admin-tab:focus-visible{outline:2px solid var(--bd-accent,#8b7cff);outline-offset:2px}
+.admin-tab-content{min-width:0}
+.admin-tab-panel[hidden]{display:none!important}
+.admin-tab-panel{min-width:0}
+.admin-tab-enter{animation:adminTabEnter .24s ease both}
+@keyframes adminTabEnter{from{opacity:0;transform:translateY(7px)}to{opacity:1;transform:translateY(0)}}
+.admin-tab-panel>.admin-section-label:first-child{margin-top:0}
+@media(max-width:600px){.admin-tabs{gap:5px}.admin-tab{flex:1 1 calc(33.333% - 5px);padding:9px 6px;font-size:11px}}
+@media(prefers-reduced-motion:reduce){.admin-tab,.admin-tab-enter{animation:none!important;transition:none!important}}
