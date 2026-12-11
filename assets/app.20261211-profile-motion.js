@@ -1942,7 +1942,7 @@
       let gofileUrl;
       try{
         gofileUrl=new URL(rawUrl);
-        if(gofileUrl.protocol!=="https:"||!["gofile.io","www.gofile.io"].includes(gofileUrl.hostname)||!/^\\/d\\//.test(gofileUrl.pathname)){
+        if(gofileUrl.protocol!=="https:"||!["gofile.io","www.gofile.io"].includes(gofileUrl.hostname)||!gofileUrl.pathname.startsWith("/d/")){
           throw new Error("Use a valid Gofile share link, such as https://gofile.io/d/...");
         }
       }catch(error){status.textContent=error.message||"Enter a valid Gofile share link.";return;}
