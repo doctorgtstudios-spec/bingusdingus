@@ -1676,3 +1676,11 @@ body.custom-cursor:has(a:hover) #customCursor,body.custom-cursor:has(button:hove
   100%{translate:0 0;rotate:0deg}
 }
 @media(prefers-reduced-motion:reduce){#customCursor.bd-boss-cursor-knock{animation:none}}
+
+
+/* Catcube Boss Photon Voice controls */
+.bd-boss-voice{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:10px 0;padding:9px 10px;border:1px solid rgba(255,255,255,.09);border-radius:10px;background:rgba(255,255,255,.035)}
+#bdBossMicToggle{min-height:36px;padding:7px 12px;border:1px solid rgba(255,255,255,.16);border-radius:8px;background:#29292e;color:#fff;font:600 12px inherit;cursor:pointer}
+#bdBossMicToggle:disabled{opacity:.55;cursor:not-allowed}
+#bdBossVoiceStatus{color:#aaa;font-size:11px;line-height:1.4}
+@media(max-width:600px){.bd-boss-voice{align-items:flex-start}#bdBossVoiceStatus{flex:1 1 100%}}
