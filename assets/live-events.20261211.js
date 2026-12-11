@@ -336,7 +336,7 @@
       })();
       return bossVoiceConnectPromise;
     }
-    async function toggleBossMic(){
+    function toggleBossMic(){
       if(!bossVoiceReady||!bossVoiceClient){setVoiceStatus("Wait for the voice room to connect.");return;}
       if(bossMicVoice){
         try{Photon.Voice.dispose(bossMicSource);Photon.Voice.dispose(bossMicVoice);}catch(_){}
@@ -345,21 +345,31 @@
         setVoiceStatus("Microphone muted · voice connected");
         return;
       }
+      if(!navigator.mediaDevices?.getUserMedia){
+        setVoiceStatus("Microphone capture is unavailable. Check that this page is open over HTTPS in Quest Browser.");
+        return;
+      }
       setVoiceButton("Requesting microphone...",true);
+      setVoiceStatus("Allow microphone access in the Quest Browser prompt...");
       try{
-        if(!navigator.mediaDevices?.getUserMedia)throw new Error("This browser does not support microphone access.");
-        const permissionStream=await navigator.mediaDevices.getUserMedia({audio:true});
-        permissionStream.getTracks().forEach(track=>track.stop());
+        // Call Photon directly inside the tap handler. Its createMicrophone()
+        // requests getUserMedia itself; a separate awaited permission request
+        // can consume the browser's transient user activation on Quest.
         const info=Photon.Voice.createOpusVoiceInfo(48000,1,60000,30000);
-        bossMicSource=Photon.Voice.createMicrophone("",info);
-        bossMicVoice=bossVoiceClient.voiceClient.createLocalVoiceAudioFromSource(info,bossMicSource);
+        const source=Photon.Voice.createMicrophone("",info);
+        bossMicSource=source;
+        const voice=bossVoiceClient.voiceClient.createLocalVoiceAudioFromSource(info,source);
+        bossMicVoice=voice;
         setVoiceButton("Mute microphone",false);
-        setVoiceStatus("Microphone on · others in the boss fight can hear you");
+        setVoiceStatus("Microphone starting... if prompted, choose Allow.");
+        // The SDK reports asynchronous capture failures through its logger.
+        // Keep the source active; do not request the device a second time.
       }catch(error){
         try{if(bossMicSource)Photon.Voice.dispose(bossMicSource);}catch(_){}
         bossMicSource=null;bossMicVoice=null;
         setVoiceButton("Enable microphone",false);
-        setVoiceStatus(error.name==="NotAllowedError"?"Microphone permission denied. Allow microphone access in browser settings.":(error.message||"Could not start microphone."));
+        setVoiceStatus("Could not start microphone: "+(error.message||error.name||"unknown error"));
+        console.warn("[Bingus Dingus] Photon microphone startup failed:",error);
       }
     }
     voiceToggle?.addEventListener("click",toggleBossMic);
