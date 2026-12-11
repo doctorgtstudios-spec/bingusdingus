@@ -1805,12 +1805,39 @@
             if (refresh) refresh();
           }
         )
+        .on("postgres_changes",{event:"*",schema:"public",table:"site_polls"},()=>{
+          if(typeof loadPublicPolls==="function")loadPublicPolls();
+          if(!dashboard.classList.contains("hidden")&&typeof loadAdminPolls==="function")loadAdminPolls();
+        })
+        .on("postgres_changes",{event:"*",schema:"public",table:"site_files"},()=>{
+          if(typeof loadStuffFiles==="function")loadStuffFiles();
+        })
+        .on("postgres_changes",{event:"*",schema:"public",table:"announcement_reactions"},()=>{
+          loadAnnouncements();
+        })
+        .on("postgres_changes",{event:"*",schema:"public",table:"announcement_comment_likes"},payload=>{
+          const row=payload.new&&payload.new.comment_id?payload.new:payload.old;
+          if(row?.announcement_id&&window.bdCommentRefreshers)window.bdCommentRefreshers.forEach(fn=>fn());
+        })
+        .on("postgres_changes",{event:"*",schema:"public",table:"community_suggestions"},()=>{
+          if(!dashboard.classList.contains("hidden"))loadExtraAdminTools();
+        })
+        .on("postgres_changes",{event:"*",schema:"public",table:"announcement_comment_reports"},()=>{
+          if(!dashboard.classList.contains("hidden"))loadExtraAdminTools();
+        })
         .subscribe((status) => {
           musicRealtimeConnected=status==="SUBSCRIBED";
           if(musicRealtimeConnected){
             if(musicFallbackTimer){clearInterval(musicFallbackTimer);musicFallbackTimer=null;}
           }else if(!musicFallbackTimer){
-            musicFallbackTimer=setInterval(()=>{if(!document.hidden)loadMusicSettings();},60000);
+            musicFallbackTimer=setInterval(()=>{
+              if(document.hidden)return;
+              loadMusicSettings();
+              loadSiteEvent();
+              if(!document.getElementById("pollsTabPanel")?.hidden&&typeof loadPublicPolls==="function")loadPublicPolls();
+              if(!document.getElementById("stuffTabPanel")?.hidden&&typeof loadStuffFiles==="function")loadStuffFiles();
+              loadAnnouncements();
+            },45000);
           }
         });
     }
@@ -2259,7 +2286,7 @@
         Object.entries(overrides).forEach(([key,value]) => {
           if (typeof value !== "string") return;
           let el = null;
-          try { el = key.startsWith("#") ? document.getElementById(CSS.unescape(key.slice(1))) : document.querySelector(key); } catch {}
+          try { el = key.startsWith("#") ? document.getElementById(key.slice(1)) : document.querySelector(key); } catch {}
           if (!el || !eligible(el)) return;
           rememberOriginal(el);
           setElementText(el, value);
@@ -2297,8 +2324,9 @@
       const onPagePointer = event => {
         if (!selecting) return;
         const target = event.target instanceof Element ? event.target : event.target.parentElement;
-        const el = target && (eligible(target) ? target : target.closest("*"));
-        if (!eligible(el)) return;
+        let el = target;
+        while (el && !eligible(el)) el = el.parentElement;
+        if (!el) return;
         event.preventDefault();
         event.stopPropagation();
         event.stopImmediatePropagation();
@@ -2333,7 +2361,7 @@
         overrides = {};
         originals.forEach((value,key) => {
           let el=null;
-          try { el=key.startsWith("#")?document.getElementById(CSS.unescape(key.slice(1))):document.querySelector(key); } catch {}
+          try { el=key.startsWith("#")?document.getElementById(key.slice(1)):document.querySelector(key); } catch {}
           if (el && eligible(el)) el.textContent=value;
         });
         if (selectedElement) selectedElement.classList.remove("bd-live-text-selected");
