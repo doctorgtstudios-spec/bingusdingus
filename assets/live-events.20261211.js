@@ -476,8 +476,18 @@
         const duration=1500+randomFor(attackIndex,5)*450;
         if(attackAge<duration){
           const startPos=bossPositionAt(attackIndex*interval);
-          shots.push({index:attackIndex,el:null,start:attackIndex*interval,duration,sx:startPos.x,sy:startPos.y,tx:.14+randomFor(attackIndex,1)*.72,ty:.18+randomFor(attackIndex,2)*.64,type:attackIndex%2===0?"🔥":"🔪",hitLocal:false});
-          const projectile=document.createElement("span");projectile.className="bd-boss-projectile";projectile.textContent=shots[shots.length-1].type;document.body.append(projectile);shots[shots.length-1].el=projectile;
+          const volleySize=3+Math.floor(randomFor(attackIndex,9)*3);
+          const type=attackIndex%2===0?"🔥":"🔪";
+          for(let volley=0;volley<volleySize;volley++){
+            const spread=(volley-(volleySize-1)/2);
+            const projectileData={index:attackIndex,el:null,start:attackIndex*interval+volley*75,duration,sx:startPos.x,sy:startPos.y,tx:clamp(.5+(randomFor(attackIndex,1+volley)*.42)+spread*.045,.08,.92),ty:clamp(.5+(randomFor(attackIndex,20+volley)*.34)+spread*.035,.12,.88),type,hitLocal:false};
+            const projectile=document.createElement("span");
+            projectile.className="bd-boss-projectile";
+            projectile.textContent=type;
+            document.body.append(projectile);
+            projectileData.el=projectile;
+            shots.push(projectileData);
+          }
         }
       }
       const cursor=window.__bdBossCursor||{x:innerWidth/2,y:innerHeight/2};
@@ -493,6 +503,17 @@
           const dy=(cursor.y/Math.max(1,innerHeight)-py)*innerHeight;
           if(Math.hypot(dx,dy)<25&&!projectile.hitLocal&&hp>0){
             projectile.hitLocal=true;hp=Math.max(0,hp-5);
+            const customCursor=document.getElementById("customCursor");
+            const awayX=(cursor.x/Math.max(1,innerWidth)-px),awayY=(cursor.y/Math.max(1,innerHeight)-py);
+            const magnitude=Math.max(1,Math.hypot(awayX,awayY));
+            if(customCursor){
+              customCursor.style.setProperty("--bd-cursor-knock-x",(awayX/magnitude*34)+"px");
+              customCursor.style.setProperty("--bd-cursor-knock-y",(awayY/magnitude*34)+"px");
+              customCursor.classList.remove("bd-boss-cursor-knock");
+              void customCursor.offsetWidth;
+              customCursor.classList.add("bd-boss-cursor-knock");
+              setTimeout(()=>customCursor.classList.remove("bd-boss-cursor-knock"),520);
+            }
             playerHp.textContent=hp+" / 100 HP";playerHpFill.style.width=hp+"%";trackPresence(true);
             if(hp===0){setMessage("You were defeated by the Catcube Boss.");showDeathScreen();}
           }
