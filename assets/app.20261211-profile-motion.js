@@ -494,6 +494,7 @@
       isSiteAdmin = true;
       loadAdminPosts();
       loadAdminPolls();
+      if(window.bdLoadBulkComments)window.bdLoadBulkComments();
       loadVisitorBans();
       loadMusicSettingsIntoAdmin();
       loadSocialLinksIntoAdmin();
@@ -564,12 +565,30 @@
 
 
     (() => {
-      const card=document.querySelector(".discord-card");if(!card)return;
-      let tx=0,ty=0,x=0,y=0,raf=0;
+      const card=document.querySelector(".discord-card"),button=document.getElementById("enablePhoneTilt");
+      if(!card)return;
+      let tx=0,ty=0,x=0,y=0,raf=0,gyroEnabled=false;
+      const isTouch=matchMedia("(pointer:coarse)").matches;
+      if(button)button.hidden=!isTouch;
       function animate(){raf=0;x+=(tx-x)*.18;y+=(ty-y)*.18;card.style.setProperty("--pointer-tilt-x",x.toFixed(2)+"deg");card.style.setProperty("--pointer-tilt-y",y.toFixed(2)+"deg");if(Math.abs(tx-x)>.04||Math.abs(ty-y)>.04)raf=requestAnimationFrame(animate);}
-      function move(e){const r=card.getBoundingClientRect(),px=Math.max(-1,Math.min(1,(e.clientX-(r.left+r.width/2))/(r.width/2))),py=Math.max(-1,Math.min(1,(e.clientY-(r.top+r.height/2))/(r.height/2)));const nx=Math.max(r.left,Math.min(e.clientX,r.right)),ny=Math.max(r.top,Math.min(e.clientY,r.bottom)),d=Math.hypot(e.clientX-nx,e.clientY-ny),strength=Math.max(0,1-d/220);tx=px*10*strength;ty=-py*10*strength;if(!raf)raf=requestAnimationFrame(animate);}
-      function reset(){tx=0;ty=0;if(!raf)raf=requestAnimationFrame(animate);}
+      function setTarget(nx,ny){tx=Math.max(-14,Math.min(14,nx));ty=Math.max(-14,Math.min(14,ny));if(!raf)raf=requestAnimationFrame(animate);}
+      function move(e){if(isTouch||gyroEnabled)return;const r=card.getBoundingClientRect(),px=Math.max(-1,Math.min(1,(e.clientX-(r.left+r.width/2))/(r.width/2))),py=Math.max(-1,Math.min(1,(e.clientY-(r.top+r.height/2))/(r.height/2)));const nx=Math.max(r.left,Math.min(e.clientX,r.right)),ny=Math.max(r.top,Math.min(e.clientY,r.bottom)),d=Math.hypot(e.clientX-nx,e.clientY-ny),strength=Math.max(0,1-d/220);setTarget(px*10*strength,-py*10*strength);}
+      function reset(){if(!gyroEnabled)setTarget(0,0);}
+      function orientation(e){if(e.gamma==null||e.beta==null)return;const gamma=Math.max(-35,Math.min(35,e.gamma)),beta=Math.max(-35,Math.min(35,e.beta-45));setTarget(gamma/35*12,-beta/35*12);}
+      async function enableGyro(){
+        if(!("DeviceOrientationEvent" in window)){if(button)button.textContent="Motion sensors unavailable";return;}
+        try{
+          if(typeof DeviceOrientationEvent.requestPermission==="function"){
+            const permission=await DeviceOrientationEvent.requestPermission();
+            if(permission!=="granted")throw new Error("Motion permission was not granted.");
+          }
+          window.addEventListener("deviceorientation",orientation,{passive:true});
+          gyroEnabled=true;if(button){button.textContent="Phone tilt enabled";button.disabled=true;}
+        }catch(error){if(button)button.textContent=error.message||"Could not enable phone tilt";}
+      }
+      if(button)button.addEventListener("click",enableGyro);
       document.addEventListener("pointermove",move,{passive:true});window.addEventListener("pointerleave",reset,{passive:true});window.addEventListener("blur",reset);
+      window.addEventListener("orientationchange",()=>{if(gyroEnabled)setTarget(0,0);});
     })();
     document.body.classList.add("custom-cursor");
     (() => {
@@ -1001,10 +1020,10 @@
         supabase.from("announcement_comment_reports").select("id,comment_id,reason,details,created_at").order("created_at",{ascending:false}).limit(30),
         supabase.from("visitor_ban_history").select("visitor_id,action,reason,changed_at").order("changed_at",{ascending:false}).limit(30)
       ]);
-      const show=(id,data,error,format)=>{const el=document.getElementById(id);el.innerHTML="";if(error){el.textContent="";return;}if(!data?.length){el.textContent="Nothing here yet.";return;}data.forEach(item=>{const line=document.createElement("div");line.className="tool-row";line.textContent=format(item);el.append(line);});};
+      const show=(id,data,error,format)=>{const el=document.getElementById(id);el.replaceChildren();if(error){el.textContent="Could not load: "+(error.message||"request failed");const retry=document.createElement("button");retry.type="button";retry.className="action secondary";retry.textContent="Retry";retry.addEventListener("click",()=>loadExtraAdminTools());el.append(" ",retry);return;}if(!data?.length){el.textContent="Nothing here yet.";return;}data.forEach(item=>{const line=document.createElement("div");line.className="tool-row";line.textContent=format(item);el.append(line);});};
       show("draftList",drafts.data,drafts.error,x=>x.title||"Untitled draft");
       show("scheduleCalendar",scheduled.data,scheduled.error,x=>new Date(x.scheduled_at).toLocaleString()+" — "+x.title);
-      show("reportList",reports.data,reports.error,x=>"Comment #"+x.comment_id+" · "+x.reason+" · "+new Date(x.created_at).toLocaleString());
+      show("reportList",reports.data,reports.error,x=>"Comment #"+x.comment_id+" · "+x.reason+(x.details?" · "+x.details:"")+" · "+new Date(x.created_at).toLocaleString());
       show("banHistoryList",history.data,history.error,x=>x.action.toUpperCase()+" · "+x.visitor_id+" · "+new Date(x.changed_at).toLocaleString());
     }
     document.getElementById("saveDraftBtn").addEventListener("click",async()=>{
@@ -1507,20 +1526,56 @@
       }catch(error){status.textContent="Could not ban visitor: "+error.message;}
       finally{button.disabled=false;}
     });
-    async function loadAdminPosts() {
-      if (!supabase) return;
-
-      const postList = document.getElementById("adminPosts");
-
-      const { data, error } = await supabase
-        .from("announcements")
-        .select("id,title,body,category,created_at,is_pinned,scheduled_at,expires_at")
-        .order("created_at", { ascending: false });
-
-      if (error) {
-        postList.textContent = error.message;
-        return;
+    // Admin bulk comment moderation.
+    (() => {
+      const status=document.getElementById("bulkCommentsStatus"),list=document.getElementById("bulkCommentList");
+      const refresh=document.getElementById("refreshBulkComments"),selectAll=document.getElementById("selectAllBulkComments"),remove=document.getElementById("deleteSelectedBulkComments");
+      if(!status||!list||!refresh||!selectAll||!remove)return;
+      let selected=new Set(),rows=[];
+      const updateSelection=()=>{selected=new Set(Array.from(list.querySelectorAll("input[data-comment-id]:checked")).map(input=>input.dataset.commentId));remove.disabled=!selected.size;};
+      async function load(){
+        if(!supabase||!isSiteAdmin){status.textContent="Sign in as an admin to load comments.";return;}
+        status.textContent="Loading comments…";list.replaceChildren();selected.clear();remove.disabled=true;selectAll.checked=false;
+        let timer;const timeout=new Promise((_,reject)=>{timer=setTimeout(()=>reject(new Error("Request timed out after 12 seconds.")),12000);});
+        try{
+          const result=await Promise.race([supabase.from("announcement_comments").select("id,announcement_id,author_name,body,created_at,visitor_id").order("created_at",{ascending:false}).limit(100),timeout]);
+          if(result.error)throw result.error;rows=result.data||[];
+          if(!rows.length){status.textContent="No comments to moderate.";return;}
+          status.textContent=rows.length+" recent comments loaded.";
+          rows.forEach(row=>{
+            const item=document.createElement("label");item.className="bulk-comment-row";
+            const check=document.createElement("input");check.type="checkbox";check.dataset.commentId=String(row.id);check.addEventListener("change",updateSelection);
+            const content=document.createElement("span");content.textContent=(row.author_name||"Guest")+" · "+new Date(row.created_at).toLocaleString()+" — "+String(row.body||"").slice(0,240);
+            item.append(check,content);list.append(item);
+          });
+        }catch(error){status.textContent="Could not load comments: "+(error.message||"unknown error");}
+        finally{clearTimeout(timer);}
       }
+      refresh.addEventListener("click",load);
+      selectAll.addEventListener("change",()=>{list.querySelectorAll("input[data-comment-id]").forEach(input=>input.checked=selectAll.checked);updateSelection();});
+      remove.addEventListener("click",async()=>{
+        const ids=Array.from(selected);if(!ids.length||!confirm("Delete "+ids.length+" selected comments?"))return;
+        remove.disabled=true;status.textContent="Deleting selected comments…";
+        try{const {error}=await supabase.from("announcement_comments").delete().in("id",ids);if(error)throw error;status.textContent=ids.length+" comments deleted.";await load();}
+        catch(error){status.textContent="Could not delete comments: "+(error.message||"unknown error");remove.disabled=false;}
+      });
+      const dashboard=document.getElementById("dashboard");
+      const observer=new MutationObserver(()=>{if(isSiteAdmin&&!dashboard.classList.contains("hidden")&&list.childElementCount===0&&status.textContent==="Loading comments...")load();});
+      if(dashboard)observer.observe(dashboard,{attributes:true,attributeFilter:["class"]});
+      refresh.addEventListener("click",()=>{});
+      window.bdLoadBulkComments=load;
+    })();
+    async function loadAdminPosts() {
+      const postList=document.getElementById("adminPosts");
+      if(!supabase){postList.textContent="Admin connection is not ready.";return;}
+      postList.textContent="Loading announcements…";
+      let timer;
+      const timeout=new Promise((_,reject)=>{timer=setTimeout(()=>reject(new Error("Request timed out. Check the Supabase connection and try again.")),12000);});
+      let data,error;
+      try{({data,error}=await Promise.race([supabase.from("announcements").select("id,title,body,category,created_at,is_pinned,scheduled_at,expires_at").order("created_at",{ascending:false}),timeout]));}
+      catch(e){postList.replaceChildren();postList.textContent="Could not load announcements: "+e.message;const retry=document.createElement("button");retry.type="button";retry.className="action secondary";retry.textContent="Retry";retry.addEventListener("click",loadAdminPosts);postList.append(" ",retry);return;}
+      finally{clearTimeout(timer);}
+      if(error){postList.textContent="Could not load announcements: "+error.message;return;}
 
       postList.innerHTML = "";
 
