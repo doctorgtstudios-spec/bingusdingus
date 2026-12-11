@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#101010">
   <script>
+    (()=>{const low=(navigator.deviceMemory&&navigator.deviceMemory<=4)||(navigator.hardwareConcurrency&&navigator.hardwareConcurrency<=4)||matchMedia("(pointer:coarse)").matches;if(low)document.documentElement.classList.add("bd-low-end");})();
     window.__bdMaintenanceAdminOverride = false;
     window.__bdMaintenanceAdminCheck = (async () => {
       const root = document.documentElement;
@@ -75,7 +76,7 @@
   <link rel="canonical" href="https://bingusdingus.pages.dev/">
   <link rel="icon" type="image/svg+xml" href="/cat-icon.svg">
   <title>Bingus Dingus</title>
-  <link rel="stylesheet" href="/assets/styles.20261211-audio-transparent.css?v=20261211-bossui2">
+  <link rel="stylesheet" href="/assets/styles.20261211-audio-transparent.css?v=20261211-performance1">
   <link rel="stylesheet" href="/assets/layout-fixes.20261204.css">
 </head>
 <body>
@@ -353,7 +354,7 @@
     })();
   </script>
 
-  <script src="/assets/app.20261211-profile-motion.js?v=20261211-commentsfix2" defer></script>
-  <script src="/assets/live-events.20261211.js?v=20261211-bossdamage5" defer></script>
+  <script src="/assets/app.20261211-profile-motion.js?v=20261211-performance1" defer></script>
+  <script src="/assets/live-events.20261211.js?v=20261211-performance1" defer></script>
 </body>
 </html>
