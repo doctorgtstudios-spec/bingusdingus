@@ -13,6 +13,8 @@
   let gravityFrame = 0, gravityLast = 0, gravityCollisionLast = 0, gravityItems = [], gravityTilt = {x:0,y:0}, gravityWrapped = [];
   let gravityHud = null, bossHud = null, bossTimer = 0, bossBusy = false;
   let orientationHandler = null;
+  let bossVoiceClient = null, bossVoiceConnectPromise = null, bossVoiceAttempt = 0;
+  let bossMicSource = null, bossMicVoice = null, bossVoiceReady = false;
 
   const getModes = event => new Set(Array.isArray(event?.events) ? event.events : (event?.mode && event.mode !== "off" ? [event.mode] : []));
   const getSession = () => { try { return JSON.parse(localStorage.getItem(AUTH_KEY) || "null"); } catch (_) { return null; } };
@@ -254,7 +256,7 @@
     bossHud.id="communityBossHud";
     bossHud.setAttribute("aria-label","Catcube boss event");
     bossHud.dataset.startedAt=String(sharedStart);
-    bossHud.innerHTML='<div class="bd-boss-top"><strong>Catcube boss</strong><span id="bdBossHealthText">Loading health...</span></div><div class="bd-boss-health"><span id="bdBossHealthFill"></span></div><div class="bd-player-health"><span id="bdPlayerHp">100 / 100 HP</span><i><b id="bdPlayerHpFill"></b></i></div><div class="bd-boss-name"><input id="bdBossNameInput" maxlength="18" autocomplete="nickname" placeholder="Your boss-fight name"><button id="bdBossNameSave" type="button">Set name</button><label class="bd-boss-color">Cursor <input id="bdBossCursorColor" type="color" value="#a99aff" aria-label="Cursor colour"></label></div><div id="bdBossPlayers">Connecting players...</div><div class="bd-boss-arena"><img id="bdBossCat" src="/cat-icon.svg" alt="Moving boss cat"><span id="bdBossMessage" role="status">Hit the cat to help everyone.</span></div><div id="bdBossCursors" aria-hidden="true"></div>';
+    bossHud.innerHTML='<div class="bd-boss-top"><strong>Catcube boss</strong><span id="bdBossHealthText">Loading health...</span></div><div class="bd-boss-health"><span id="bdBossHealthFill"></span></div><div class="bd-player-health"><span id="bdPlayerHp">100 / 100 HP</span><i><b id="bdPlayerHpFill"></b></i></div><div class="bd-boss-name"><input id="bdBossNameInput" maxlength="18" autocomplete="nickname" placeholder="Your boss-fight name"><button id="bdBossNameSave" type="button">Set name</button><label class="bd-boss-color">Cursor <input id="bdBossCursorColor" type="color" value="#a99aff" aria-label="Cursor colour"></label></div><div class="bd-boss-voice"><button id="bdBossMicToggle" type="button" disabled>Connecting voice...</button><span id="bdBossVoiceStatus" role="status" aria-live="polite">Joining voice room...</span></div><div id="bdBossPlayers">Connecting players...</div><div class="bd-boss-arena"><img id="bdBossCat" src="/cat-icon.svg" alt="Moving boss cat"><span id="bdBossMessage" role="status">Hit the cat to help everyone.</span></div><div id="bdBossCursors" aria-hidden="true"></div>';
     document.body.append(bossHud);
     const deathScreen=document.createElement("section");
     deathScreen.id="bdBossDeathScreen";
@@ -273,6 +275,94 @@
     const playerHpFill=document.getElementById("bdPlayerHpFill");
     const nameInput=document.getElementById("bdBossNameInput");
     const nameSave=document.getElementById("bdBossNameSave");
+    const voiceToggle=document.getElementById("bdBossMicToggle");
+    const voiceStatus=document.getElementById("bdBossVoiceStatus");
+    const setVoiceStatus=(message)=>{if(voiceStatus)voiceStatus.textContent=message;};
+    const setVoiceButton=(message,disabled=true)=>{if(voiceToggle){voiceToggle.textContent=message;voiceToggle.disabled=disabled;}};
+    async function connectBossVoice(){
+      if(bossVoiceConnectPromise)return bossVoiceConnectPromise;
+      const attempt=++bossVoiceAttempt;
+      bossVoiceConnectPromise=(async()=>{
+        try{
+          if(!window.Photon?.Voice?.LoadBalancingVoiceClient)throw new Error("Photon Voice SDK did not load. Refresh the page and try again.");
+          await new Promise((resolve,reject)=>{
+            let settled=false;
+            const timer=setTimeout(()=>{if(!settled){settled=true;reject(new Error("Photon Voice SDK initialization timed out."));}},15000);
+            try{window.Photon.setOnLoad(()=>{if(!settled){settled=true;clearTimeout(timer);resolve();}});}
+            catch(error){clearTimeout(timer);reject(error);}
+          });
+          const settingsResponse=await fetch(API+"/rest/v1/site_settings?setting_key=eq.photon_voice_app_id&select=setting_value&limit=1",{headers:headers(),cache:"no-store"});
+          if(!settingsResponse.ok)throw new Error("Could not read Photon Voice App ID ("+settingsResponse.status+").");
+          const settingsRows=await settingsResponse.json();
+          const appId=String(settingsRows?.[0]?.setting_value||"").trim();
+          if(!appId)throw new Error("Photon Voice App ID is missing. Admin: Live Events → Photon Voice.");
+          if(attempt!==bossVoiceAttempt||!bossHud?.isConnected)return;
+          const client=new Photon.Voice.LoadBalancingVoiceClient(Photon.ConnectionProtocol.Wss,appId,"bingusdingus-voice-v1");
+          bossVoiceClient=client;
+          client.voiceClient.setOnRemoteVoiceInfoAction((playerNumber,voiceNumber,info)=>{
+            if(info?.codec===Photon.Voice.Codec.AUDIO_OPUS)return client.handleRemoteVoiceAudio(info,200);
+            return null;
+          });
+          const State=Photon.LoadBalancing.LoadBalancingClient.State;
+          client.onStateChange=(state)=>{
+            if(attempt!==bossVoiceAttempt||!bossHud?.isConnected)return;
+            if(state===State.JoinedLobby){
+              setVoiceStatus("Connecting to shared voice room...");
+              client.joinRoom("bingusdingus-catcube-boss-voice-v1",{createIfNotExists:true},{maxPlayers:100,roomTTL:0,playerTTL:10000});
+            }else if(state===State.Joined){
+              bossVoiceReady=true;
+              setVoiceStatus("Voice connected · microphone off");
+              setVoiceButton("Enable microphone",false);
+            }else if(state===State.Disconnected){
+              bossVoiceReady=false;
+              setVoiceButton("Voice disconnected",true);
+              setVoiceStatus("Voice disconnected. Reopen the boss event to reconnect.");
+            }
+          };
+          client.onError=(code,message)=>{
+            console.warn("[Bingus Dingus] Photon Voice error:",code,message);
+            setVoiceStatus("Voice error "+code+": "+String(message||"Connection failed").slice(0,120));
+          };
+          setVoiceStatus("Connecting to Photon Voice...");
+          client.connectToRegionMaster("EU");
+        }catch(error){
+          if(attempt!==bossVoiceAttempt)return;
+          console.warn("[Bingus Dingus] Voice connection failed:",error);
+          setVoiceStatus(error.message||"Could not connect to voice.");
+          setVoiceButton("Voice unavailable",true);
+        }finally{
+          if(attempt===bossVoiceAttempt)bossVoiceConnectPromise=null;
+        }
+      })();
+      return bossVoiceConnectPromise;
+    }
+    async function toggleBossMic(){
+      if(!bossVoiceReady||!bossVoiceClient){setVoiceStatus("Wait for the voice room to connect.");return;}
+      if(bossMicVoice){
+        try{Photon.Voice.dispose(bossMicSource);Photon.Voice.dispose(bossMicVoice);}catch(_){}
+        bossMicSource=null;bossMicVoice=null;
+        setVoiceButton("Enable microphone",false);
+        setVoiceStatus("Microphone muted · voice connected");
+        return;
+      }
+      setVoiceButton("Requesting microphone...",true);
+      try{
+        if(!navigator.mediaDevices?.getUserMedia)throw new Error("This browser does not support microphone access.");
+        const permissionStream=await navigator.mediaDevices.getUserMedia({audio:true});
+        permissionStream.getTracks().forEach(track=>track.stop());
+        const info=Photon.Voice.createOpusVoiceInfo(48000,1,60000,30000);
+        bossMicSource=Photon.Voice.createMicrophone("",info);
+        bossMicVoice=bossVoiceClient.voiceClient.createLocalVoiceAudioFromSource(info,bossMicSource);
+        setVoiceButton("Mute microphone",false);
+        setVoiceStatus("Microphone on · others in the boss fight can hear you");
+      }catch(error){
+        try{if(bossMicSource)Photon.Voice.dispose(bossMicSource);}catch(_){}
+        bossMicSource=null;bossMicVoice=null;
+        setVoiceButton("Enable microphone",false);
+        setVoiceStatus(error.name==="NotAllowedError"?"Microphone permission denied. Allow microphone access in browser settings.":(error.message||"Could not start microphone."));
+      }
+    }
+    voiceToggle?.addEventListener("click",toggleBossMic);
     const colorInput=document.getElementById("bdBossCursorColor");
     const cleanName=v=>(String(v||"").replace(/[<>\x00-\x1f]/g,"").trim().slice(0,18)||"Player");
     let playerName=localStorage.getItem("bd_boss_player_name")||"";
@@ -524,7 +614,7 @@
       if(now-lastRenderPlayers>120){lastRenderPlayers=now;renderPlayers();}
     };
     frame=requestAnimationFrame(tick);
-    connectPresence();refreshBoss();bossTimer=setInterval(refreshBoss,3000);
+    connectPresence();connectBossVoice();refreshBoss();bossTimer=setInterval(refreshBoss,3000);
     bossHud._bdCleanup=()=>{
       hideDeathScreen();deathScreen.remove();
       presenceAttempt++;
@@ -532,6 +622,12 @@
       window.removeEventListener("pointermove",move);window.removeEventListener("resize",resize);
       shots.forEach(p=>p.el?.remove());markerNodes.forEach(node=>node.remove());markerNodes.clear();
       try{presenceClient?.dispose();}catch(_){}presenceClient=null;presenceChannel=null;
+      bossVoiceAttempt++;bossVoiceReady=false;bossVoiceConnectPromise=null;
+      try{if(bossMicSource)Photon.Voice.dispose(bossMicSource);if(bossMicVoice)Photon.Voice.dispose(bossMicVoice);}catch(_){}
+      bossMicSource=null;bossMicVoice=null;
+      try{bossVoiceClient?.disconnect();}catch(_){}
+      try{bossVoiceClient?.dispose();}catch(_){}
+      bossVoiceClient=null;
     };
   }
 
