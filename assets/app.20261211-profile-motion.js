@@ -985,6 +985,18 @@
     }
     window.bdApplySiteEvent=applySiteEvent;
     window.bdGetSiteEvents=()=>[...activeSiteEvents];
+    function receiveSiteEvent(value){
+      const snapshot=typeof value==="string"?value:JSON.stringify(value);
+      if(snapshot===lastSiteEventSnapshot)return;
+      lastSiteEventSnapshot=snapshot;
+      applySiteEvent(value);
+    }
+    async function broadcastSiteEvent(value){
+      if(!announcementChannel)return;
+      try{
+        await announcementChannel.send({type:"broadcast",event:"site-event",payload:{setting_value:value}});
+      }catch(error){console.warn("Could not broadcast site event:",error);}
+    }
     async function loadSiteEvent(){
       try{
         const response=await fetch(SUPABASE_URL+"/rest/v1/site_settings?setting_key=eq."+EVENT_SETTING_KEY+"&select=setting_value&limit=1",{headers:{apikey:SUPABASE_ANON_KEY},cache:"no-store"});
@@ -992,8 +1004,7 @@
         const rows=await response.json();
         if(rows[0]){
           const value=rows[0].setting_value;
-          const snapshot=typeof value==="string"?value:JSON.stringify(value);
-          if(snapshot!==lastSiteEventSnapshot){lastSiteEventSnapshot=snapshot;applySiteEvent(value);}
+          receiveSiteEvent(value);
         }
       }catch(error){console.warn("Could not load active site event:",error);}
     }
@@ -1023,6 +1034,7 @@
       if(error){status.textContent="Could not update event: "+error.message;return;}
       lastSiteEventSnapshot=JSON.stringify(event);
       applySiteEvent(event);
+      await broadcastSiteEvent(event);
       status.textContent=event.events.length?("Active events: "+event.events.map(x=>x==="rainbow"?"rainbow":"cat cubes").join(" + ")+"."):"";
     }
     document.getElementById("startRainbowEvent").addEventListener("click",()=>setSiteEvent("rainbow",true));
@@ -1040,6 +1052,7 @@
         const event={events:[...activeSiteEvents],count:Math.max(1,Math.min(10000,Number.parseInt(document.getElementById("bouncingCatsCount")?.value,10)||72)),speed,id:activeBouncingCatsId,expiresAt:activeBouncingCatsExpiresAt};
         const {error}=await supabase.from("site_settings").upsert({setting_key:EVENT_SETTING_KEY,setting_value:JSON.stringify(event),updated_at:new Date().toISOString()},{onConflict:"setting_key"});
         if(error)console.warn("Could not save cat cube speed:",error);
+        else{lastSiteEventSnapshot=JSON.stringify(event);await broadcastSiteEvent(event);}
       },300);
     });
     document.getElementById("startBouncingCatsEvent").addEventListener("click",()=>{const requested=Math.max(1,Number.parseInt(document.getElementById("bouncingCatsCount")?.value,10)||72);if(requested>2000&&!confirm(`You are about to show ${requested.toLocaleString()} cat cubes. This may significantly slow down browsers. Continue?`))return;setSiteEvent("bouncing-cats",true);});
@@ -1050,7 +1063,7 @@
     let siteEventPollTimer=null;
     const scheduleSiteEventPoll=()=>{
       if(siteEventPollTimer)clearTimeout(siteEventPollTimer);
-      const delay=document.hidden?15000:(activeSiteEvents.has("bouncing-cats")?2000:12000);
+      const delay=document.hidden?30000:15000;
       siteEventPollTimer=setTimeout(async()=>{
         await loadSiteEvent();
         scheduleSiteEventPoll();
@@ -1856,10 +1869,13 @@
           "postgres_changes",
           { event: "*", schema: "public", table: "site_settings", filter: "setting_key=eq.site_event" },
           (payload) => {
-            if(payload.eventType==="DELETE"){applySiteEvent({mode:"off"});return;}
-            if(payload.new&&payload.new.setting_value)applySiteEvent(payload.new.setting_value);
+            if(payload.eventType==="DELETE"){receiveSiteEvent({mode:"off"});return;}
+            if(payload.new&&payload.new.setting_value)receiveSiteEvent(payload.new.setting_value);
           }
         )
+        .on("broadcast",{event:"site-event"},({payload})=>{
+          if(payload&&payload.setting_value!==undefined)receiveSiteEvent(payload.setting_value);
+        })
         .on(
           "postgres_changes",
           { event: "*", schema: "public", table: "site_settings", filter: "setting_key=eq.music_audio_url" },
