@@ -111,9 +111,7 @@
     const audioEl = document.getElementById("siteAudio");
     const audioCard = document.getElementById("musicCard");
     const audioPlayBtn = document.getElementById("audioPlayBtn");
-    const audioProgress = document.getElementById("audioProgress");
-    const audioCurrentTime = document.getElementById("audioCurrentTime");
-    const audioDuration = document.getElementById("audioDuration");
+    const audioVolume = document.getElementById("audioVolume");
     const musicTitle = document.getElementById("musicTitle");
     const musicArtist = document.getElementById("musicArtist");
     const musicAdminStatus = document.getElementById("musicAdminStatus");
@@ -141,7 +139,6 @@
       musicTitle.textContent=(name||"Now playing").replace(/\.[^.]+$/,"");
       musicArtist.textContent="Bingus Dingus";
       audioCard.classList.remove("hidden");
-      audioProgress.value="0";audioCurrentTime.textContent="0:00";audioDuration.textContent="0:00";
       updateAudioPlayState();
       if(document.body.classList.contains("bd-entered"))audioEl.play().catch(error=>console.info("Browser did not allow audio autoplay:",error));
     }
@@ -174,19 +171,7 @@
     audioEl.addEventListener("play",updateAudioPlayState);
     audioEl.addEventListener("pause",updateAudioPlayState);
     audioEl.addEventListener("ended",updateAudioPlayState);
-    audioEl.addEventListener("loadedmetadata",()=>{
-      audioDuration.textContent=formatAudioTime(audioEl.duration);
-      audioProgress.value="0";
-    });
-    audioEl.addEventListener("timeupdate",()=>{
-      audioCurrentTime.textContent=formatAudioTime(audioEl.currentTime);
-      if(Number.isFinite(audioEl.duration)&&audioEl.duration>0&&!audioProgress.matches(":active"))
-        audioProgress.value=String(Math.round(audioEl.currentTime/audioEl.duration*1000));
-    });
-    audioProgress.addEventListener("input",()=>{
-      if(Number.isFinite(audioEl.duration)&&audioEl.duration>0)
-        audioEl.currentTime=audioEl.duration*(Number(audioProgress.value)/1000);
-    });
+    if(audioVolume){audioVolume.addEventListener("input",()=>{audioEl.volume=Number(audioVolume.value);});audioEl.volume=0.8;}
     // The entry-screen click is a real user gesture, allowing audible playback
     // on browsers that block autoplay before interaction.
     document.getElementById("bdEnterGate")?.addEventListener("click",()=>{
