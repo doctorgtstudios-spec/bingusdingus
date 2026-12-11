@@ -442,6 +442,7 @@
           if(fill)fill.style.width=clamp(boss.hp/boss.max_hp*100,0,100)+"%";
           const damage=clamp(Number(boss.damage)||0,0,20);
           setMessage(boss.hp<=0?"Catcube boss defeated!":damage>0?"You dealt -"+damage+" HP!":"The boss is already defeated.");
+          if(Number(boss.hp)<=0)refresh();
           animateBossHit();
           try{presenceChannel?.sendEvent(2,{id:playerId,name:cleanName(playerName),hp:boss?.hp,damage,at:Date.now()});}catch(_){}
           return;
@@ -545,6 +546,7 @@
       text.textContent=boss.hp.toLocaleString()+" / "+boss.max_hp.toLocaleString()+" HP";
       fill.style.width=percent+"%";
       message.textContent=boss.hp<=0?"Boss defeated!": "Everyone hit it together.";
+      if(Number(boss.hp)<=0)refresh();
     } catch(error) { text.textContent="Setup needed";message.textContent=error.message; }
   }
 
