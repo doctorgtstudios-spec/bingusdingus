@@ -39,15 +39,15 @@ BEGIN
           '{events}',
           coalesce(
             (
-              SELECT jsonb_agg(event_value)
+              SELECT jsonb_agg(item.value)
               FROM jsonb_array_elements(
                 CASE
                   WHEN jsonb_typeof(coalesce(nullif(settings.setting_value, '')::jsonb, '{}'::jsonb)->'events') = 'array'
                   THEN coalesce(nullif(settings.setting_value, '')::jsonb, '{}'::jsonb)->'events'
                   ELSE '[]'::jsonb
                 END
-              ) AS event_value
-              WHERE event_value <> '"community-boss"'::jsonb
+              ) AS item(value)
+              WHERE item.value <> '"community-boss"'::jsonb
             ),
             '[]'::jsonb
           )
