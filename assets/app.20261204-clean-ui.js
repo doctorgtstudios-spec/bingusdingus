@@ -125,6 +125,7 @@
       audioPlayBtn.classList.toggle("is-playing",playing);
       audioPlayBtn.setAttribute("aria-label",playing?"Pause audio":"Play audio");
       audioCard.classList.toggle("is-playing",playing);
+      audioStopBtn?.classList.toggle("is-stopped",!playing);
     }
     const audioTrackIcon=document.getElementById("audioTrackIcon");
     function renderAudioFile(url,name,author,iconUrl){
@@ -181,10 +182,15 @@
     }
     audioBackBtn?.addEventListener("click",()=>seekAudioBy(-10));
     audioForwardBtn?.addEventListener("click",()=>seekAudioBy(10));
-    audioStopBtn?.addEventListener("click",()=>{
+    audioStopBtn?.addEventListener("click",async()=>{
       if(!audioEl.src)return;
-      audioEl.pause();
-      try{audioEl.currentTime=0;}catch(_){}
+      if(audioEl.paused||audioEl.ended){
+        try{audioEl.currentTime=0;await audioEl.play();}
+        catch(error){console.warn("Audio playback could not start:",error);}
+      }else{
+        audioEl.pause();
+        try{audioEl.currentTime=0;}catch(_){}
+      }
       updateAudioPlayState();
     });
     if(audioVolume){
