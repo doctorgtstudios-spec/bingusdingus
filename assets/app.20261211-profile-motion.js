@@ -480,10 +480,34 @@
       adminArea.classList.add("hidden");
     }
 
+    async function loadPhotonAppIdSetting(){
+      const input=document.getElementById("photonAppIdInput"),status=document.getElementById("photonAppIdStatus");
+      if(!input||!supabase||!isSiteAdmin)return;
+      status.textContent="Loading Photon settings...";
+      const {data,error}=await supabase.from("site_settings").select("setting_value").eq("setting_key","photon_app_id").maybeSingle();
+      if(error){status.textContent="Could not load setting: "+error.message;return;}
+      input.value=data?.setting_value||"";
+      status.textContent=input.value?"Photon App ID saved.":"No Photon App ID saved yet.";
+    }
+    function setupPhotonAppIdSetting(){
+      const input=document.getElementById("photonAppIdInput"),button=document.getElementById("savePhotonAppId"),status=document.getElementById("photonAppIdStatus");
+      if(!input||!button||button.dataset.ready)return;
+      button.dataset.ready="true";
+      button.addEventListener("click",async()=>{
+        if(!supabase||!isSiteAdmin)return;
+        const value=input.value.trim();
+        if(value&&!/^[a-f0-9-]{16,80}$/i.test(value)){status.textContent="That doesn't look like a valid Photon App ID.";return;}
+        button.disabled=true;status.textContent="Saving...";
+        const {error}=await supabase.from("site_settings").upsert({setting_key:"photon_app_id",setting_value:value,updated_at:new Date().toISOString()},{onConflict:"setting_key"});
+        button.disabled=false;
+        status.textContent=error?"Could not save: "+error.message:(value?"Photon App ID saved.":"Photon App ID cleared.");
+        if(!error)window.dispatchEvent(new CustomEvent("bd-photon-app-id-updated",{detail:{appId:value}}));
+      });
+    }
     const adminTabLoaded=new Set();
     function loadAdminTab(tab){
       if(!isSiteAdmin||!tab)return;
-      if(tab==="website"){
+      if(tab==="events"){if(!adminTabLoaded.has(tab)){adminTabLoaded.add(tab);setupPhotonAppIdSetting();loadPhotonAppIdSetting();}}\n      else if(tab==="website"){
         if(adminTabLoaded.has(tab))return;adminTabLoaded.add(tab);
         loadMusicSettingsIntoAdmin();loadSocialLinksIntoAdmin();loadProfileBackgroundIntoAdmin();loadAnalytics();
         const statusInput=document.getElementById("statusMessage");
