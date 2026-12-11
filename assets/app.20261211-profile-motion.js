@@ -2231,7 +2231,7 @@
       document.body.append(bar);
       const input=bar.querySelector("#liveTextEditorInput"),saveButton=bar.querySelector("#liveTextEditorSave"),saveStatus=bar.querySelector("#liveTextEditorSaveStatus");
       const blocked=new Set(["SCRIPT","STYLE","NOSCRIPT","SVG","PATH","CANVAS","INPUT","TEXTAREA","SELECT","OPTION"]);
-      const eligible=el=>!!el&&!blocked.has(el.tagName)&&!el.closest("#liveTextEditorBar,#adminArea,#maintenanceGate,dialog,[contenteditable=true]")&&el.children.length===0&&Array.from(el.childNodes).some(n=>n.nodeType===Node.TEXT_NODE&&n.textContent.trim());
+      const eligible=el=>!!el&&!blocked.has(el.tagName)&&!el.closest("#liveTextEditorBar,#maintenanceGate,dialog,[contenteditable=true]")&&el.children.length===0&&Array.from(el.childNodes).some(n=>n.nodeType===Node.TEXT_NODE&&n.textContent.trim());
       const keyFor=el=>{
         if(el.id)return "#"+el.id;
         const parts=[];let node=el;
@@ -2255,7 +2255,7 @@
       const queueSave=()=>{clearTimeout(saveTimer);saveStatus.textContent="Unsaved changes…";saveTimer=setTimeout(save,500);};
       const select=el=>{
         if(selectedElement)selectedElement.classList.remove("bd-live-text-selected");
-        selectedElement=el;const key=remember(el);input.value=el.textContent;saveStatus.textContent="Editing "+key;bar.classList.add("visible");input.focus();input.select();
+        selectedElement=el;selectedElement.classList.add("bd-live-text-selected");const key=remember(el);input.value=el.textContent;saveStatus.textContent="Editing "+key;bar.classList.add("visible");input.focus();input.select();
       };
       const onClick=event=>{
         if(!selecting)return;
