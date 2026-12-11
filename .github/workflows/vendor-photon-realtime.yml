@@ -1,6 +1,9 @@
 name: Vendor Photon Realtime Core
 on:
   workflow_dispatch:
+  push:
+    paths:
+      - '.github/workflows/vendor-photon-realtime.yml'
 permissions:
   contents: write
 jobs:
