@@ -560,15 +560,38 @@
 
     function applyProfileBackground(url){
       const value=typeof url==="string"?url.trim():"";
+      const existingVideo=document.getElementById("profileBackgroundVideo");
+      if(existingVideo)existingVideo.remove();
       if(value){
         try{
           const parsed=new URL(value);
           if(parsed.protocol!=="https:"||parsed.hostname!=="rpihduffjazxxgzaalvd.supabase.co")return;
-          document.documentElement.style.setProperty("--profile-background",'url("'+parsed.href+'")');
+          const isVideo=/\\.mp4$/i.test(parsed.pathname);
+          if(isVideo){
+            document.documentElement.style.removeProperty("--profile-background");
+            const video=document.createElement("video");
+            video.id="profileBackgroundVideo";
+            video.src=parsed.href;
+            video.autoplay=true;
+            video.muted=true;
+            video.loop=true;
+            video.playsInline=true;
+            video.setAttribute("aria-hidden","true");
+            Object.assign(video.style,{position:"fixed",inset:"0",width:"100%",height:"100%",objectFit:"cover",zIndex:"-1",pointerEvents:"none"});
+            document.documentElement.style.backgroundColor="#101010";
+            document.body.style.backgroundColor="transparent";
+            document.body.prepend(video);
+            video.play().catch(()=>{});
+          }else{
+            document.documentElement.style.setProperty("--profile-background",'url("'+parsed.href+'")');
+            document.body.style.removeProperty("background-color");
+          }
           document.body.classList.add("has-profile-background");
         }catch(e){console.warn("Invalid profile background URL:",e);}
       }else{
         document.documentElement.style.removeProperty("--profile-background");
+        document.documentElement.style.removeProperty("background-color");
+        document.body.style.removeProperty("background-color");
         document.body.classList.remove("has-profile-background");
       }
     }
@@ -596,13 +619,20 @@
       const file=document.getElementById("profileBackgroundFile").files[0];
       const button=document.getElementById("uploadProfileBackgroundBtn");
       if(!supabase){console.warn("Log in first.");return;}
-      if(!file){return;}
-      if(file.type!=="image/png"&&!file.name.toLowerCase().endsWith(".png")){console.warn("Only PNG images are supported.");return;}
-      if(file.size>8*1024*1024){console.warn("The PNG must be 8 MB or smaller.");return;}
+      if(!file)return;
+      const name=file.name.toLowerCase();
+      const isPng=file.type==="image/png"||name.endsWith(".png");
+      const isGif=file.type==="image/gif"||name.endsWith(".gif");
+      const isMp4=file.type==="video/mp4"||name.endsWith(".mp4");
+      if(!isPng&&!isGif&&!isMp4){console.warn("Choose a PNG, GIF, or MP4 file.");return;}
+      if((isPng||isGif)&&file.size>25*1024*1024){console.warn("Images and GIFs must be 25 MB or smaller.");return;}
+      if(isMp4&&file.size>100*1024*1024){console.warn("MP4 videos must be 100 MB or smaller.");return;}
       button.disabled=true;
       try{
-        const path="site-backgrounds/"+crypto.randomUUID()+".png";
-        const {error:uploadError}=await supabase.storage.from("announcements").upload(path,file,{upsert:false,contentType:"image/png"});
+        const extension=isMp4?"mp4":isGif?"gif":"png";
+        const contentType=isMp4?"video/mp4":isGif?"image/gif":"image/png";
+        const path="site-backgrounds/"+crypto.randomUUID()+"."+extension;
+        const {error:uploadError}=await supabase.storage.from("announcements").upload(path,file,{upsert:false,contentType});
         if(uploadError)throw uploadError;
         const publicUrl=supabase.storage.from("announcements").getPublicUrl(path).data.publicUrl;
         const {error:saveError}=await supabase.from("site_settings").upsert({setting_key:"profile_background_url",setting_value:publicUrl,updated_at:new Date().toISOString()},{onConflict:"setting_key"});
