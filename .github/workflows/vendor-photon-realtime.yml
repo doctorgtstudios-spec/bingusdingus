@@ -34,5 +34,6 @@ jobs:
             echo "Photon files are already up to date."
           else
             git commit -m "Vendor Photon Realtime Core 6.0.3"
+            git pull --rebase origin main
             git push
           fi
