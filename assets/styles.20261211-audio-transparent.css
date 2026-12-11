@@ -1249,3 +1249,27 @@ body>header,body>main,body>footer{position:relative;z-index:1}
   background:rgba(255,255,255,.28)!important;
   border:0!important;
 }
+
+
+/* Liquid glass experiment: remove opaque dark surfaces across the interface */
+:root{--liquid-surface:rgba(255,255,255,.065);--liquid-surface-hover:rgba(255,255,255,.11);--liquid-edge:rgba(255,255,255,.19)}
+body :is(.discord-card,.music-card,.audio-player,.live-members,.post,.comment,.comment-form,.feature-box,.panel,.metric,.poll-card,.poll-option,.event-control,.stuff-file-card,.stuff-upload-panel,.notification-preferences,.notification-optin,.community-suggestion-panel,.preview-dialog,.lightbox-dialog,.maintenance-notice,.utility-row button,.theme-select,.category-badge,.pin-badge,.reaction-btn,.share-btn,.comments-toggle,.content-tab,.action,.announcement-filters input,.announcement-filters select,input,textarea,select,.media-download,.media-file-link,.empty,.post-tools,.comments,.stuff-category-badge,.stuff-filter,.admin-note-dialog,.admin-history-dialog,.gif-picker-dialog,.gif-picker-shell,.gif-picker-item,.gif-picker-result,.storage-cleanup-entry,.activity-log-entry,.event-controls,.admin-management-grid,.admin-settings-grid,.admin-section-label,.suggestion-form,.poll-option-row,.poll-result,.poll-results,.poll-vote-button,.poll-create-form,.report-item,.postrow,.postrow-actions,.social-links a,.audio-art-button,.audio-transport-controls button,.admin-button-row button,.secondary-actions button,.primary-actions button,.notification-preferences-status,.announcement-filters,.stuff-filters,.comments-content,.comments-list,.comment-actions,.post-tools button,.admin-wrap .panel,.admin-wrap section,.admin-wrap .status,.admin-wrap .postrow,.admin-wrap .event-control,.admin-wrap .metric){
+ background-color:var(--liquid-surface)!important;
+ background-image:none!important;
+ border-color:var(--liquid-edge)!important;
+ box-shadow:0 8px 26px rgba(0,0,0,.12),inset 0 1px 0 rgba(255,255,255,.06)!important;
+ -webkit-backdrop-filter:blur(20px) saturate(150%)!important;
+ backdrop-filter:blur(20px) saturate(150%)!important;
+}
+body :is(.action,.reaction-btn,.share-btn,.comments-toggle,.content-tab,.stuff-filter,.utility-row button,.theme-select,.audio-transport-controls button,.admin-button-row button){background-color:rgba(255,255,255,.075)!important;color:#f4f4f4!important}
+body :is(.action:hover,.reaction-btn:hover,.share-btn:hover,.comments-toggle:hover,.content-tab:hover,.stuff-filter:hover){background-color:var(--liquid-surface-hover)!important}
+body :is(.content-tab.active,.stuff-filter.active){background-color:rgba(255,255,255,.17)!important}
+body :is(input,textarea,select){background-color:rgba(255,255,255,.055)!important;color:#f5f5f5!important}
+body :is(.post-tools,.comments-content,.comments-list,.postrow-actions,.comment-actions,.admin-button-row,.stuff-file-actions){background:transparent!important;box-shadow:none!important}
+body :is(.audio-player,.music-card,.discord-card,.live-members,.post,.comment,.panel,.feature-box,.metric,.poll-card,.stuff-file-card,.event-control,.preview-dialog,.lightbox-dialog,.gif-picker-dialog,.gif-picker-shell){border:1px solid var(--liquid-edge)!important}
+.audio-volume-control,.audio-volume-control input[type=range]{background:transparent!important}
+.audio-volume-control input[type=range]::-webkit-slider-runnable-track{background:rgba(255,255,255,.35)!important}
+.audio-volume-control input[type=range]::-moz-range-track{background:rgba(255,255,255,.35)!important}
+#bdEnterGate{background:rgba(255,255,255,.035)!important}
+#bdEnterButton{background:rgba(255,255,255,.08)!important}
+@media(prefers-reduced-transparency:reduce){body :is(.discord-card,.music-card,.audio-player,.live-members,.post,.comment,.panel,.feature-box,.metric,.poll-card,.stuff-file-card,.event-control,.preview-dialog,.lightbox-dialog){background-color:rgba(35,35,35,.88)!important;backdrop-filter:none!important}}
