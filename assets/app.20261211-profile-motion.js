@@ -1616,7 +1616,7 @@
       let timer;
       const timeout=new Promise((_,reject)=>{timer=setTimeout(()=>reject(new Error("Request timed out. Check the Supabase connection and try again.")),12000);});
       let data,error;
-      try{({data,error}=await Promise.race([supabase.from("announcements").select("id,title,body,category,created_at,is_pinned,scheduled_at,expires_at").order("created_at",{ascending:false}),timeout]));}
+      try{({data,error}=await Promise.race([supabase.from("announcements").select("id,title,body,category,created_at,is_pinned,scheduled_at,expires_at").order("created_at",{ascending:false}).limit(50),timeout]));}
       catch(e){postList.replaceChildren();postList.textContent="Could not load announcements: "+e.message;const retry=document.createElement("button");retry.type="button";retry.className="action secondary";retry.textContent="Retry";retry.addEventListener("click",loadAdminPosts);postList.append(" ",retry);return;}
       finally{clearTimeout(timer);}
       if(error){postList.textContent="Could not load announcements: "+error.message;return;}
