@@ -455,16 +455,51 @@
 
     (() => {
       const gate=document.getElementById("bdEnterGate");
-      const button=document.getElementById("bdEnterButton");
-      if(!gate||!button)return;
+      const subtitle=document.getElementById("bdEnterSubtitle");
+      const settingInput=document.getElementById("entrySubtitleSetting");
+      if(!gate)return;
       const enter=()=>{
         if(document.body.classList.contains("bd-entered"))return;
         document.body.classList.add("bd-entered");
         gate.classList.add("is-leaving");
         window.setTimeout(()=>gate.remove(),650);
       };
-      button.addEventListener("click",enter);
-      button.addEventListener("keydown",event=>{if(event.key==="Enter"||event.key===" "){event.preventDefault();enter();}});
+      gate.addEventListener("click",enter);
+      gate.addEventListener("keydown",event=>{
+        if(event.key==="Enter"||event.key===" "){event.preventDefault();enter();}
+      });
+      const loadSubtitle=async()=>{
+        try{
+          const response=await fetch(SUPABASE_URL+"/rest/v1/site_settings?setting_key=eq.entry_subtitle&select=setting_value&limit=1",{
+            headers:{apikey:SUPABASE_ANON_KEY,Accept:"application/json"},cache:"no-store"
+          });
+          if(!response.ok)return;
+          const rows=await response.json();
+          const value=rows[0]?.setting_value;
+          if(typeof value==="string"&&value.trim()&&subtitle)subtitle.textContent=value.trim().slice(0,100);
+          if(settingInput)settingInput.value=typeof value==="string"?value:"stay a while, it’s raining";
+        }catch(error){console.warn("Could not load entry subtitle:",error);}
+      };
+      loadSubtitle();
+      if(settingInput){
+        settingInput.addEventListener("change",async()=>{
+          const value=settingInput.value.trim().slice(0,100);
+          if(!supabase){settingInput.setCustomValidity("Admin connection is unavailable.");settingInput.reportValidity();return;}
+          try{
+            const {error}=await supabase.from("site_settings").upsert(
+              {setting_key:"entry_subtitle",setting_value:value},
+              {onConflict:"setting_key"}
+            );
+            if(error)throw error;
+            if(subtitle)subtitle.textContent=value||"";
+            settingInput.setCustomValidity("");
+          }catch(error){
+            console.warn("Could not save entry subtitle:",error);
+            settingInput.setCustomValidity("Could not save. Check the admin permissions and try again.");
+            settingInput.reportValidity();
+          }
+        });
+      }
     })();
 
     document.body.classList.add("custom-cursor");
