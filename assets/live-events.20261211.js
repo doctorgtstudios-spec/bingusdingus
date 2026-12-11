@@ -209,17 +209,19 @@
   }
 
   function syncBoss(enabled) {
-    if(!enabled) {
-      if(bossTimer)clearInterval(bossTimer);
-      bossTimer=0;bossHud?.remove();bossHud=null;return;
-    }
-    if(!bossHud) {
-      bossHud=document.createElement("section");bossHud.id="communityBossHud";bossHud.setAttribute("aria-label","Community boss event");
-      bossHud.innerHTML='<div class="bd-boss-top"><strong>Community boss</strong><span id="bdBossHealthText">Loading health...</span></div><div class="bd-boss-health"><span id="bdBossHealthFill"></span></div><div class="bd-boss-actions"><span id="bdBossMessage" role="status">Everyone hit it together.</span><button id="bdBossHit" type="button">Hit boss</button></div>';
-      document.body.append(bossHud);
-      document.getElementById("bdBossHit").addEventListener("click",damageBoss);
-      refreshBoss();bossTimer=setInterval(refreshBoss,12000);
-    }
+    if(!enabled){if(bossTimer)clearInterval(bossTimer);bossTimer=0;bossHud?._bdCleanup?.();bossHud?.remove();bossHud=null;return;}
+    if(bossHud)return;
+    bossHud=document.createElement("section");bossHud.id="communityBossHud";bossHud.setAttribute("aria-label","Community boss event");
+    bossHud.innerHTML='<div class="bd-boss-top"><strong>Community boss</strong><span id="bdBossHealthText">Loading health...</span></div><div class="bd-boss-health"><span id="bdBossHealthFill"></span></div><div class="bd-player-health"><span>Player HP</span><strong id="bdPlayerHp">100 / 100</strong><i><b id="bdPlayerHpFill"></b></i></div><div class="bd-boss-arena"><img id="bdBossCat" src="/cat-icon.svg" alt="Moving boss cat"><span id="bdBossMessage" role="status">Click the cat to damage it. Dodge the attacks.</span></div>';
+    document.body.append(bossHud);
+    const cat=document.getElementById("bdBossCat");let x=40,y=110,vx=2.2,vy=1.7,last=0,frame=0,shot=0,hp=100,shots=[];
+    cat.addEventListener("click",()=>{const n=Math.min(9,Number(cat.dataset.hits||0)+1);cat.dataset.hits=String(n);cat.style.setProperty("--shatter",n);cat.classList.add("bd-cat-hit");setTimeout(()=>cat.classList.remove("bd-cat-hit"),220);damageBoss();});
+    const move=e=>window.__bdBossCursor={x:e.clientX,y:e.clientY};window.addEventListener("pointermove",move,{passive:true});
+    const tick=now=>{if(!bossHud?.isConnected)return;frame=requestAnimationFrame(tick);if(document.hidden||now-last<28)return;const d=last?Math.min(2,(now-last)/16.67):1;last=now;x+=vx*d;y+=vy*d;const mx=Math.max(0,innerWidth-70),my=Math.max(80,innerHeight-170);if(x<0||x>mx)vx*=-1;if(y<70||y>my)vy*=-1;cat.style.transform="translate("+clamp(x,0,mx)+"px,"+clamp(y,70,my)+"px)";
+      if(now-shot>2300){const r=cat.getBoundingClientRect(),c=window.__bdBossCursor||{x:innerWidth/2,y:innerHeight/2},dx=c.x-r.left-r.width/2,dy=c.y-r.top-r.height/2,len=Math.hypot(dx,dy)||1,p=document.createElement("span");p.className="bd-boss-projectile";p.textContent=Math.random()<.5?"🔥":"🔪";document.body.append(p);shots.push({el:p,x:r.left+r.width/2,y:r.top+r.height/2,vx:dx/len*5.5,vy:dy/len*5.5});shot=now;}
+      const c=window.__bdBossCursor||{x:-1000,y:-1000};shots=shots.filter(p=>{p.x+=p.vx*d;p.y+=p.vy*d;p.el.style.left=p.x+"px";p.el.style.top=p.y+"px";if(Math.hypot(p.x-c.x,p.y-c.y)<26){hp=Math.max(0,hp-5);document.getElementById("bdPlayerHp").textContent=hp+" / 100";document.getElementById("bdPlayerHpFill").style.width=hp+"%";p.el.remove();return false;}if(p.x<0||p.y<0||p.x>innerWidth||p.y>innerHeight){p.el.remove();return false;}return true;});
+    };frame=requestAnimationFrame(tick);refreshBoss();bossTimer=setInterval(refreshBoss,10000);
+    bossHud._bdCleanup=()=>{cancelAnimationFrame(frame);clearInterval(bossTimer);window.removeEventListener("pointermove",move);shots.forEach(p=>p.el.remove());};
   }
 
   async function refreshBoss() {
@@ -237,22 +239,9 @@
   }
 
   async function damageBoss() {
-    const hit=document.getElementById("bdBossHit"),message=document.getElementById("bdBossMessage");
-    if(!hit||bossBusy)return;
-    bossBusy=true;hit.disabled=true;
-    try {
-      const response=await fetch(API+"/rest/v1/rpc/damage_community_boss",{method:"POST",headers:{...headers(),"Content-Type":"application/json"},body:"{}"});
-      if(!response.ok)throw new Error("Run supabase/live-events-boss.sql in Supabase SQL Editor.");
-      const rows=await response.json();
-      if(Array.isArray(rows)&&rows[0]) {
-        const text=document.getElementById("bdBossHealthText"),fill=document.getElementById("bdBossHealthFill");
-        const boss=rows[0];text.textContent=boss.hp.toLocaleString()+" / "+boss.max_hp.toLocaleString()+" HP";
-        fill.style.width=clamp((boss.hp/boss.max_hp)*100,0,100)+"%";
-        message.textContent=boss.hp<=0?"Boss defeated!":"Nice hit. Keep going.";
-        hit.disabled=boss.hp<=0;
-      } else await refreshBoss();
-    } catch(error) { if(message)message.textContent=error.message; }
-    finally { bossBusy=false;if(hit&&document.body.contains(hit)&&!hit.disabled)hit.disabled=false; }
+    const message=document.getElementById("bdBossMessage");if(!message||bossBusy)return;bossBusy=true;
+    try{const response=await fetch(API+"/rest/v1/rpc/damage_community_boss",{method:"POST",headers:{...headers(),"Content-Type":"application/json"},body:"{}"});if(!response.ok)throw new Error("Run supabase/live-events-boss.sql in Supabase SQL Editor.");const data=await response.json(),boss=Array.isArray(data)?data[0]:data;if(boss){document.getElementById("bdBossHealthText").textContent=boss.hp.toLocaleString()+" / "+boss.max_hp.toLocaleString()+" HP";document.getElementById("bdBossHealthFill").style.width=clamp(boss.hp/boss.max_hp*100,0,100)+"%";if(boss.hp<=0)message.textContent="Boss defeated!";}}
+    catch(error){message.textContent=error.message;}finally{bossBusy=false;}
   }
 
   document.addEventListener("DOMContentLoaded",()=>{
