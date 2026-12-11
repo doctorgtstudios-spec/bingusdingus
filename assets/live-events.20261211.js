@@ -272,12 +272,12 @@
       try{
         // Try two ESM CDNs so a single blocked CDN does not disable multiplayer.
         let mod,cdnError;
-        try{mod=await import("https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm");}
-        catch(error){cdnError=error;try{mod=await import("https://esm.sh/@supabase/supabase-js@2");}catch(second){throw new Error("Could not load Supabase client from either CDN: "+(second?.message||cdnError?.message||"network error"));}}
+        try{mod=await import("https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.1/+esm");}
+        catch(error){cdnError=error;try{mod=await import("https://esm.sh/@supabase/supabase-js@2.49.1");}catch(second){throw new Error("Could not load Supabase client from either CDN: "+(second?.message||cdnError?.message||"network error"));}}
         if(typeof mod.createClient!=="function")throw new Error("Supabase client loaded without createClient.");
-        presenceClient=mod.createClient(API,KEY,{
+        if(!presenceClient)presenceClient=mod.createClient(API,KEY,{
           auth:{persistSession:false,autoRefreshToken:false,detectSessionInUrl:false},
-          realtime:{params:{eventsPerSecond:10}}
+          realtime:{params:{eventsPerSecond:10},heartbeatIntervalMs:25000}
         });
         // Default Supabase channels are public. Keep channel config minimal for compatibility.
         presenceChannel=presenceClient.channel("community-boss-live",{
