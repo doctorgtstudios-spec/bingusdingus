@@ -20,8 +20,8 @@ jobs:
           cd /tmp/photon-package
           npm pack @photonengine/realtime-core@6.0.3
           tar -xzf photonengine-realtime-core-6.0.3.tgz
-          cp package/realtimecore.mjs "$GITHUB_WORKSPACE/vendor/photon-realtime-core/realtimecore.mjs"
-          cp package/realtimecore.wasm "$GITHUB_WORKSPACE/vendor/photon-realtime-core/realtimecore.wasm"
+          cp package/dist/native/realtimecore.mjs "$GITHUB_WORKSPACE/vendor/photon-realtime-core/realtimecore.mjs"
+          cp package/dist/native/realtimecore.wasm "$GITHUB_WORKSPACE/vendor/photon-realtime-core/realtimecore.wasm"
           test -s "$GITHUB_WORKSPACE/vendor/photon-realtime-core/realtimecore.mjs"
           test -s "$GITHUB_WORKSPACE/vendor/photon-realtime-core/realtimecore.wasm"
       - name: Commit vendored SDK files
