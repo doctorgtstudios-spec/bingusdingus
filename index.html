@@ -75,7 +75,7 @@
   <link rel="canonical" href="https://bingusdingus.pages.dev/">
   <link rel="icon" type="image/svg+xml" href="/cat-icon.svg">
   <title>Bingus Dingus</title>
-  <link rel="stylesheet" href="/assets/styles.20261204-community5.css?v=20261211-golden-bokeh">
+  <link rel="stylesheet" href="/assets/styles.20261204-community5.css?v=20261211-audio-player">
   <link rel="stylesheet" href="/assets/layout-fixes.20261204.css">
 </head>
 <body>
@@ -98,15 +98,14 @@
         <div id="socialLinks" class="social-links" aria-label="Social links"></div>
       </div>
     </section>
-    <div id="musicCard" class="music-card hidden" aria-live="polite">
-      <img id="musicCover" class="music-cover" alt="Track artwork" loading="lazy" decoding="async">
-      <div class="music-details">
-        <div id="musicTitle" class="music-title">Loading track...</div>
-        <div id="musicArtist" class="music-artist"></div>
+    <section id="musicCard" class="audio-player hidden" aria-label="Site music player">
+      <button id="audioPlayBtn" class="audio-play-btn" type="button" aria-label="Play audio"><span class="audio-play-icon"></span></button>
+      <div class="audio-player-main">
+        <div class="audio-player-top"><div><div id="musicTitle" class="audio-track-title">Now playing</div><div id="musicArtist" class="audio-track-subtitle">Bingus Dingus</div></div><div class="audio-equalizer" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div></div>
+        <div class="audio-progress-row"><span id="audioCurrentTime">0:00</span><input id="audioProgress" class="audio-progress" type="range" min="0" max="1000" value="0" aria-label="Audio position"><span id="audioDuration">0:00</span></div>
       </div>
-      <a id="musicOpen" class="music-open" href="#" target="_blank" rel="noopener noreferrer">Spotify</a>
-    </div>
-    <iframe id="spotifyPlayer" class="spotify-frame hidden" title="Spotify music player" allow="autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture" loading="lazy"></iframe>
+      <audio id="siteAudio" preload="auto" playsinline></audio>
+    </section>
   </header>
 
   <main>
@@ -237,7 +236,7 @@
         <section class="panel"><h2>Website background</h2><label for="profileBackgroundFile">Background file (PNG, GIF, or MP4)</label><input id="profileBackgroundFile" type="file" accept="image/png,.png,image/gif,.gif,video/mp4,.mp4"><div class="admin-button-row"><button class="action" id="uploadProfileBackgroundBtn" type="button">Upload background</button><button class="action secondary" id="removeProfileBackgroundBtn" type="button">Remove background</button></div></section>
         <section class="panel"><h2>Website analytics</h2><div id="analyticsPanel" class="analytics-grid"><div class="metric">Loading analytics...</div></div></section>
         <section class="panel"><h2>Social links</h2><label for="githubUrl">GitHub profile</label><input id="githubUrl" type="url" placeholder="https://github.com/username"><label for="youtubeUrl">YouTube channel</label><input id="youtubeUrl" type="url" placeholder="https://youtube.com/@username"><label for="tiktokUrl">TikTok profile</label><input id="tiktokUrl" type="url" placeholder="https://tiktok.com/@username"><label for="spotifyProfileUrl">Spotify profile</label><input id="spotifyProfileUrl" type="url" placeholder="https://open.spotify.com/user/username"><div class="admin-button-row"><button class="action" id="saveSocialsBtn" type="button">Save social links</button></div><div class="status" id="socialsStatus"></div></section>
-        <section class="panel"><h2>Music settings</h2><label for="spotifyTrackUrl">Spotify track link</label><input id="spotifyTrackUrl" type="url" placeholder="https://open.spotify.com/track/..."><div class="admin-button-row"><button class="action" id="saveMusicBtn" type="button">Save music</button></div></section>
+        <section class="panel"><h2>Site audio</h2><label for="siteAudioFile">Audio file (MP3, OGG, or WAV)</label><input id="siteAudioFile" type="file" accept="audio/mpeg,.mp3,audio/ogg,.ogg,audio/wav,.wav,audio/x-wav,.wav"><div class="admin-button-row"><button class="action" id="saveMusicBtn" type="button">Upload audio</button><button class="action secondary" id="removeMusicBtn" type="button">Remove audio</button></div><div id="musicAdminStatus" class="status" role="status" aria-live="polite"></div></section>
          <section class="panel gif-admin-panel"><h2>GIF search</h2><p class="gif-admin-note">Add provider browser keys to enable GIF search in comments and replies. These keys are visible to visitors, so restrict them to your website in each provider dashboard.</p><label for="gifGiphyKey">GIPHY API key</label><input id="gifGiphyKey" type="password" autocomplete="off" placeholder="GIPHY API key"><label for="gifKlipyKey">KLIPY app key</label><input id="gifKlipyKey" type="password" autocomplete="off" placeholder="KLIPY app key"><label class="inline-setting"><input id="gifKlipyApproved" type="checkbox"> I have prior approval from KLIPY to use it alongside other GIF providers.</label><label for="gifTenorKey">Tenor legacy API key (existing keys only)</label><input id="gifTenorKey" type="password" autocomplete="off" placeholder="Optional existing Tenor key"><div class="admin-button-row"><button class="action" id="saveGifKeysBtn" type="button">Save GIF settings</button></div><div class="status" id="gifKeysStatus"></div></section>
       </div>
       <section class="panel"><div class="admin-top"><h2>New announcement</h2><button class="action secondary" id="logoutBtn" type="button">Log out</button></div>
@@ -274,6 +273,6 @@
     </section>
   </section>
 
-  <script src="/assets/app.20261204-clean-ui.js?v=20261211-golden-bokeh" defer></script>
+  <script src="/assets/app.20261204-clean-ui.js?v=20261211-audio-player" defer></script>
 </body>
 </html>
