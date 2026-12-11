@@ -1434,3 +1434,15 @@ body.bd-earthquake>header,body.bd-earthquake>main,body.bd-earthquake>footer,body
 .bd-cat-shard{position:absolute;z-index:4;width:9px;height:9px;background:#eee;clip-path:polygon(50% 0,100% 100%,0 75%);animation:bdBossShard .85s ease-out forwards;pointer-events:none}
 @keyframes bdBossShard{to{transform:translate(var(--sx),var(--sy)) rotate(330deg) scale(.25);opacity:0}}
 #bdBossCat{opacity:calc(1 - var(--shatter,0)*.055);filter:drop-shadow(0 3px 7px #0009) saturate(calc(1 + var(--shatter,0)*.08))}
+
+/* Performance mode for lower-powered phones and PCs */
+html.bd-low-end body:before{animation:none!important;filter:none!important;transform:none!important}
+html.bd-low-end .discord-card,html.bd-low-end .audio-player,html.bd-low-end .content-tabs,
+html.bd-low-end .panel,html.bd-low-end .preview-dialog,html.bd-low-end #gravityControl,html.bd-low-end #communityBossHud{
+  -webkit-backdrop-filter:none!important;backdrop-filter:none!important;box-shadow:0 4px 14px rgba(0,0,0,.24)!important
+}
+html.bd-low-end .bd-reveal,html.bd-low-end .admin-tab-enter{transition:none!important;animation:none!important}
+html.bd-low-end #snowCanvas{opacity:.42}
+html.bd-low-end .discord-card{will-change:transform}
+.discord-card{perspective:1000px;transition:transform .12s ease-out;will-change:transform}
+@media(hover:none),(pointer:coarse){.discord-card{transition:transform .16s ease-out}}
