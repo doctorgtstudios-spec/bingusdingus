@@ -627,8 +627,23 @@
         if(Math.abs(tx-x)>.08||Math.abs(ty-y)>.08)raf=requestAnimationFrame(animate);else raf=0;
       }
       function move(e){
-        tx=((e.clientX/Math.max(1,innerWidth))-.5)*28;
-        ty=((e.clientY/Math.max(1,innerHeight))-.5)*56;
+        const card=targets[0];
+        const rect=card.getBoundingClientRect();
+        const cx=rect.left+rect.width/2;
+        const cy=rect.top+rect.height/2;
+        const dx=e.clientX-cx;
+        const dy=e.clientY-cy;
+        const nearestX=Math.max(rect.left,Math.min(e.clientX,rect.right));
+        const nearestY=Math.max(rect.top,Math.min(e.clientY,rect.bottom));
+        const distance=Math.hypot(e.clientX-nearestX,e.clientY-nearestY);
+        const range=170;
+        if(distance>range){
+          tx=0;ty=0;
+        }else{
+          const strength=1-(distance/range);
+          tx=Math.max(-1,Math.min(1,dx/Math.max(1,rect.width*.8)))*18*strength;
+          ty=Math.max(-1,Math.min(1,dy/Math.max(1,rect.height*.8)))*18*strength;
+        }
         if(!raf)raf=requestAnimationFrame(animate);
       }
       function reset(){tx=0;ty=0;if(!raf)raf=requestAnimationFrame(animate);}
