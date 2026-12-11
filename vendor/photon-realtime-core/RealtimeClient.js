@@ -1,7 +1,7 @@
 import { connectionStateCodec, disconnectCauseCodec, lobbyTypeCodec, } from './enums.js';
 import { RealtimeError } from './errors.js';
 import { EventHub, lobbyStatsFromNative, playerFromNative, roomListingFromNative, } from './events.js';
-import { loadNativeModule } from './native/loader.js?v=photon-sdk6';
+import { loadNativeModule } from './native/loader.js?v=photon-api7';
 import { expectBoolean, expectByte, expectInt, expectIntArray, expectNonEmptyString, expectProperties, expectString, expectStringArray, expectUint8Array, normalizeAuthenticationValues, normalizeClientOptions, normalizeConnectOptions, normalizeCreateRoomOptions, normalizeDirectMessageOptions, normalizeEventOptions, normalizeJoinRoomOptions, normalizeMatchmakingOptions, } from './options.js';
 import { Pump } from './pump.js';
 import { Room } from './Room.js';
