@@ -142,6 +142,7 @@
       audioCard.classList.remove("hidden");
       audioProgress.value="0";audioCurrentTime.textContent="0:00";audioDuration.textContent="0:00";
       updateAudioPlayState();
+      if(document.body.classList.contains("bd-entered"))audioEl.play().catch(error=>console.info("Browser did not allow audio autoplay:",error));
     }
     async function loadMusicSettings(){
       try{
