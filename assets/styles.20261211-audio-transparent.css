@@ -1663,3 +1663,16 @@ body.custom-cursor:has(a:hover) #customCursor,body.custom-cursor:has(button:hove
 .bd-boss-death-actions button{background:#eee;color:#171719;border-color:#eee}
 @keyframes bdBossDeathIn{from{opacity:0;transform:translateY(8px) scale(.98)}to{opacity:1;transform:translateY(0) scale(1)}}
 @media(prefers-reduced-motion:reduce){.bd-boss-death-card{animation:none}}
+
+
+/* Catcube Boss projectile knockback */
+#customCursor.bd-boss-cursor-knock{animation:bdBossCursorKnock .52s cubic-bezier(.18,.75,.3,1)}
+@keyframes bdBossCursorKnock{
+  0%{translate:0 0;rotate:0deg}
+  18%{translate:var(--bd-cursor-knock-x) var(--bd-cursor-knock-y);rotate:-12deg}
+  34%{translate:calc(var(--bd-cursor-knock-x)*-.22) calc(var(--bd-cursor-knock-y)*-.22);rotate:9deg}
+  52%{translate:calc(var(--bd-cursor-knock-x)*.12) calc(var(--bd-cursor-knock-y)*.12);rotate:-5deg}
+  72%{translate:calc(var(--bd-cursor-knock-x)*-.05) calc(var(--bd-cursor-knock-y)*-.05);rotate:2deg}
+  100%{translate:0 0;rotate:0deg}
+}
+@media(prefers-reduced-motion:reduce){#customCursor.bd-boss-cursor-knock{animation:none}}
