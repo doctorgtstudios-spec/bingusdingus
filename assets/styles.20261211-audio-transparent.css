@@ -1460,3 +1460,41 @@ body.bd-earthquake>header,body.bd-earthquake>main,body.bd-earthquake>footer,body
 #snowAdminPanel #snowControlPanel{grid-column:1/-1;max-width:760px}
 @media(min-width:1200px){.admin-tab-panel{grid-template-columns:repeat(3,minmax(0,1fr))}.admin-tab-panel>.admin-section-label{grid-column:1/-1}.admin-tab-panel>#eventsPanel{grid-column:1/-1}.admin-tab-panel .admin-settings-grid,.admin-tab-panel .admin-management-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
 @media(max-width:850px){#adminArea{width:min(100% - 20px,100%)}.admin-tab-panel,.admin-tab-panel .admin-settings-grid,.admin-tab-panel .admin-management-grid{grid-template-columns:minmax(0,1fr)}}
+
+
+/* Admin grid correction: the settings grids must span the full tab width */
+.admin-tab-panel>.admin-settings-grid,
+.admin-tab-panel>.admin-management-grid{grid-column:1/-1!important;width:100%;min-width:0}
+.admin-tab-panel>.admin-settings-grid>.panel,
+.admin-tab-panel>.admin-management-grid>.panel{min-width:0;width:100%}
+.admin-tab-panel>.admin-settings-grid{grid-template-columns:repeat(3,minmax(0,1fr))}
+.admin-tab-panel>#snowControlPanel{grid-column:1/-1!important;width:100%;max-width:none;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:center;gap:12px;padding:18px}
+#snowControlPanel>div:first-child,#snowControlPanel>.admin-button-row,#snowControlPanel>.status{grid-column:1/-1}
+#snowControlPanel label{min-width:0;margin:0}
+#snowControlPanel input[type=color]{width:100%;max-width:100%;min-height:42px}
+#snowControlPanel input[type=range]{width:100%;min-width:0}
+.admin-tab-panel .admin-section-label{margin-top:8px}
+.admin-tab-panel .panel h2{overflow-wrap:anywhere}
+.admin-tabs{gap:8px}
+.admin-tab{min-height:42px;padding:9px 16px}
+@media(max-width:1100px){
+  .admin-tab-panel>.admin-settings-grid,
+  .admin-tab-panel>.admin-management-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@media(max-width:760px),(hover:none),(pointer:coarse){
+  #adminArea{width:100%;max-width:100%;padding-inline:10px}
+  .admin-tab-panel{display:grid;grid-template-columns:minmax(0,1fr)!important;gap:12px}
+  .admin-tab-panel>.admin-settings-grid,
+  .admin-tab-panel>.admin-management-grid{grid-column:1/-1;grid-template-columns:minmax(0,1fr)!important;gap:12px}
+  .admin-tab-panel>.admin-settings-grid>.panel,
+  .admin-tab-panel>.admin-management-grid>.panel{grid-column:1/-1;width:100%}
+  .admin-tab-panel>.panel{grid-column:1/-1;width:100%}
+  .admin-tabs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;padding:7px}
+  .admin-tab{min-width:0;width:100%;min-height:44px;padding:8px 5px;font-size:12px;white-space:normal;line-height:1.15}
+  #snowControlPanel{grid-template-columns:minmax(0,1fr)!important;gap:9px;padding:14px}
+  #snowControlPanel>*{grid-column:1!important}
+  #snowControlPanel input[type=color],#snowControlPanel input[type=range]{width:100%;min-height:44px}
+  .admin-tab-panel .panel{padding:16px}
+  .admin-tab-panel .admin-button-row{display:flex;flex-wrap:wrap;gap:8px}
+  .admin-tab-panel .admin-button-row .action{flex:1 1 145px;min-height:44px}
+}
