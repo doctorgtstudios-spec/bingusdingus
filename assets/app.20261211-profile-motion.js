@@ -467,6 +467,22 @@
       adminArea.classList.add("hidden");
     }
 
+    const adminTabLoaded=new Set();
+    function loadAdminTab(tab){
+      if(!isSiteAdmin||!tab)return;
+      if(tab==="website"){
+        if(adminTabLoaded.has(tab))return;adminTabLoaded.add(tab);
+        loadMusicSettingsIntoAdmin();loadSocialLinksIntoAdmin();loadProfileBackgroundIntoAdmin();loadAnalytics();
+        const statusInput=document.getElementById("statusMessage");
+        fetch(SUPABASE_URL+"/rest/v1/site_settings?setting_key=eq.status_message&select=setting_value&limit=1",{headers:{apikey:SUPABASE_ANON_KEY}}).then(r=>r.json()).then(rows=>statusInput.value=rows[0]?.setting_value||"").catch(()=>{});
+      }else if(tab==="announcements"){if(!adminTabLoaded.has(tab)){adminTabLoaded.add(tab);loadAdminPosts();}}
+      else if(tab==="polls"){if(!adminTabLoaded.has(tab)){adminTabLoaded.add(tab);loadAdminPolls();}}
+      else if(tab==="moderation"){
+        if(!adminTabLoaded.has(tab)){adminTabLoaded.add(tab);loadVisitorBans();window.bdLoadBulkComments?.();loadAdminSuggestions();}
+        if(!adminTabLoaded.has("tools")){adminTabLoaded.add("tools");loadExtraAdminTools();}
+      }else if(tab==="tools"&&!adminTabLoaded.has("tools")){adminTabLoaded.add("tools");loadExtraAdminTools();}
+    }
+
     async function checkAdmin(session) {
       if (!session) {
         loginPanel.classList.remove("hidden");
@@ -493,16 +509,11 @@
       loginPanel.classList.add("hidden");
       dashboard.classList.remove("hidden");
       isSiteAdmin = true;
-      loadAdminPosts();
-      loadAdminPolls();
-      if(window.bdLoadBulkComments)window.bdLoadBulkComments();
-      loadVisitorBans();
-      loadMusicSettingsIntoAdmin();
-      loadSocialLinksIntoAdmin();
-      loadProfileBackgroundIntoAdmin();
-      loadAnalytics();
-      loadExtraAdminTools();
-      loadAdminSuggestions();
+      if(!dashboard.dataset.lazyAdminReady){
+        dashboard.dataset.lazyAdminReady="true";
+        dashboard.addEventListener("bd-admin-tab-change",event=>loadAdminTab(event.detail?.tab));
+      }
+      loadAdminTab(document.querySelector(".admin-tab.active")?.id?.replace("AdminTab","")||"website");
       stuffUploadPanel.classList.remove("hidden");
       stuffLoaded=false;
       if(!document.getElementById("stuffTabPanel").hidden)loadStuffFiles(true);
@@ -1232,7 +1243,7 @@
             try{
               const base=SUPABASE_URL+"/rest/v1/announcement_comments?announcement_id=eq."+encodeURIComponent(announcement.id);
               const [commentsResponse,likesResponse]=await Promise.all([
-                fetch(base+"&select=id,parent_comment_id,author_name,body,created_at,visitor_id,is_pinned&order=created_at.asc",{headers:commentHeaders,cache:"no-store",signal:commentsAbort.signal}),
+                fetch(base+"&select=id,parent_comment_id,author_name,body,created_at,visitor_id,is_pinned&order=created_at.asc&limit=100",{headers:commentHeaders,cache:"no-store",signal:commentsAbort.signal}),
                 fetch(SUPABASE_URL+"/rest/v1/announcement_comment_likes?announcement_id=eq."+encodeURIComponent(announcement.id)+"&select=comment_id,visitor_id",{headers:commentHeaders,cache:"no-store",signal:commentsAbort.signal})
               ]);
               if(!commentsResponse.ok)throw new Error("Comments unavailable: "+await commentsResponse.text());
@@ -1850,6 +1861,8 @@
     let stuffCategory="All";
     let stuffLoaded=false;
     let stuffLoading=false;
+    let stuffOffset=0,stuffHasMore=true;
+    const STUFF_PAGE_SIZE=24;
     const STUFF_BUCKET="stuff-files";
     const STUFF_MAX_BYTES=500*1024*1024;
     const stuffFilesEl=document.getElementById("stuffFiles");
@@ -1860,9 +1873,9 @@
       while(n>=1024&&u<units.length-1){n/=1024;u++;}
       return (u===0?Math.round(n):n.toFixed(1))+" "+units[u];
     }
-    function renderStuffFiles(rows){
-      stuffFilesEl.replaceChildren();
-      if(!rows.length){const empty=document.createElement("div");empty.className="empty";empty.textContent="No files in this category yet.";stuffFilesEl.append(empty);return;}
+    function renderStuffFiles(rows,append=false){
+      if(!append)stuffFilesEl.replaceChildren();
+      if(!rows.length&&!append){const empty=document.createElement("div");empty.className="empty";empty.textContent="No files in this category yet.";stuffFilesEl.append(empty);return;}
       rows.forEach(row=>{
         const card=document.createElement("article");card.className="stuff-file-card";
         const top=document.createElement("div");top.className="stuff-file-top";
@@ -1888,7 +1901,8 @@
         const controller=new AbortController();
         const timeout=setTimeout(()=>controller.abort(),12000);
         try{
-          const params=new URLSearchParams({select:"id,title,description,category,file_name,storage_path,public_url,file_size,created_at",order:"created_at.desc",limit:"250"});
+          if(force&&!append){stuffOffset=0;stuffHasMore=true;renderStuffFiles([]);}
+        const params=new URLSearchParams({select:"id,title,description,category,file_name,storage_path,public_url,file_size,created_at",order:"created_at.desc",limit:String(STUFF_PAGE_SIZE),offset:String(stuffOffset)});
           if(stuffCategory!=="All")params.set("category","eq."+stuffCategory);
           const response=await fetch(SUPABASE_URL+"/rest/v1/site_files?"+params.toString(),{
             headers:{apikey:SUPABASE_ANON_KEY,Accept:"application/json"},
@@ -1899,7 +1913,8 @@
             throw new Error("Stuff library request failed (HTTP "+response.status+"). "+detail.slice(0,240));
           }
           const data=await response.json();
-          renderStuffFiles(data||[]);stuffLoaded=true;
+          renderStuffFiles(data||[],append);stuffOffset+=data.length;stuffHasMore=data.length===STUFF_PAGE_SIZE;stuffLoaded=!stuffHasMore;
+          const more=document.getElementById("stuffLoadMore");if(more){more.classList.toggle("hidden",!stuffHasMore);more.disabled=false;}
         }finally{clearTimeout(timeout);}
       }catch(error){
         stuffFilesEl.textContent=error.name==="AbortError"?"Stuff library request timed out.":"Could not load files: "+(error.message||"check the Stuff library SQL setup.");
@@ -1912,6 +1927,7 @@
       loadStuffFiles(true);
     }));
     window.bdLoadStuffFiles=loadStuffFiles;
+    document.getElementById("stuffLoadMore")?.addEventListener("click",event=>{event.currentTarget.disabled=true;loadStuffFiles(false,true);});
     async function deleteStuffFile(row,button){
       if(!isSiteAdmin||!confirm("Delete "+row.file_name+"? This cannot be undone."))return;
       button.disabled=true;
