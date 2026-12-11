@@ -1201,6 +1201,5 @@ body>header,body>main,body>footer{position:relative;z-index:1}
 .audio-transport-controls #audioStopBtn.is-stopped .audio-stop-icon{display:none}
 .audio-transport-controls #audioStopBtn.is-stopped .audio-stop-play-icon{display:block}
 
-header,main{transform:translate3d(var(--pointer-x,0px),var(--pointer-y,0px),0);will-change:transform}
-@media(max-width:700px){header,main{transform:none!important;will-change:auto}}
-@media(prefers-reduced-motion:reduce){header,main{transform:none!important}}
+header,main{translate:var(--pointer-x,0px) var(--pointer-y,0px);will-change:translate}
+@media(max-width:700px){header,main{will-change:auto}}
