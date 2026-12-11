@@ -566,7 +566,7 @@
         try{
           const parsed=new URL(value);
           if(parsed.protocol!=="https:"||parsed.hostname!=="rpihduffjazxxgzaalvd.supabase.co")return;
-          const isVideo=/\\.mp4$/i.test(parsed.pathname);
+          const isVideo=/\.mp4$/i.test(parsed.pathname);
           if(isVideo){
             document.documentElement.style.removeProperty("--profile-background");
             const video=document.createElement("video");
