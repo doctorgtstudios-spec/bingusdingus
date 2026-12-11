@@ -297,6 +297,19 @@
           const appId=String(settingsRows?.[0]?.setting_value||"").trim();
           if(!appId)throw new Error("Photon Voice App ID is missing. Admin: Live Events → Photon Voice.");
           if(attempt!==bossVoiceAttempt||!bossHud?.isConnected)return;
+          try{
+            Photon.Voice.setLogLevel(Photon.LogLevel.INFO);
+            Photon.Voice.setLogFunc((level,message)=>{
+              const detail=String(message||"");
+              if(/microphone|getUserMedia|permission|audio.?input|media.?device/i.test(detail)){
+                console.warn("[Bingus Dingus] Photon Voice:",detail);
+                if(/denied|notallowed|permission/i.test(detail)){
+                  setVoiceButton("Enable microphone",false);
+                  setVoiceStatus("Quest Browser blocked microphone access. Allow the mic for bingusdingus.pages.dev in site permissions, then try again.");
+                }
+              }
+            });
+          }catch(_){}
           const client=new Photon.Voice.LoadBalancingVoiceClient(Photon.ConnectionProtocol.Wss,appId,"bingusdingus-voice-v1");
           bossVoiceClient=client;
           client.voiceClient.setOnRemoteVoiceInfoAction((playerNumber,voiceNumber,info)=>{
