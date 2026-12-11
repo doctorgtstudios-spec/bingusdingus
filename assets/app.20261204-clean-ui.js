@@ -610,7 +610,6 @@
     (() => {
       const cursor=document.getElementById("customCursor");
       let targetX=innerWidth/2,targetY=innerHeight/2,currentX=targetX,currentY=targetY,frame=0;
-      const spotify=document.getElementById("spotifyPlayer");
       function animateCursor(){
         frame=0;currentX+=(targetX-currentX)*0.28;currentY+=(targetY-currentY)*0.28;
         cursor.style.left=currentX+"px";cursor.style.top=currentY+"px";
@@ -618,9 +617,6 @@
       }
       document.addEventListener("pointermove",e=>{
         targetX=e.clientX;targetY=e.clientY;
-        const rect=spotify&&!spotify.classList.contains("hidden")?spotify.getBoundingClientRect():null;
-        const overSpotify=rect&&targetX>=rect.left-14&&targetX<=rect.right+14&&targetY>=rect.top-14&&targetY<=rect.bottom+14;
-        cursor.style.display=overSpotify?"none":"block";
         if(!frame)frame=requestAnimationFrame(animateCursor);
       },{passive:true});
       document.addEventListener("pointerleave",()=>{cursor.style.display="none";});
@@ -1751,13 +1747,8 @@
         )
         .on(
           "postgres_changes",
-          { event: "*", schema: "public", table: "site_settings", filter: "setting_key=eq.spotify_track_url" },
-          (payload) => {
-            const updatedUrl = payload.new && payload.new.setting_value;
-            if (updatedUrl && normalizeSpotifyTrackUrl(updatedUrl)) {
-              renderSpotifyTrack(updatedUrl);
-            }
-          }
+          { event: "*", schema: "public", table: "site_settings", filter: "setting_key=eq.music_audio_url" },
+          () => { loadMusicSettings(); }
         )
         .on(
           "postgres_changes",
