@@ -290,9 +290,18 @@
         const settingsRows=await settingsResponse.json();
         const appId=String(settingsRows?.[0]?.setting_value||"").trim();
         if(!appId)throw new Error("Photon App ID is missing. Save it in Admin → Live Events → Photon Realtime.");
-        const sdkUrl="https://cdn.jsdelivr.net/npm/@photonengine/realtime-core@6.0.3/realtimecore.mjs";
-        const wasmUrl="https://cdn.jsdelivr.net/npm/@photonengine/realtime-core@6.0.3/realtimecore.wasm";
-        const photon=await import(sdkUrl);
+        const wasmUrl="https://unpkg.com/@photonengine/realtime-core@6.0.3/realtimecore.wasm";
+        let photon,importErrors=[];
+        const moduleUrls=[
+          "https://esm.sh/@photonengine/realtime-core@6.0.3",
+          "https://unpkg.com/@photonengine/realtime-core@6.0.3/realtimecore.mjs",
+          "https://cdn.jsdelivr.net/npm/@photonengine/realtime-core@6.0.3/realtimecore.mjs"
+        ];
+        for(const url of moduleUrls){
+          try{photon=await import(url);if(typeof photon.createRealtimeClient==="function")break;throw new Error("SDK entry point missing createRealtimeClient");}
+          catch(error){importErrors.push(url+": "+(error?.message||String(error)));photon=null;}
+        }
+        if(!photon)throw new Error("Could not load Photon SDK from available CDNs. "+importErrors.join(" | "));
         if(typeof photon.createRealtimeClient!=="function")throw new Error("Photon SDK loaded, but createRealtimeClient was not found.");
         const client=await photon.createRealtimeClient({appId,appVersion:"bingusdingus-boss-v1",wasm:{url:wasmUrl},autoPump:{intervalMs:33}});
         if(attempt!==presenceAttempt){client.dispose();return;}
