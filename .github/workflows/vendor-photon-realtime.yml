@@ -25,6 +25,17 @@ jobs:
           test -s "$GITHUB_WORKSPACE/vendor/photon-realtime-core/native/loader.js"
           test -s "$GITHUB_WORKSPACE/vendor/photon-realtime-core/native/realtimecore.mjs"
           test -s "$GITHUB_WORKSPACE/vendor/photon-realtime-core/native/realtimecore.wasm"
+          node --input-type=module <<'NODE'
+          import fs from 'node:fs';
+          const wasmPath = process.env.GITHUB_WORKSPACE + '/vendor/photon-realtime-core/native/realtimecore.wasm';
+          const bytes = fs.readFileSync(wasmPath);
+          const module = new WebAssembly.Module(bytes);
+          const exports = WebAssembly.Module.exports(module);
+          console.log('Photon WASM exports:', JSON.stringify(exports));
+          if (!exports.some((entry) => entry.kind === 'memory' && entry.name === 'Z')) {
+            throw new Error('Photon WASM does not export the memory name expected by realtimecore.mjs (Z).');
+          }
+          NODE
       - name: Commit vendored SDK files
         run: |
           git config user.name "github-actions[bot]"
