@@ -13,7 +13,7 @@
  *
  * @packageDocumentation
  */
-export { createRealtimeClient, preloadRealtime, RealtimeClient } from './RealtimeClient.js?v=photon-sdk6';
+export { createRealtimeClient, preloadRealtime, RealtimeClient } from './RealtimeClient.js?v=photon-api7';
 export { Room } from './Room.js';
 export { RealtimeError, isRealtimeError } from './errors.js';
 export { getNativeVersion as getVersion } from './native/loader.js';
