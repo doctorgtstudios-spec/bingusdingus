@@ -1649,3 +1649,17 @@ body.bd-earthquake>header,body.bd-earthquake>main,body.bd-earthquake>footer,body
 body.custom-cursor #customCursor{border-color:var(--bd-boss-cursor-color,#fff)!important}
 body.custom-cursor:has(a:hover) #customCursor,body.custom-cursor:has(button:hover) #customCursor{background:color-mix(in srgb,var(--bd-boss-cursor-color,#a99aff) 22%,transparent)!important}
 .bd-boss-remote-cursor{transition:left .05s linear,top .05s linear}
+
+
+/* Catcube Boss death overlay */
+#bdBossDeathScreen{position:fixed;inset:0;z-index:2147483600;display:grid;place-items:center;padding:20px;background:rgba(5,5,7,.82);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);color:#fff}
+#bdBossDeathScreen[hidden]{display:none}
+.bd-boss-death-card{width:min(390px,100%);padding:30px 24px;text-align:center;border:1px solid rgba(255,255,255,.16);border-radius:18px;background:#151518;box-shadow:0 20px 70px #0009;animation:bdBossDeathIn .22s ease-out}
+.bd-boss-death-mark{width:58px;height:58px;display:grid;place-items:center;margin:0 auto 14px;border:1px solid rgba(255,105,105,.35);border-radius:50%;background:rgba(210,55,65,.14);color:#ff737b;font-size:42px;line-height:1}
+.bd-boss-death-card h2{margin:0 0 8px;font-size:27px;letter-spacing:-.7px}
+.bd-boss-death-card p{margin:0 0 22px;color:#aaa;font-size:13px}
+.bd-boss-death-actions{display:grid;gap:9px}
+.bd-boss-death-actions a,.bd-boss-death-actions button{min-height:44px;display:flex;align-items:center;justify-content:center;padding:10px 14px;border:1px solid rgba(255,255,255,.15);border-radius:10px;background:#29292e;color:#fff;text-decoration:none;font:inherit;font-size:13px;font-weight:650;cursor:pointer}
+.bd-boss-death-actions button{background:#eee;color:#171719;border-color:#eee}
+@keyframes bdBossDeathIn{from{opacity:0;transform:translateY(8px) scale(.98)}to{opacity:1;transform:translateY(0) scale(1)}}
+@media(prefers-reduced-motion:reduce){.bd-boss-death-card{animation:none}}
