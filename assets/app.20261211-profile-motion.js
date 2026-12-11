@@ -921,13 +921,14 @@
       if(activeSiteEvents.has("bouncing-cats")){
         const eventId=String(event.id||"legacy-bouncing-cats");
         const requestedCount=Math.max(1,Math.min(10000,Number.parseInt(event.count,10)||72));
-        if(bouncingCatsLayer&&bouncingCatsLayer.dataset.eventId===eventId&&Number(bouncingCatsLayer.dataset.count)===requestedCount)return;
+        if(bouncingCatsLayer&&bouncingCatsLayer.dataset.eventId===eventId&&Number(bouncingCatsLayer.dataset.count)===requestedCount){bouncingCatsLayer.dataset.speed=String(Math.max(0.1,Math.min(5,Number(event.speed)||1)));return;}
         clearBouncingCats();
         activeBouncingCatsId=eventId;
         const canvas=document.createElement("canvas");
         canvas.className="bouncing-cat-cubes";
         canvas.dataset.eventId=eventId;
         canvas.dataset.count=String(requestedCount);
+        canvas.dataset.speed=String(Math.max(0.1,Math.min(5,Number(event.speed)||1)));
         canvas.setAttribute("aria-hidden","true");
         canvas.style.position="fixed";
         canvas.style.inset="0";
@@ -964,7 +965,8 @@
           let bounced=false;
           if(icon.complete&&icon.naturalWidth){
             for(const cube of cubes){
-              cube.x+=cube.vx*delta;cube.y+=cube.vy*delta;
+              const speed=Math.max(0.1,Math.min(5,Number(canvas.dataset.speed)||1));
+              cube.x+=cube.vx*delta*speed;cube.y+=cube.vy*delta*speed;
               if(cube.x<=0){cube.x=0;cube.vx=Math.abs(cube.vx);bounced=true;}
               else if(cube.x+cube.size>=width){cube.x=Math.max(0,width-cube.size);cube.vx=-Math.abs(cube.vx);bounced=true;}
               if(cube.y<=0){cube.y=0;cube.vy=Math.abs(cube.vy);bounced=true;}
@@ -1004,10 +1006,12 @@
       }else modes.delete(mode);
       const countInput=document.getElementById("bouncingCatsCount");
       const count=Math.max(1,Math.min(10000,Number.parseInt(countInput?.value,10)||72));
+      const speedInput=document.getElementById("bouncingCatsSpeed");
+      const speed=Math.max(0.1,Math.min(5,Number(speedInput?.value)||1));
       const expiresAt=modes.has("bouncing-cats")
         ?(mode==="bouncing-cats"&&enabled?Date.now()+10000:activeBouncingCatsExpiresAt)
         :null;
-      const event={events:[...modes],count,id:modes.has("bouncing-cats")?(activeBouncingCatsId||crypto.randomUUID()):null,expiresAt};
+      const event={events:[...modes],count,speed,id:modes.has("bouncing-cats")?(activeBouncingCatsId||crypto.randomUUID()):null,expiresAt};
       const {error}=await supabase.from("site_settings").upsert({setting_key:EVENT_SETTING_KEY,setting_value:JSON.stringify(event),updated_at:new Date().toISOString()},{onConflict:"setting_key"});
       buttonIds.forEach(id=>{const b=document.getElementById(id);if(b)b.disabled=false;});
       const status=document.getElementById("eventStatus");
@@ -1017,6 +1021,11 @@
     }
     document.getElementById("startRainbowEvent").addEventListener("click",()=>setSiteEvent("rainbow",true));
     document.getElementById("stopRainbowEvent").addEventListener("click",()=>setSiteEvent("rainbow",false));
+    const catSpeedInput=document.getElementById("bouncingCatsSpeed");
+    const catSpeedValue=document.getElementById("bouncingCatsSpeedValue");
+    catSpeedInput?.addEventListener("input",()=>{
+      if(catSpeedValue)catSpeedValue.textContent=Number(catSpeedInput.value).toFixed(1)+"×";
+    });
     document.getElementById("startBouncingCatsEvent").addEventListener("click",()=>{const requested=Math.max(1,Number.parseInt(document.getElementById("bouncingCatsCount")?.value,10)||72);if(requested>2000&&!confirm(`You are about to show ${requested.toLocaleString()} cat cubes. This may significantly slow down browsers. Continue?`))return;setSiteEvent("bouncing-cats",true);});
     document.getElementById("stopBouncingCatsEvent").addEventListener("click",()=>setSiteEvent("bouncing-cats",false));
     loadSiteEvent();
