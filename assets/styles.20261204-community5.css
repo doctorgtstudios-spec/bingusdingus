@@ -1102,3 +1102,25 @@ body.bd-entered>.live-members{animation-delay:.08s}
 @media(prefers-reduced-motion:reduce){
   #bdEnterGate::before{animation:none}
 }
+
+
+/* Entry screen: plain text, click anywhere, blurred background only */
+#bdEnterGate{
+  cursor:pointer;
+  background:rgba(7,6,13,.28)!important;
+  backdrop-filter:blur(17px) saturate(.72)!important;
+  -webkit-backdrop-filter:blur(17px) saturate(.72)!important;
+}
+#bdEnterGate::before,#bdEnterGate::after{content:none!important;display:none!important;animation:none!important}
+.bd-enter-content{gap:12px!important;pointer-events:none}
+.bd-enter-prompt{
+  margin:0;color:#f4efff;font-size:13px;font-weight:500;
+  letter-spacing:.12em;text-transform:lowercase;
+  text-shadow:0 2px 18px rgba(0,0,0,.8);
+}
+.bd-enter-subtitle{
+  margin:0;color:rgba(238,232,255,.72);font-size:12px;
+  font-weight:400;letter-spacing:.1em;text-transform:lowercase;
+  text-shadow:0 2px 18px rgba(0,0,0,.55);
+}
+#bdEnterGate:focus-visible{outline:1px solid rgba(167,139,250,.7);outline-offset:-8px}
