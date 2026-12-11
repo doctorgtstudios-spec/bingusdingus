@@ -2314,7 +2314,7 @@
 // Subtle scroll reveals. Newly rendered cards are observed automatically.
     (() => {
       if(!("IntersectionObserver" in window)||window.matchMedia("(prefers-reduced-motion: reduce)").matches)return;
-      const selector=".discord-card,.audio-player,main>.content-tabs,main>.content-tab-panel>.section-title,.post,.poll-card,.stuff-file-card,.community-suggestion-panel,footer";
+      const selector=".discord-card,.audio-player,main>.content-tabs,main>.content-tab-panel>.section-title,.post,.poll-card,.stuff-file-card,.community-suggestion-panel,footer,.admin-wrap .panel,.admin-section-label,.admin-tab-panel";
       const observer=new IntersectionObserver(entries=>{
         entries.forEach(entry=>{
           if(entry.isIntersecting){
