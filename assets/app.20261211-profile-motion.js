@@ -3,73 +3,18 @@
 
     const DISCORD_USER_ID = "1373579197208985742";
 
-    // Lightweight decorative snowfall; respects reduced-motion preferences.
+    // Shared, admin-configurable snowfall.
     (() => {
-      const canvas = document.getElementById("snowCanvas");
-      const ctx = canvas && canvas.getContext("2d");
-      if (!ctx || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-
-      let width = 0, height = 0, flakes = [];
-      const coarsePointer = window.matchMedia("(pointer: coarse)").matches;
-      const lowEnd = (navigator.deviceMemory && navigator.deviceMemory <= 4) || (navigator.hardwareConcurrency && navigator.hardwareConcurrency <= 4);
-      const amount = lowEnd ? 10 : Math.min(coarsePointer ? 24 : 42, Math.max(coarsePointer ? 10 : 16, Math.floor(window.innerWidth / (coarsePointer ? 34 : 28))));
-      function resizeSnow() {
-        const dpr = Math.min(window.devicePixelRatio || 1, 1.25);
-        width = window.innerWidth;
-        height = window.innerHeight;
-        canvas.width = Math.floor(width * dpr);
-        canvas.height = Math.floor(height * dpr);
-        canvas.style.width = width + "px";
-        canvas.style.height = height + "px";
-        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-        flakes = Array.from({ length: amount }, () => ({
-          x: Math.random() * width,
-          y: Math.random() * height,
-          radius: Math.random() * 2.1 + 0.6,
-          speed: Math.random() * 1.15 + 0.65,
-          drift: (Math.random() - 0.5) * 0.45,
-          opacity: Math.random() * 0.55 + 0.2
-        }));
-      }
-      let lastSnowFrame = 0;
-      let snowFrame = 0;
-      function drawSnow(timestamp = 0) {
-        snowFrame = 0;
-        if (document.hidden) return;
-        if (timestamp - lastSnowFrame < (lowEnd ? 66.7 : 50)) {
-          snowFrame = requestAnimationFrame(drawSnow);
-          return;
-        }
-        lastSnowFrame = timestamp;
-        ctx.clearRect(0, 0, width, height);
-        for (const flake of flakes) {
-          ctx.beginPath();
-          ctx.arc(flake.x, flake.y, flake.radius, 0, Math.PI * 2);
-          ctx.fillStyle = "rgba(255,255,255," + flake.opacity + ")";
-          ctx.fill();
-          flake.y += flake.speed;
-          flake.x += flake.drift + Math.sin(flake.y * 0.012) * 0.18;
-          if (flake.y > height + 5) {
-            flake.y = -5;
-            flake.x = Math.random() * width;
-          }
-          if (flake.x < -5) flake.x = width + 5;
-          if (flake.x > width + 5) flake.x = -5;
-        }
-        snowFrame = requestAnimationFrame(drawSnow);
-      }
-      resizeSnow();
-      window.addEventListener("resize", resizeSnow, { passive: true });
-      document.addEventListener("visibilitychange", () => {
-        if (document.hidden) {
-          if (snowFrame) cancelAnimationFrame(snowFrame);
-          snowFrame = 0;
-        } else {
-          lastSnowFrame = 0;
-          if (!snowFrame) snowFrame = requestAnimationFrame(drawSnow);
-        }
-      });
-      snowFrame = requestAnimationFrame(drawSnow);
+      const canvas=document.getElementById("snowCanvas"),ctx=canvas&&canvas.getContext("2d");
+      if(!ctx||window.matchMedia("(prefers-reduced-motion: reduce)").matches)return;
+      let width=0,height=0,flakes=[],snowFrame=0;
+      const config={amount:48,color:"#ffffff",speed:1};
+      function createFlake(randomY=true){return{x:Math.random()*width,y:randomY?Math.random()*height:-6,radius:Math.random()*2.1+.6,speed:(Math.random()*1.15+.65)*config.speed,drift:(Math.random()-.5)*.45,opacity:Math.random()*.55+.2};}
+      function resizeSnow(){const dpr=Math.min(window.devicePixelRatio||1,1.5);width=innerWidth;height=innerHeight;canvas.width=Math.floor(width*dpr);canvas.height=Math.floor(height*dpr);canvas.style.width=width+"px";canvas.style.height=height+"px";ctx.setTransform(dpr,0,0,dpr,0,0);flakes=Array.from({length:config.amount},()=>createFlake());}
+      function setSnowSettings(next){if(!next)return;if(Number.isFinite(Number(next.amount)))config.amount=Math.max(0,Math.min(300,Math.round(Number(next.amount))));if(typeof next.color==="string"&&/^#[0-9a-f]{6}$/i.test(next.color))config.color=next.color;if(Number.isFinite(Number(next.speed)))config.speed=Math.max(.2,Math.min(4,Number(next.speed)));while(flakes.length<config.amount)flakes.push(createFlake());if(flakes.length>config.amount)flakes.length=config.amount;flakes.forEach(f=>f.speed=(Math.random()*1.15+.65)*config.speed);}
+      window.bdSetSnowSettings=setSnowSettings;
+      function drawSnow(){snowFrame=0;if(document.hidden)return;ctx.clearRect(0,0,width,height);for(const f of flakes){ctx.beginPath();ctx.arc(f.x,f.y,f.radius,0,Math.PI*2);ctx.fillStyle=config.color;ctx.globalAlpha=f.opacity;ctx.fill();ctx.globalAlpha=1;f.y+=f.speed;f.x+=f.drift+Math.sin(f.y*.012)*.18;if(f.y>height+5)Object.assign(f,createFlake(false));if(f.x< -5)f.x=width+5;if(f.x>width+5)f.x=-5;}snowFrame=requestAnimationFrame(drawSnow);}
+      resizeSnow();window.addEventListener("resize",resizeSnow,{passive:true});document.addEventListener("visibilitychange",()=>{if(document.hidden){if(snowFrame)cancelAnimationFrame(snowFrame);snowFrame=0;}else if(!snowFrame)snowFrame=requestAnimationFrame(drawSnow);});snowFrame=requestAnimationFrame(drawSnow);
     })();
 
     const VISITOR_ID_KEY = "bd_visitor_id";
@@ -619,38 +564,12 @@
 
 
     (() => {
-      const targets=[document.querySelector(".discord-card")].filter(Boolean);
-      if(!targets.length)return;
+      const card=document.querySelector(".discord-card");if(!card)return;
       let tx=0,ty=0,x=0,y=0,raf=0;
-      function animate(){
-        x+=(tx-x)*.24;y+=(ty-y)*.24;
-        targets.forEach(el=>{el.style.setProperty("--pointer-x",x.toFixed(2)+"px");el.style.setProperty("--pointer-y",y.toFixed(2)+"px");el.style.setProperty("--pointer-tilt-x",(x/30*14).toFixed(2)+"deg");el.style.setProperty("--pointer-tilt-y",(-y/30*14).toFixed(2)+"deg");});
-        if(Math.abs(tx-x)>.08||Math.abs(ty-y)>.08)raf=requestAnimationFrame(animate);else raf=0;
-      }
-      function move(e){
-        const card=targets[0];
-        const rect=card.getBoundingClientRect();
-        const cx=rect.left+rect.width/2;
-        const cy=rect.top+rect.height/2;
-        const dx=e.clientX-cx;
-        const dy=e.clientY-cy;
-        const nearestX=Math.max(rect.left,Math.min(e.clientX,rect.right));
-        const nearestY=Math.max(rect.top,Math.min(e.clientY,rect.bottom));
-        const distance=Math.hypot(e.clientX-nearestX,e.clientY-nearestY);
-        const range=260;
-        if(distance>range){
-          tx=0;ty=0;
-        }else{
-          const strength=1-(distance/range);
-          tx=Math.max(-1,Math.min(1,dx/Math.max(1,rect.width*.8)))*30*strength;
-          ty=Math.max(-1,Math.min(1,dy/Math.max(1,rect.height*.8)))*18*strength;
-        }
-        if(!raf)raf=requestAnimationFrame(animate);
-      }
+      function animate(){raf=0;x+=(tx-x)*.18;y+=(ty-y)*.18;card.style.setProperty("--pointer-tilt-x",x.toFixed(2)+"deg");card.style.setProperty("--pointer-tilt-y",y.toFixed(2)+"deg");if(Math.abs(tx-x)>.04||Math.abs(ty-y)>.04)raf=requestAnimationFrame(animate);}
+      function move(e){const r=card.getBoundingClientRect(),px=Math.max(-1,Math.min(1,(e.clientX-(r.left+r.width/2))/(r.width/2))),py=Math.max(-1,Math.min(1,(e.clientY-(r.top+r.height/2))/(r.height/2)));const nx=Math.max(r.left,Math.min(e.clientX,r.right)),ny=Math.max(r.top,Math.min(e.clientY,r.bottom)),d=Math.hypot(e.clientX-nx,e.clientY-ny),strength=Math.max(0,1-d/220);tx=px*10*strength;ty=-py*10*strength;if(!raf)raf=requestAnimationFrame(animate);}
       function reset(){tx=0;ty=0;if(!raf)raf=requestAnimationFrame(animate);}
-      document.addEventListener("pointermove",move,{passive:true});
-      window.addEventListener("pointerleave",reset,{passive:true});
-      window.addEventListener("blur",reset);
+      document.addEventListener("pointermove",move,{passive:true});window.addEventListener("pointerleave",reset,{passive:true});window.addEventListener("blur",reset);
     })();
     document.body.classList.add("custom-cursor");
     (() => {
