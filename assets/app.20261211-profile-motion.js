@@ -11,7 +11,8 @@
 
       let width = 0, height = 0, flakes = [];
       const coarsePointer = window.matchMedia("(pointer: coarse)").matches;
-      const amount = Math.min(coarsePointer ? 38 : 72, Math.max(coarsePointer ? 18 : 28, Math.floor(window.innerWidth / (coarsePointer ? 22 : 17))));
+      const lowEnd = (navigator.deviceMemory && navigator.deviceMemory <= 4) || (navigator.hardwareConcurrency && navigator.hardwareConcurrency <= 4);
+      const amount = lowEnd ? 10 : Math.min(coarsePointer ? 24 : 42, Math.max(coarsePointer ? 10 : 16, Math.floor(window.innerWidth / (coarsePointer ? 34 : 28))));
       function resizeSnow() {
         const dpr = Math.min(window.devicePixelRatio || 1, 1.25);
         width = window.innerWidth;
@@ -35,7 +36,7 @@
       function drawSnow(timestamp = 0) {
         snowFrame = 0;
         if (document.hidden) return;
-        if (timestamp - lastSnowFrame < 33.33) {
+        if (timestamp - lastSnowFrame < (lowEnd ? 66.7 : 50)) {
           snowFrame = requestAnimationFrame(drawSnow);
           return;
         }
@@ -622,8 +623,8 @@
       if(!targets.length)return;
       let tx=0,ty=0,x=0,y=0,raf=0;
       function animate(){
-        x+=(tx-x)*.16;y+=(ty-y)*.16;
-        targets.forEach(el=>{el.style.setProperty("--pointer-x",x.toFixed(2)+"px");el.style.setProperty("--pointer-y",y.toFixed(2)+"px");el.style.setProperty("--pointer-tilt-x",(x/28*6).toFixed(2)+"deg");el.style.setProperty("--pointer-tilt-y",(-y/28*6).toFixed(2)+"deg");});
+        x+=(tx-x)*.24;y+=(ty-y)*.24;
+        targets.forEach(el=>{el.style.setProperty("--pointer-x",x.toFixed(2)+"px");el.style.setProperty("--pointer-y",y.toFixed(2)+"px");el.style.setProperty("--pointer-tilt-x",(x/30*14).toFixed(2)+"deg");el.style.setProperty("--pointer-tilt-y",(-y/30*14).toFixed(2)+"deg");});
         if(Math.abs(tx-x)>.08||Math.abs(ty-y)>.08)raf=requestAnimationFrame(animate);else raf=0;
       }
       function move(e){
@@ -636,12 +637,12 @@
         const nearestX=Math.max(rect.left,Math.min(e.clientX,rect.right));
         const nearestY=Math.max(rect.top,Math.min(e.clientY,rect.bottom));
         const distance=Math.hypot(e.clientX-nearestX,e.clientY-nearestY);
-        const range=170;
+        const range=260;
         if(distance>range){
           tx=0;ty=0;
         }else{
           const strength=1-(distance/range);
-          tx=Math.max(-1,Math.min(1,dx/Math.max(1,rect.width*.8)))*18*strength;
+          tx=Math.max(-1,Math.min(1,dx/Math.max(1,rect.width*.8)))*30*strength;
           ty=Math.max(-1,Math.min(1,dy/Math.max(1,rect.height*.8)))*18*strength;
         }
         if(!raf)raf=requestAnimationFrame(animate);
