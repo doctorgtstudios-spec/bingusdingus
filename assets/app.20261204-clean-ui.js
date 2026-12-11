@@ -188,26 +188,38 @@
       if(file.size>50*1024*1024){if(musicAdminStatus)musicAdminStatus.textContent="Audio files must be 50 MB or smaller.";return;}
       button.disabled=true;
       if(musicAdminStatus)musicAdminStatus.textContent="Uploading audio...";
+      let stageTimer;
+      const stage=(message)=>{if(musicAdminStatus)musicAdminStatus.textContent=message;};
+      const withTimeout=(promise,ms,label)=>Promise.race([
+        promise,
+        new Promise((_,reject)=>setTimeout(()=>reject(new Error(label+" timed out. Check your connection and try again.")),ms))
+      ]);
       try{
-        const client=await initializeAdminSdk();
+        stage("Connecting to storage...");
+        const client=await withTimeout(initializeAdminSdk(),20000,"Supabase connection");
         if(!client)throw new Error("Admin connection is unavailable.");
         const path="site-audio/"+Date.now()+"-"+file.name.replace(/[^a-zA-Z0-9._-]/g,"_");
         const contentType=extension==="mp3"?"audio/mpeg":extension==="ogg"?"audio/ogg":"audio/wav";
-        const {error:uploadError}=await client.storage.from("announcements").upload(path,file,{upsert:false,contentType});
+        stage("Uploading audio (0%)...");
+        let uploadPercent=0;
+        stageTimer=setInterval(()=>{uploadPercent=Math.min(95,uploadPercent+1);stage("Uploading audio... "+uploadPercent+"% (estimate)");},1800);
+        const {error:uploadError}=await withTimeout(client.storage.from("announcements").upload(path,file,{upsert:false,contentType}),120000,"Audio upload");
+        clearInterval(stageTimer);stageTimer=null;
         if(uploadError)throw uploadError;
         const url=client.storage.from("announcements").getPublicUrl(path).data.publicUrl;
-        const {error:saveError}=await client.from("site_settings").upsert([
+        stage("Saving audio settings...");
+        const {error:saveError}=await withTimeout(client.from("site_settings").upsert([
           {setting_key:"music_audio_url",setting_value:url,updated_at:new Date().toISOString()},
           {setting_key:"music_audio_name",setting_value:file.name,updated_at:new Date().toISOString()}
-        ],{onConflict:"setting_key"});
+        ],{onConflict:"setting_key"}),30000,"Saving audio settings");
         if(saveError)throw saveError;
         renderAudioFile(url,file.name);
         document.getElementById("siteAudioFile").value="";
-        if(musicAdminStatus)musicAdminStatus.textContent="Audio uploaded and saved.";
+        stage("Audio uploaded and saved.");
       }catch(error){
         console.error("Could not upload site audio:",error);
         if(musicAdminStatus)musicAdminStatus.textContent="Upload failed: "+(error.message||"check storage permissions and try again.");
-      }finally{button.disabled=false;}
+      }finally{if(stageTimer)clearInterval(stageTimer);button.disabled=false;}
     });
     document.getElementById("removeMusicBtn").addEventListener("click",async()=>{
       const button=document.getElementById("removeMusicBtn");
