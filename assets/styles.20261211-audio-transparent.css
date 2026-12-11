@@ -1250,3 +1250,21 @@ body>header,body>main,body>footer{position:relative;z-index:1}
   border:0!important;
 }
 
+
+
+/* Restore genuinely dark, opaque card surfaces (not the glass experiment). */
+.discord-card{
+ background:rgba(13,13,13,.96)!important;
+ background-image:none!important;
+ -webkit-backdrop-filter:none!important;
+ backdrop-filter:none!important;
+ border:1px solid rgba(255,255,255,.16)!important;
+ box-shadow:0 12px 36px rgba(0,0,0,.42)!important;
+}
+.audio-player{
+ background:linear-gradient(90deg,#171717 0%,#111 100%)!important;
+ -webkit-backdrop-filter:none!important;
+ backdrop-filter:none!important;
+ border:1px solid rgba(255,255,255,.14)!important;
+ box-shadow:0 10px 28px rgba(0,0,0,.38)!important;
+}
