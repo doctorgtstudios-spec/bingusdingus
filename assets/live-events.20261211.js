@@ -257,6 +257,8 @@
     bossHud.innerHTML='<div class="bd-boss-top"><strong>Catcube boss</strong><span id="bdBossHealthText">Loading health...</span></div><div class="bd-boss-health"><span id="bdBossHealthFill"></span></div><div class="bd-player-health"><span id="bdPlayerHp">100 / 100 HP</span><i><b id="bdPlayerHpFill"></b></i></div><div class="bd-boss-name"><input id="bdBossNameInput" maxlength="18" autocomplete="nickname" placeholder="Your boss-fight name"><button id="bdBossNameSave" type="button">Set name</button><label class="bd-boss-color">Cursor <input id="bdBossCursorColor" type="color" value="#a99aff" aria-label="Cursor colour"></label></div><div id="bdBossPlayers">Connecting players...</div><div class="bd-boss-arena"><img id="bdBossCat" src="/cat-icon.svg" alt="Moving boss cat"><span id="bdBossMessage" role="status">Hit the cat to help everyone.</span></div><div id="bdBossCursors" aria-hidden="true"></div>';
     document.body.append(bossHud);
     const cat=document.getElementById("bdBossCat");
+    const cursorLayer=document.getElementById("bdBossCursors");
+    document.body.append(cat,cursorLayer);
     const playerHp=document.getElementById("bdPlayerHp");
     const playerHpFill=document.getElementById("bdPlayerHpFill");
     const nameInput=document.getElementById("bdBossNameInput");
@@ -269,7 +271,7 @@
     nameInput.value=playerName;colorInput.value=cursorColor;
     const playerId=crypto.randomUUID?.()||("p"+Math.random().toString(36).slice(2));
     let x=0,y=0,last=0,frame=0,hp=100,shots=[],presenceClient=null,presenceChannel=null,presenceTimer=0,presenceRetryTimer=0,presenceAttempt=0,lastTrack=0,lastHitAt=0,remotePlayers={},markerNodes=new Map(),spawnedAttack=-1;
-    let hitBusy=false;
+    let hitBusy=false,lastRenderPlayers=0;
     window.__bdBossCursor=window.__bdBossCursor||{x:innerWidth/2,y:innerHeight/2};
     const message=document.getElementById("bdBossMessage");
     const setMessage=value=>{if(message)message.textContent=value;};
@@ -469,7 +471,7 @@
         }
         return true;
       });
-      if(now%250<34)renderPlayers();
+      if(now-lastRenderPlayers>120){lastRenderPlayers=now;renderPlayers();}
     };
     frame=requestAnimationFrame(tick);
     connectPresence();refreshBoss();bossTimer=setInterval(refreshBoss,3000);
