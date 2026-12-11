@@ -302,6 +302,7 @@
           })
           .subscribe(async (status,channelError)=>{
             if(status==="SUBSCRIBED"){
+              clearTimeout(presenceRetryTimer);presenceRetryTimer=0;
               if(list)list.textContent="Connected · waiting for players";
               await trackPresence(true);
               if(!presenceTimer)presenceTimer=setInterval(()=>trackPresence(),500);
