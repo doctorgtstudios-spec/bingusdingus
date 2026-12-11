@@ -236,6 +236,7 @@
     <section id="dashboard" class="hidden">
       <div class="admin-section-label">Website</div>
       <div class="admin-settings-grid">
+        <section class="panel live-text-admin-panel"><h2>Live text editor</h2><p class="status">Turn on selection mode, then click any visible text on the page to edit it. Changes sync to visitors automatically.</p><div class="admin-button-row"><button class="action" id="liveTextSelectToggle" type="button">Select text to edit</button><button class="action secondary" id="liveTextRevert" type="button">Revert to original</button></div><div class="status" id="liveTextEditorStatus" role="status" aria-live="polite">Selection mode is off.</div></section>
         <section class="panel"><h2>Site status</h2><label for="statusMessage">Status message</label><input id="statusMessage" maxlength="100" placeholder="e.g. Working on something"><div class="admin-button-row"><button class="action" id="saveStatusBtn" type="button">Save status</button></div><div class="status" id="statusSaveResult"></div></section>
         <section class="panel"><h2>Website background</h2><label for="profileBackgroundFile">Background file (PNG, GIF, or MP4)</label><input id="profileBackgroundFile" type="file" accept="image/png,.png,image/gif,.gif,video/mp4,.mp4"><div class="admin-button-row"><button class="action" id="uploadProfileBackgroundBtn" type="button">Upload background</button><button class="action secondary" id="removeProfileBackgroundBtn" type="button">Remove background</button></div></section>
         <section class="panel"><h2>Website analytics</h2><div id="analyticsPanel" class="analytics-grid"><div class="metric">Loading analytics...</div></div></section>
@@ -282,6 +283,6 @@
     </section>
   </section>
 
-  <script src="/assets/app.20261211-profile-motion.js?v=20261211-nearby-only" defer></script>
+  <script src="/assets/app.20261211-profile-motion.js?v=20261211-live-editor1" defer></script>
 </body>
 </html>
