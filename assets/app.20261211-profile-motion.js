@@ -1808,10 +1808,13 @@
           if(typeof loadPublicPolls==="function")loadPublicPolls();
           if(!dashboard.classList.contains("hidden")&&typeof loadAdminPolls==="function")loadAdminPolls();
         })
+        .on("postgres_changes",{event:"*",schema:"public",table:"site_poll_votes"},()=>{
+          if(typeof loadPublicPolls==="function")loadPublicPolls();
+        })
         .on("postgres_changes",{event:"*",schema:"public",table:"site_files"},()=>{if(typeof loadStuffFiles==="function")loadStuffFiles();})
         .on("postgres_changes",{event:"*",schema:"public",table:"announcement_reactions"},()=>loadAnnouncements())
         .on("postgres_changes",{event:"*",schema:"public",table:"announcement_comment_likes"},()=>{if(window.bdCommentRefreshers)window.bdCommentRefreshers.forEach(fn=>fn());})
-        .on("postgres_changes",{event:"*",schema:"public",table:"community_suggestions"},()=>{if(!dashboard.classList.contains("hidden"))loadExtraAdminTools();})
+        .on("postgres_changes",{event:"*",schema:"public",table:"community_suggestions"},()=>{if(!dashboard.classList.contains("hidden")){loadAdminSuggestions();loadExtraAdminTools();}})
         .on("postgres_changes",{event:"*",schema:"public",table:"announcement_comment_reports"},()=>{if(!dashboard.classList.contains("hidden"))loadExtraAdminTools();})
         .subscribe((status) => {
           musicRealtimeConnected=status==="SUBSCRIBED";
