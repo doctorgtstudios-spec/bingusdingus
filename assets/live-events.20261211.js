@@ -247,7 +247,7 @@
     bossHud.innerHTML='<div class="bd-boss-top"><strong>Community boss</strong><span id="bdBossHealthText">Loading health...</span></div><div class="bd-boss-health"><span id="bdBossHealthFill"></span></div><div class="bd-player-health"><span id="bdPlayerHp">100 / 100 HP</span><i><b id="bdPlayerHpFill"></b></i></div><div class="bd-boss-name"><input id="bdBossNameInput" maxlength="18" autocomplete="nickname" placeholder="Your boss-fight name"><button id="bdBossNameSave" type="button">Set name</button></div><div id="bdBossPlayers">Connecting players...</div><div class="bd-boss-arena"><img id="bdBossCat" src="/cat-icon.svg" alt="Moving boss cat"><span id="bdBossMessage" role="status">Hit the cat to help everyone.</span></div><div id="bdBossCursors" aria-hidden="true"></div>';
     document.body.append(bossHud);
     const cat=document.getElementById("bdBossCat"),playerHp=document.getElementById("bdPlayerHp"),playerHpFill=document.getElementById("bdPlayerHpFill");
-    let x=40,y=110,vx=2.2,vy=1.7,last=0,frame=0,shot=0,hp=100,shots=[],damageTimers=[],restoreDamage=[],presenceChannel=null,presenceClient=null,presenceTimer=0,presenceRetryTimer=0,lastTrack=0,remotePlayers={};
+    let x=40,y=110,vx=2.2,vy=1.7,last=0,frame=0,shot=0,hp=100,shots=[],damageTimers=[],restoreDamage=[],presenceChannel=null,presenceClient=null,presenceTimer=0,presenceRetryTimer=0,presenceAttempt=0,lastTrack=0,remotePlayers={};
     const playerId=crypto.randomUUID?.()||("p"+Math.random().toString(36).slice(2));
     let playerName=localStorage.getItem("bd_boss_player_name")||"";
     const nameInput=document.getElementById("bdBossNameInput"),nameSave=document.getElementById("bdBossNameSave");nameInput.value=playerName;
@@ -267,6 +267,7 @@
       try{await presenceChannel.track({id:playerId,name:cleanName(playerName),x:cursor.x/Math.max(1,innerWidth),y:cursor.y/Math.max(1,innerHeight),hp,updated:now});}catch(_){}
     }
     async function connectPresence(){
+      const attempt=++presenceAttempt;
       const list=document.getElementById("bdBossPlayers");
       try{
         // Try two ESM CDNs so a single blocked CDN does not disable multiplayer.
@@ -303,6 +304,7 @@
             if(msg)msg.textContent=(payload?.payload?.name||"Someone")+" hit the boss!";
           })
           .subscribe(async (status,channelError)=>{
+            if(attempt!==presenceAttempt)return;
             if(status==="SUBSCRIBED"){
               clearTimeout(presenceRetryTimer);presenceRetryTimer=0;
               if(list)list.textContent="Connected · waiting for players";
@@ -311,14 +313,17 @@
               syncPlayers();
             }else if(status==="CHANNEL_ERROR"||status==="TIMED_OUT"||status==="CLOSED"){
               console.warn("[Bingus Dingus] Community boss Realtime status:",status,channelError||"");
-              const detail=channelError?.message||channelError?.reason||"";
-              if(list)list.textContent="Live player connection failed ("+status+")"+(detail?": "+detail:"");
+              let detail="";
+              try{detail=channelError?.message||channelError?.reason||channelError?.error||JSON.stringify(channelError)||"";}catch(_){}
+              if(list)list.textContent="Live player connection failed ("+status+")"+(detail?": "+String(detail).slice(0,180):"");
               if(!presenceRetryTimer){
                 presenceRetryTimer=setTimeout(()=>{
                   presenceRetryTimer=0;
                   if(!bossHud?.isConnected)return;
-                  try{presenceClient?.removeChannel(presenceChannel);}catch(_){}
+                  const oldChannel=presenceChannel;
+                  presenceAttempt++;
                   presenceChannel=null;
+                  try{if(oldChannel)presenceClient?.removeChannel(oldChannel);}catch(_){}
                   connectPresence();
                 },4000);
               }
