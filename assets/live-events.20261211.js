@@ -14,7 +14,7 @@
   let gravityHud = null, bossHud = null, bossTimer = 0, bossBusy = false;
   let orientationHandler = null;
   let bossVoiceClient = null, bossVoiceConnectPromise = null, bossVoiceAttempt = 0;
-  let bossMicSource = null, bossMicVoice = null, bossVoiceReady = false;
+  let bossMicSource = null, bossMicVoice = null, bossVoiceReady = false, bossMicWatchTimer = 0;
 
   const getModes = event => new Set(Array.isArray(event?.events) ? event.events : (event?.mode && event.mode !== "off" ? [event.mode] : []));
   const getSession = () => { try { return JSON.parse(localStorage.getItem(AUTH_KEY) || "null"); } catch (_) { return null; } };
@@ -352,6 +352,7 @@
     function toggleBossMic(){
       if(!bossVoiceReady||!bossVoiceClient){setVoiceStatus("Wait for the voice room to connect.");return;}
       if(bossMicVoice){
+        if(bossMicWatchTimer)clearInterval(bossMicWatchTimer);bossMicWatchTimer=0;
         try{Photon.Voice.dispose(bossMicSource);Photon.Voice.dispose(bossMicVoice);}catch(_){}
         bossMicSource=null;bossMicVoice=null;
         setVoiceButton("Enable microphone",false);
@@ -365,18 +366,27 @@
       setVoiceButton("Requesting microphone...",true);
       setVoiceStatus("Allow microphone access in the Quest Browser prompt...");
       try{
-        // Call Photon directly inside the tap handler. Its createMicrophone()
-        // requests getUserMedia itself; a separate awaited permission request
-        // can consume the browser's transient user activation on Quest.
+        // Keep Photon microphone creation directly inside the user tap.
         const info=Photon.Voice.createOpusVoiceInfo(48000,1,60000,30000);
         const source=Photon.Voice.createMicrophone("",info);
         bossMicSource=source;
-        const voice=bossVoiceClient.voiceClient.createLocalVoiceAudioFromSource(info,source);
-        bossMicVoice=voice;
-        setVoiceButton("Mute microphone",false);
-        setVoiceStatus("Microphone starting... if prompted, choose Allow.");
-        // The SDK reports asynchronous capture failures through its logger.
-        // Keep the source active; do not request the device a second time.
+        bossMicVoice=bossVoiceClient.voiceClient.createLocalVoiceAudioFromSource(info,source);
+        let checks=0;
+        if(bossMicWatchTimer)clearInterval(bossMicWatchTimer);
+        bossMicWatchTimer=setInterval(()=>{
+          const inputs=window.Module?.PhotonVoice_WebAudioMicIn_Inputs;
+          if(inputs&&inputs.size>0){
+            clearInterval(bossMicWatchTimer);bossMicWatchTimer=0;
+            setVoiceButton("Mute microphone",false);
+            setVoiceStatus("Microphone on · voice connected");
+          }else if(++checks>=40){
+            clearInterval(bossMicWatchTimer);bossMicWatchTimer=0;
+            try{Photon.Voice.dispose(bossMicSource);Photon.Voice.dispose(bossMicVoice);}catch(_){}
+            bossMicSource=null;bossMicVoice=null;
+            setVoiceButton("Enable microphone",false);
+            setVoiceStatus("Microphone did not open. Allow mic access for bingusdingus.pages.dev, then try again.");
+          }
+        },250);
       }catch(error){
         try{if(bossMicSource)Photon.Voice.dispose(bossMicSource);}catch(_){}
         bossMicSource=null;bossMicVoice=null;
@@ -395,7 +405,7 @@
     nameInput.value=playerName;colorInput.value=cursorColor;
     const playerId=crypto.randomUUID?.()||("p"+Math.random().toString(36).slice(2));
     let x=0,y=0,last=0,frame=0,hp=100,shots=[],presenceClient=null,presenceChannel=null,presenceTimer=0,presenceRetryTimer=0,presenceAttempt=0,lastTrack=0,lastHitAt=0,remotePlayers={},markerNodes=new Map(),spawnedAttack=-1;
-    let hitBusy=false,lastRenderPlayers=0;
+    let hitBusy=false,lastRenderPlayers=0,presenceConnected=false;
     window.__bdBossCursor=window.__bdBossCursor||{x:innerWidth/2,y:innerHeight/2};
     const message=document.getElementById("bdBossMessage");
     const setMessage=value=>{if(message)message.textContent=value;};
@@ -418,7 +428,7 @@
       const list=document.getElementById("bdBossPlayers"),layer=document.getElementById("bdBossCursors");
       if(!list||!layer)return;
       const players=Object.entries(remotePlayers).filter(([,p])=>p&&p.id!==playerId);
-      list.textContent=((presenceChannel?.room?.playerCount)||players.length+1)+" fighting";
+      if(presenceConnected)list.textContent=((presenceChannel?.room?.playerCount)||players.length+1)+" fighting";
       const active=new Set();
       for(const [id,p] of players){
         active.add(id);
@@ -444,6 +454,7 @@
     }
     function schedulePhotonRetry(text){
       const list=document.getElementById("bdBossPlayers");
+      presenceConnected=false;
       if(list&&text)list.textContent=text;
       if(presenceRetryTimer)return;
       presenceRetryTimer=setTimeout(()=>{
@@ -457,6 +468,7 @@
       const attempt=++presenceAttempt;
       const list=document.getElementById("bdBossPlayers");
       try{
+        presenceConnected=false;
         if(list)list.textContent="Connecting to Photon...";
         const settingsResponse=await fetch(API+"/rest/v1/site_settings?setting_key=eq.photon_app_id&select=setting_value&limit=1",{headers:headers(),cache:"no-store"});
         if(!settingsResponse.ok)throw new Error("Could not read the Photon App ID setting ("+settingsResponse.status+"). Check public read access for site_settings.");
@@ -505,6 +517,7 @@
         if(attempt!==presenceAttempt){client.dispose();return;}
         presenceChannel=client;
         clearTimeout(presenceRetryTimer);presenceRetryTimer=0;
+        presenceConnected=true;
         if(list)list.textContent=(client.room?.playerCount||1)+" fighting";
         await trackPresence(true);
         if(!presenceTimer)presenceTimer=setInterval(()=>{
@@ -518,7 +531,7 @@
         console.warn("[Bingus Dingus] Photon connection failed:",error);
         if(attempt!==presenceAttempt)return;
         try{presenceClient?.dispose();}catch(_){}
-        presenceClient=null;presenceChannel=null;
+        presenceClient=null;presenceChannel=null;presenceConnected=false;
         schedulePhotonRetry("Live player connection failed: "+(error?.message||String(error)));
       }
     }
@@ -644,9 +657,10 @@
       cancelAnimationFrame(frame);clearInterval(bossTimer);clearInterval(presenceTimer);clearTimeout(presenceRetryTimer);
       window.removeEventListener("pointermove",move);window.removeEventListener("resize",resize);
       shots.forEach(p=>p.el?.remove());markerNodes.forEach(node=>node.remove());markerNodes.clear();
-      try{presenceClient?.dispose();}catch(_){}presenceClient=null;presenceChannel=null;
+      try{presenceClient?.dispose();}catch(_){}presenceClient=null;presenceChannel=null;presenceConnected=false;
       bossVoiceAttempt++;bossVoiceReady=false;bossVoiceConnectPromise=null;
       try{if(bossMicSource)Photon.Voice.dispose(bossMicSource);if(bossMicVoice)Photon.Voice.dispose(bossMicVoice);}catch(_){}
+      if(bossMicWatchTimer)clearInterval(bossMicWatchTimer);bossMicWatchTimer=0;
       bossMicSource=null;bossMicVoice=null;
       try{bossVoiceClient?.disconnect();}catch(_){}
       try{bossVoiceClient?.dispose();}catch(_){}
