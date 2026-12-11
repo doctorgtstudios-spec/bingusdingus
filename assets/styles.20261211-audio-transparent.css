@@ -1430,3 +1430,7 @@ body.bd-earthquake>header,body.bd-earthquake>main,body.bd-earthquake>footer,body
 .bd-boss-arena{height:96px;position:relative;margin-top:6px;pointer-events:none}.bd-boss-arena img{position:absolute;left:0;top:0;width:58px;height:58px;object-fit:contain;cursor:pointer;pointer-events:auto;filter:drop-shadow(0 4px 8px #0008);transition:filter .15s,opacity .2s}.bd-boss-arena img.bd-cat-hit{filter:brightness(2) drop-shadow(0 0 12px #fff);opacity:.72}.bd-boss-arena span{position:absolute;left:72px;top:22px;font-size:11px;color:#aaa}
 .bd-boss-projectile{position:fixed;z-index:2147481001;pointer-events:none;font-size:22px;line-height:1;transform:translate(-50%,-50%);filter:drop-shadow(0 2px 4px #000)}
 @media(max-width:520px){#gravityControl{bottom:8px;gap:6px;font-size:11px}#communityBossHud{top:8px}}
+
+.bd-cat-shard{position:absolute;z-index:4;width:9px;height:9px;background:#eee;clip-path:polygon(50% 0,100% 100%,0 75%);animation:bdBossShard .85s ease-out forwards;pointer-events:none}
+@keyframes bdBossShard{to{transform:translate(var(--sx),var(--sy)) rotate(330deg) scale(.25);opacity:0}}
+#bdBossCat{opacity:calc(1 - var(--shatter,0)*.055);filter:drop-shadow(0 3px 7px #0009) saturate(calc(1 + var(--shatter,0)*.08))}
