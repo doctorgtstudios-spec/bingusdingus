@@ -140,10 +140,21 @@
       updateAudioPlayState();
     });
     if(audioVolume){
+      const AUDIO_VOLUME_KEY="bd_audio_volume_v1";
+      let savedAudioVolume=0.8;
+      try{
+        const stored=localStorage.getItem(AUDIO_VOLUME_KEY);
+        if(stored!==null&&Number.isFinite(Number(stored)))savedAudioVolume=Math.min(1,Math.max(0,Number(stored)));
+      }catch(error){console.warn("Could not read saved audio volume:",error);}
+      const persistAudioVolume=()=>{
+        try{localStorage.setItem(AUDIO_VOLUME_KEY,String(audioEl.volume));}
+        catch(error){console.warn("Could not save audio volume:",error);}
+      };
       const applyAudioVolume=()=>{
         const value=Math.min(1,Math.max(0,Number(audioVolume.value)));
         if(Number.isFinite(value))audioEl.volume=value;
         audioVolume.setAttribute("aria-valuenow",String(audioEl.volume));
+        persistAudioVolume();
       };
       audioVolume.addEventListener("input",applyAudioVolume);
       audioVolume.addEventListener("change",applyAudioVolume);
@@ -152,10 +163,11 @@
       audioEl.addEventListener("volumechange",()=>{
         if(document.activeElement!==audioVolume)audioVolume.value=String(audioEl.volume);
         audioVolume.setAttribute("aria-valuenow",String(audioEl.volume));
+        persistAudioVolume();
       });
-      audioVolume.value="0.8";
-      audioEl.volume=0.8;
-      audioVolume.setAttribute("aria-valuenow","0.8");
+      audioVolume.value=String(savedAudioVolume);
+      audioEl.volume=savedAudioVolume;
+      audioVolume.setAttribute("aria-valuenow",String(savedAudioVolume));
     }
     // The entry-screen click is a real user gesture, allowing audible playback
     // on browsers that block autoplay before interaction.
