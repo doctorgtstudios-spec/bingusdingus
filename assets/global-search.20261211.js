@@ -37,8 +37,10 @@
     b.append(strong,small);b.addEventListener("click",()=>{close();action?.();});return b;
   }
   async function search(){
-    const term=input.value.trim();if(term.length<2){status.textContent="Type at least 2 characters.";results.replaceChildren();return;}
-    if(controller)controller.abort();controller=new AbortController();const current=++seq;
+    if(controller)controller.abort();
+    const term=input.value.trim();const current=++seq;
+    if(term.length<2){status.textContent="Type at least 2 characters.";results.replaceChildren();return;}
+    controller=new AbortController();
     status.textContent="Searching…";results.replaceChildren();
     const like="*"+term.replace(/[%,()]/g," ").slice(0,80)+"*";
     const ilike=v=>"ilike."+encodeURIComponent(like);
