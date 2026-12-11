@@ -498,18 +498,21 @@
         const moduleUrl="/vendor/photon-realtime-core/index.js?v=photon-api7";
         const wasmUrl="/vendor/photon-realtime-core/native/realtimecore.wasm?v=photon-wasm7";
         let photon;
-        let wasmBytes;
         try{
-          const wasmResponse=await fetch(wasmUrl,{cache:"force-cache"});
-          if(!wasmResponse.ok)throw new Error("Self-hosted Photon WASM file is missing ("+wasmResponse.status+"). Run the 'Vendor Photon Realtime Core' workflow in GitHub Actions.");
-          wasmBytes=await wasmResponse.arrayBuffer();
+          const wasmResponse=await fetch(wasmUrl,{cache:"no-store"});
+          if(!wasmResponse.ok)throw new Error("Self-hosted Photon WASM file is missing ("+wasmResponse.status+").");
+          const wasmBytes=await wasmResponse.arrayBuffer();
           if(wasmBytes.byteLength<100000||new Uint8Array(wasmBytes,0,4).some((byte,index)=>byte!==[0,97,115,109][index]))throw new Error("Self-hosted Photon WASM file is invalid.");
+          if(typeof WebAssembly==="undefined"||typeof WebAssembly.Module!=="function")throw new Error("This browser does not support WebAssembly.Module.");
+          const wasmModule=new WebAssembly.Module(wasmBytes);
+          const wasmExports=WebAssembly.Module.exports(wasmModule);
+          if(!wasmExports.some(entry=>entry.kind==="memory"&&entry.name==="Z"))throw new Error("Photon WASM export mismatch. Expected memory export Z; received: "+wasmExports.filter(entry=>entry.kind==="memory").map(entry=>entry.name).join(", "));
           photon=await import(moduleUrl);
         }catch(error){
           throw new Error("Could not load the self-hosted Photon SDK. "+(error?.message||String(error)));
         }
         if(typeof photon.createRealtimeClient!=="function")throw new Error("Self-hosted Photon SDK is missing createRealtimeClient.");
-        const client=await photon.createRealtimeClient({appId,appVersion:"bingusdingus-catcube-boss-v1",wasm:{binary:new Uint8Array(wasmBytes)},autoPump:{intervalMs:33}});
+        const client=await photon.createRealtimeClient({appId,appVersion:"bingusdingus-catcube-boss-v1",wasm:{url:wasmUrl},autoPump:{intervalMs:33}});
         if(attempt!==presenceAttempt){client.dispose();return;}
         presenceClient=client;
         client.on("disconnected",({cause}={})=>{
