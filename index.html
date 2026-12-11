@@ -194,9 +194,9 @@
             <label for="stuffTitle">Title</label><input id="stuffTitle" maxlength="100" required placeholder="Give the file a name">
             <label for="stuffDescription">Description (optional)</label><textarea id="stuffDescription" maxlength="1000" rows="3" placeholder="What is this file?"></textarea>
             <label for="stuffCategory">Category</label><select id="stuffCategory" required><option>Modding</option><option>Unity</option><option>Random stuff</option></select>
-            <label for="stuffFile">File</label><input id="stuffFile" type="file" required>
-            <div class="status">Any file type. Maximum 500 MB per file.</div>
-            <div class="admin-button-row"><button class="action" id="stuffUploadButton" type="submit">Upload file</button></div>
+            <label for="stuffGofileUrl">Gofile link</label><input id="stuffGofileUrl" type="url" required placeholder="https://gofile.io/d/..." autocomplete="url">
+            <div class="status">Paste the Gofile share link. Downloads open on Gofile.</div>
+            <div class="admin-button-row"><button class="action" id="stuffUploadButton" type="submit">Add link</button></div>
             <div id="stuffUploadStatus" class="status" role="status" aria-live="polite"></div>
           </form>
         </section>
