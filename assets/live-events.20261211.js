@@ -495,19 +495,23 @@
         const settingsRows=await settingsResponse.json();
         const appId=String(settingsRows?.[0]?.setting_value||"").trim();
         if(!appId)throw new Error("Photon App ID is missing. Save it in Admin → Live Events → Photon Realtime.");
-        const wasmUrl="https://unpkg.com/@photonengine/realtime-core@6.0.3/realtimecore.wasm";
-        let photon,importErrors=[];
-        const moduleUrls=[
-          "https://esm.sh/@photonengine/realtime-core@6.0.3",
-          "https://unpkg.com/@photonengine/realtime-core@6.0.3/realtimecore.mjs",
-          "https://cdn.jsdelivr.net/npm/@photonengine/realtime-core@6.0.3/realtimecore.mjs"
+        let photon,wasmUrl,importErrors=[];
+        const sdkSources=[
+          {module:"https://unpkg.com/@photonengine/realtime-core@6.0.3/realtimecore.mjs",wasm:"https://unpkg.com/@photonengine/realtime-core@6.0.3/realtimecore.wasm"},
+          {module:"https://cdn.jsdelivr.net/npm/@photonengine/realtime-core@6.0.3/realtimecore.mjs",wasm:"https://cdn.jsdelivr.net/npm/@photonengine/realtime-core@6.0.3/realtimecore.wasm"}
         ];
-        for(const url of moduleUrls){
-          try{photon=await import(url);if(typeof photon.createRealtimeClient==="function")break;throw new Error("SDK entry point missing createRealtimeClient");}
-          catch(error){importErrors.push(url+": "+(error?.message||String(error)));photon=null;}
+        for(const source of sdkSources){
+          try{
+            const candidate=await import(source.module);
+            if(typeof candidate.createRealtimeClient!=="function")throw new Error("SDK entry point missing createRealtimeClient");
+            const wasmResponse=await fetch(source.wasm,{cache:"force-cache"});
+            if(!wasmResponse.ok)throw new Error("Photon WASM request failed ("+wasmResponse.status+")");
+            const wasmBytes=await wasmResponse.arrayBuffer();
+            if(wasmBytes.byteLength<100000||new Uint8Array(wasmBytes,0,4).some((byte,index)=>byte!==[0,97,115,109][index]))throw new Error("Photon WASM response is not a valid WebAssembly binary");
+            photon=candidate;wasmUrl=source.wasm;break;
+          }catch(error){importErrors.push(source.module+": "+(error?.message||String(error)));photon=null;}
         }
-        if(!photon)throw new Error("Could not load Photon SDK from available CDNs. "+importErrors.join(" | "));
-        if(typeof photon.createRealtimeClient!=="function")throw new Error("Photon SDK loaded, but createRealtimeClient was not found.");
+        if(!photon)throw new Error("Could not load a matching Photon JavaScript/WASM pair. "+importErrors.join(" | "));
         const client=await photon.createRealtimeClient({appId,appVersion:"bingusdingus-catcube-boss-v1",wasm:{url:wasmUrl},autoPump:{intervalMs:33}});
         if(attempt!==presenceAttempt){client.dispose();return;}
         presenceClient=client;
