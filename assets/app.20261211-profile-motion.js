@@ -1014,12 +1014,20 @@
       try{const {data,error}=await supabase.from("site_settings").select("setting_value").eq("setting_key","maintenance_mode").maybeSingle();if(!error)toggle.checked=data?.setting_value==="true";}catch(e){}
       toggle.onchange=async()=>{const {error}=await supabase.from("site_settings").upsert({setting_key:"maintenance_mode",setting_value:String(toggle.checked),updated_at:new Date().toISOString()},{onConflict:"setting_key"});document.getElementById("maintenanceStatus").textContent=error?"Could not update: "+error.message:(toggle.checked?"Maintenance mode enabled.":"Maintenance mode disabled.");if(!error)refreshMaintenanceMode();};
       const eventRow=await supabase.from("site_settings").select("setting_value").eq("setting_key",EVENT_SETTING_KEY).maybeSingle();if(!eventRow.error&&eventRow.data)applySiteEvent(eventRow.data.setting_value);
-      const [drafts,scheduled,reports,history]=await Promise.all([
-        supabase.from("announcement_drafts").select("*").order("updated_at",{ascending:false}),
-        supabase.from("announcements").select("id,title,scheduled_at").not("scheduled_at","is",null).order("scheduled_at"),
-        supabase.from("announcement_comment_reports").select("id,comment_id,reason,details,created_at").order("created_at",{ascending:false}).limit(30),
-        supabase.from("visitor_ban_history").select("visitor_id,action,reason,changed_at").order("changed_at",{ascending:false}).limit(30)
-      ]);
+      let toolsTimer;
+      const toolsTimeout=new Promise((_,reject)=>{toolsTimer=setTimeout(()=>reject(new Error("Admin tools request timed out after 12 seconds.")),12000);});
+      let drafts,scheduled,reports,history;
+      try{
+        [drafts,scheduled,reports,history]=await Promise.race([Promise.all([
+          supabase.from("announcement_drafts").select("*").order("updated_at",{ascending:false}),
+          supabase.from("announcements").select("id,title,scheduled_at").not("scheduled_at","is",null).order("scheduled_at"),
+          supabase.from("announcement_comment_reports").select("id,comment_id,reason,details,created_at").order("created_at",{ascending:false}).limit(30),
+          supabase.from("visitor_ban_history").select("visitor_id,action,reason,changed_at").order("changed_at",{ascending:false}).limit(30)
+        ]),toolsTimeout]);
+      }catch(error){
+        for(const id of ["draftList","scheduleCalendar","reportList","banHistoryList"]){const el=document.getElementById(id);el.textContent="Could not load: "+error.message;}
+        clearTimeout(toolsTimer);return;
+      }finally{clearTimeout(toolsTimer);}
       const show=(id,data,error,format)=>{const el=document.getElementById(id);el.replaceChildren();if(error){el.textContent="Could not load: "+(error.message||"request failed");const retry=document.createElement("button");retry.type="button";retry.className="action secondary";retry.textContent="Retry";retry.addEventListener("click",()=>loadExtraAdminTools());el.append(" ",retry);return;}if(!data?.length){el.textContent="Nothing here yet.";return;}data.forEach(item=>{const line=document.createElement("div");line.className="tool-row";line.textContent=format(item);el.append(line);});};
       show("draftList",drafts.data,drafts.error,x=>x.title||"Untitled draft");
       show("scheduleCalendar",scheduled.data,scheduled.error,x=>new Date(x.scheduled_at).toLocaleString()+" — "+x.title);
