@@ -1311,3 +1311,14 @@ body>header,body>main,body>footer{position:relative;z-index:1}
 .notification-preferences-status,
 .notification-categories-label{color:#999!important}
 .notification-preferences label{color:#d0d0d0!important}
+
+
+/* Match profile and audio card transparency to the site's standard glass surfaces. */
+.discord-card,.audio-player{
+ background:var(--bd-glass,rgba(22,22,22,.58))!important;
+ background-image:none!important;
+ -webkit-backdrop-filter:var(--bd-glass-blur,blur(16px))!important;
+ backdrop-filter:var(--bd-glass-blur,blur(16px))!important;
+ border:1px solid var(--bd-glass-border,rgba(255,255,255,.12))!important;
+ box-shadow:0 10px 30px rgba(0,0,0,.18)!important;
+}
