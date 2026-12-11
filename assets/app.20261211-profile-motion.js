@@ -1276,11 +1276,13 @@
             if(commentsLoading)return;
             commentsLoading=true;
             if(!silent)commentsList.innerHTML='<div class="comment-status">Loading comments...</div>';
+            const commentsAbort=new AbortController();
+            const commentsTimeout=setTimeout(()=>commentsAbort.abort(),12000);
             try{
               const base=SUPABASE_URL+"/rest/v1/announcement_comments?announcement_id=eq."+encodeURIComponent(announcement.id);
               const [commentsResponse,likesResponse]=await Promise.all([
-                fetch(base+"&select=id,parent_comment_id,author_name,body,created_at,visitor_id,is_pinned&order=created_at.asc",{headers:commentHeaders,cache:"no-store"}),
-                fetch(SUPABASE_URL+"/rest/v1/announcement_comment_likes?announcement_id=eq."+encodeURIComponent(announcement.id)+"&select=comment_id,visitor_id",{headers:commentHeaders,cache:"no-store"})
+                fetch(base+"&select=id,parent_comment_id,author_name,body,created_at,visitor_id,is_pinned&order=created_at.asc",{headers:commentHeaders,cache:"no-store",signal:commentsAbort.signal}),
+                fetch(SUPABASE_URL+"/rest/v1/announcement_comment_likes?announcement_id=eq."+encodeURIComponent(announcement.id)+"&select=comment_id,visitor_id",{headers:commentHeaders,cache:"no-store",signal:commentsAbort.signal})
               ]);
               if(!commentsResponse.ok)throw new Error("Comments unavailable: "+await commentsResponse.text());
               if(!likesResponse.ok)throw new Error("Comment likes unavailable: "+await likesResponse.text());
@@ -1370,8 +1372,10 @@
                 const notice=document.createElement("div");notice.className="comment-status visitor-ban-notice";notice.textContent="You are banned from interacting with this website.";commentsContent.append(notice);
               }
               commentsLoaded=true;commentsToggle.textContent="Comments ("+rows.length+")";
-            }catch(error){commentsList.innerHTML='<div class="comment-status">Could not load comments. Check the comments and likes SQL setup.</div>';console.warn(error);}
-            finally{commentsLoading=false;}
+            }catch(error){
+              if(!silent){commentsList.innerHTML="";const notice=document.createElement("div");notice.className="comment-status";notice.textContent=error.name==="AbortError"?"Comments request timed out. Tap Retry.":"Could not load comments: "+(error.message||"check Supabase permissions");const retry=document.createElement("button");retry.type="button";retry.className="action secondary";retry.textContent="Retry";retry.addEventListener("click",()=>loadComments());notice.append(" ",retry);commentsList.append(notice);}
+              console.warn("Comment loading failed:",error);
+            }finally{clearTimeout(commentsTimeout);commentsLoading=false;}
           }
           commentsToggle.addEventListener("click",()=>{commentsContent.classList.toggle("hidden");if(!commentsContent.classList.contains("hidden")&&!commentsLoaded)loadComments();});
           commentForm.addEventListener("submit",async event=>{
