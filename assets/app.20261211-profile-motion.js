@@ -2010,9 +2010,10 @@
         card.append(actions);stuffFilesEl.append(card);
       });
     }
-        async function loadStuffFiles(force=false){
+    async function loadStuffFiles(force=false,append=false){
       if(stuffLoading||(!force&&!append&&stuffLoaded&&Date.now()-stuffLastLoaded<15000))return;
-      stuffLoading=true;stuffFilesEl.innerHTML='<div class="empty">Loading files...</div>';
+      stuffLoading=true;
+      if(!append)stuffFilesEl.innerHTML='<div class="empty">Loading files...</div>';
       try{
         const controller=new AbortController();
         const timeout=setTimeout(()=>controller.abort(),12000);
