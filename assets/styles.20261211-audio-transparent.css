@@ -1441,3 +1441,5 @@ body.bd-earthquake>header,body.bd-earthquake>main,body.bd-earthquake>footer,body
 #snowControlPanel input[type="color"]{width:64px;height:38px;padding:3px;border:1px solid #444;border-radius:8px;background:#171717}
 #snowControlPanel output{float:right;color:#bbb;font-variant-numeric:tabular-nums}
 .discord-card{translate:none!important;transform:perspective(1000px) rotateX(var(--pointer-tilt-y,0deg)) rotateY(var(--pointer-tilt-x,0deg))!important;transform-style:preserve-3d;transition:transform .12s ease-out;will-change:transform}
+
+.phone-tilt-enable{display:none;margin:10px auto 16px;padding:8px 13px;border:1px solid rgba(255,255,255,.16);border-radius:999px;background:rgba(20,20,24,.7);color:inherit;font:inherit;font-size:12px;cursor:pointer}.phone-tilt-enable:disabled{opacity:.65}@media(hover:none),(pointer:coarse){.phone-tilt-enable{display:block}.phone-tilt-enable[hidden]{display:none}}
