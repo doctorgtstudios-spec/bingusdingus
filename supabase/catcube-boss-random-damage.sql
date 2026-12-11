@@ -11,6 +11,7 @@ set search_path = public
 as $$
 declare
   v_damage integer := floor(random() * 20)::integer + 1;
+  v_applied_damage integer := 0;
 begin
   update public.community_boss_state as boss
   set hp = greatest(0, boss.hp - v_damage),
@@ -21,9 +22,12 @@ begin
       end
   where boss.id = 1 and boss.hp > 0;
 
+  if found then
+    v_applied_damage := v_damage;
+  end if;
+
   return query
-  select boss.hp, boss.max_hp, boss.defeated_at,
-         case when boss.updated_at >= now() - interval '2 seconds' then v_damage else 0 end
+  select boss.hp, boss.max_hp, boss.defeated_at, v_applied_damage
   from public.community_boss_state as boss
   where boss.id = 1;
 end;
