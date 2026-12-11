@@ -619,17 +619,23 @@
 
     (() => {
       const targets=[document.querySelector("header"),document.querySelector("main")].filter(Boolean);
-      if(!targets.length||window.matchMedia("(prefers-reduced-motion: reduce)").matches)return;
+      if(!targets.length)return;
       let tx=0,ty=0,x=0,y=0,raf=0;
       function animate(){
-        x+=(tx-x)*.12;y+=(ty-y)*.12;
+        x+=(tx-x)*.16;y+=(ty-y)*.16;
         targets.forEach(el=>{el.style.setProperty("--pointer-x",x.toFixed(2)+"px");el.style.setProperty("--pointer-y",y.toFixed(2)+"px");});
         if(Math.abs(tx-x)>.08||Math.abs(ty-y)>.08)raf=requestAnimationFrame(animate);else raf=0;
       }
-      function move(e){if(e.pointerType==="touch")return;tx=(e.clientX/Math.max(1,innerWidth)-.5)*20;ty=(e.clientY/Math.max(1,innerHeight)-.5)*20;if(!raf)raf=requestAnimationFrame(animate);}
+      function move(e){
+        tx=((e.clientX/Math.max(1,innerWidth))-.5)*56;
+        ty=((e.clientY/Math.max(1,innerHeight))-.5)*56;
+        if(!raf)raf=requestAnimationFrame(animate);
+      }
+      function reset(){tx=0;ty=0;if(!raf)raf=requestAnimationFrame(animate);}
       window.addEventListener("pointermove",move,{passive:true});
-      window.addEventListener("pointerleave",()=>{tx=0;ty=0;if(!raf)raf=requestAnimationFrame(animate);},{passive:true});
-      window.addEventListener("blur",()=>{tx=0;ty=0;if(!raf)raf=requestAnimationFrame(animate);});
+      document.addEventListener("pointermove",move,{passive:true});
+      window.addEventListener("pointerleave",reset,{passive:true});
+      window.addEventListener("blur",reset);
     })();
     document.body.classList.add("custom-cursor");
     (() => {
