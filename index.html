@@ -75,7 +75,7 @@
   <link rel="canonical" href="https://bingusdingus.pages.dev/">
   <link rel="icon" type="image/svg+xml" href="/cat-icon.svg">
   <title>Bingus Dingus</title>
-  <link rel="stylesheet" href="/assets/styles.20261211-audio-transparent.css?v=20261211-gyro-adminfix1">
+  <link rel="stylesheet" href="/assets/styles.20261211-audio-transparent.css?v=20261211-optimize5">
   <link rel="stylesheet" href="/assets/layout-fixes.20261204.css">
 </head>
 <body>
@@ -331,6 +331,7 @@
       const announcements=makeTab("announcements","Announcements");
       const polls=makeTab("polls","Polls");
       const events=makeTab("events","Live events");
+      const snow=makeTab("snow","Snow");
       const moderation=makeTab("moderation","Moderation");
       const tools=makeTab("tools","Tools");
       website.append(websiteLabel,websiteGrid);
@@ -339,6 +340,8 @@
       website.append(appearanceGrid);
       announcements.append(announcementForm,published);
       polls.append(poll);
+      const snowControls=document.getElementById("snowControlPanel");
+      if(snowControls)snow.append(snowControls);
       events.append(eventsLabel,eventsPanel);
       const moderationCards=document.createElement("div");moderationCards.className="admin-management-grid";
       ["visitorBansPanel","suggestionAdminPanel","commentBulkPanel"].forEach(id=>{const el=document.getElementById(id);if(el)moderationCards.append(el);});
@@ -354,8 +357,8 @@
     })();
   </script>
 
-  <script src="/assets/app.20261211-profile-motion.js?v=20261211-gyro-adminfix2" defer></script>
-  <script src="/assets/live-events.20261211.js?v=20261211-snowcontrols1" defer></script>
+  <script src="/assets/app.20261211-profile-motion.js?v=20261211-optimize5" defer></script>
+  <script src="/assets/live-events.20261211.js?v=20261211-optimize5" defer></script>
   <script src="/assets/snow-controls.20261211.js?v=1" defer></script>
 </body>
 </html>
