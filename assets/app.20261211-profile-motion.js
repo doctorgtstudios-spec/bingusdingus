@@ -891,6 +891,7 @@
     let bouncingCatsFrame=null;
     let bouncingCatsExpiryTimer=null;
     let activeBouncingCatsExpiresAt=null;
+    let lastSiteEventSnapshot="";
     function clearBouncingCats(){
       if(bouncingCatsExpiryTimer)clearTimeout(bouncingCatsExpiryTimer);
       bouncingCatsExpiryTimer=null;
@@ -989,7 +990,11 @@
         const response=await fetch(SUPABASE_URL+"/rest/v1/site_settings?setting_key=eq."+EVENT_SETTING_KEY+"&select=setting_value&limit=1",{headers:{apikey:SUPABASE_ANON_KEY},cache:"no-store"});
         if(!response.ok)return;
         const rows=await response.json();
-        if(rows[0])applySiteEvent(rows[0].setting_value);
+        if(rows[0]){
+          const value=rows[0].setting_value;
+          const snapshot=typeof value==="string"?value:JSON.stringify(value);
+          if(snapshot!==lastSiteEventSnapshot){lastSiteEventSnapshot=snapshot;applySiteEvent(value);}
+        }
       }catch(error){console.warn("Could not load active site event:",error);}
     }
     async function setSiteEvent(mode,enabled){
@@ -1016,6 +1021,7 @@
       buttonIds.forEach(id=>{const b=document.getElementById(id);if(b)b.disabled=false;});
       const status=document.getElementById("eventStatus");
       if(error){status.textContent="Could not update event: "+error.message;return;}
+      lastSiteEventSnapshot=JSON.stringify(event);
       applySiteEvent(event);
       status.textContent=event.events.length?("Active events: "+event.events.map(x=>x==="rainbow"?"rainbow":"cat cubes").join(" + ")+"."):"";
     }
@@ -1039,6 +1045,22 @@
     document.getElementById("startBouncingCatsEvent").addEventListener("click",()=>{const requested=Math.max(1,Number.parseInt(document.getElementById("bouncingCatsCount")?.value,10)||72);if(requested>2000&&!confirm(`You are about to show ${requested.toLocaleString()} cat cubes. This may significantly slow down browsers. Continue?`))return;setSiteEvent("bouncing-cats",true);});
     document.getElementById("stopBouncingCatsEvent").addEventListener("click",()=>setSiteEvent("bouncing-cats",false));
     loadSiteEvent();
+    // Realtime is not guaranteed to be enabled for site_settings on every project.
+    // Poll the shared event row so speed changes reach every visitor, not just the admin.
+    let siteEventPollTimer=null;
+    const scheduleSiteEventPoll=()=>{
+      if(siteEventPollTimer)clearTimeout(siteEventPollTimer);
+      const delay=document.hidden?15000:(activeSiteEvents.has("bouncing-cats")?2000:12000);
+      siteEventPollTimer=setTimeout(async()=>{
+        await loadSiteEvent();
+        scheduleSiteEventPoll();
+      },delay);
+    };
+    scheduleSiteEventPoll();
+    document.addEventListener("visibilitychange",()=>{
+      if(!document.hidden){loadSiteEvent();scheduleSiteEventPoll();}
+      else scheduleSiteEventPoll();
+    });
 
     async function loadExtraAdminTools(){
       if(!supabase||!isSiteAdmin)return;
