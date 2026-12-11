@@ -1633,3 +1633,14 @@ body.bd-earthquake>header,body.bd-earthquake>main,body.bd-earthquake>footer,body
 #communityBossHud .bd-boss-name button:hover{background:#9383eb!important;border-color:#c3b9ff!important}
 #communityBossHud .bd-boss-name button:active{transform:translateY(1px)}
 #communityBossHud .bd-boss-name button:focus-visible{outline:2px solid #c3b9ff!important;outline-offset:2px}
+
+
+/* Catcube Boss: keep the shared sprite and cursor layer anchored to the viewport. */
+#bdBossCat{position:fixed!important;left:0;top:0;width:54px!important;height:54px!important;z-index:2147482002!important;pointer-events:auto!important;cursor:pointer;object-fit:contain;will-change:left,top}
+#bdBossCursors{position:fixed!important;inset:0!important;z-index:2147482000!important;pointer-events:none!important}
+#communityBossHud .bd-boss-name{align-items:center;flex-wrap:wrap}
+#communityBossHud .bd-boss-color{display:inline-flex;align-items:center;gap:5px;color:rgba(255,255,255,.78);font:11px/1.2 sans-serif;pointer-events:auto}
+#communityBossHud .bd-boss-color input{width:27px;height:27px;min-width:27px;padding:2px;border:1px solid rgba(255,255,255,.3);border-radius:5px;background:rgba(0,0,0,.4);cursor:pointer}
+.bd-boss-remote-cursor i{border-color:rgba(255,255,255,.9);transition:background-color .1s}
+.bd-boss-projectile{position:fixed!important;z-index:2147482003!important;pointer-events:none!important;will-change:left,top}
+@media(max-width:520px){#bdBossCat{width:48px!important;height:48px!important}}
