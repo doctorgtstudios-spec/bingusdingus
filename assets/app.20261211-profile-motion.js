@@ -1436,7 +1436,7 @@
     });
 
     async function optimizeAnnouncementImage(file){
-      if(!file||file.size<600*1024||!/^image\/(png|jpeg|webp)$/i.test(file.type)||typeof createImageBitmap!=="function")return file;
+      if(!file||file.size<600*1024||!/^image\/(png|jpeg|webp|avif)$/i.test(file.type)||typeof createImageBitmap!=="function")return file;
       let bitmap;
       try{
         bitmap=await createImageBitmap(file);
@@ -1463,10 +1463,10 @@
       const files=Array.from(document.getElementById("image").files);
       const editingId=document.getElementById("editingId").value;
       const scheduleValue=document.getElementById("scheduleAt").value;
-      const allowedTypes=["image/png","image/jpeg","image/webp","image/gif","video/mp4","video/webm","video/ogg","audio/mpeg","audio/mp3","audio/wav","audio/x-wav","audio/ogg","audio/mp4","audio/aac","audio/webm","audio/flac","audio/x-m4a"];
+      const allowedTypes=["image/png","image/jpeg","image/webp","image/avif","image/gif","video/mp4","video/webm","video/ogg","audio/mpeg","audio/mp3","audio/wav","audio/x-wav","audio/ogg","audio/mp4","audio/aac","audio/webm","audio/flac","audio/x-m4a"];
       for(const file of files){
         const ext=file.name.split(".").pop().toLowerCase();
-        const valid=allowedTypes.includes(file.type)||/^(jpg|jpeg|png|webp|gif|mp4|webm|ogv|ogg|mp3|wav|m4a|aac|flac)$/.test(ext);
+        const valid=allowedTypes.includes(file.type)||/^(jpg|jpeg|png|webp|avif|gif|mp4|webm|ogv|ogg|mp3|wav|m4a|aac|flac)$/.test(ext);
         if(!valid){setStatus(postStatus,"Unsupported file type: "+file.name);return;}
         const large=file.type.startsWith("video/")||file.type.startsWith("audio/")||/^(mp4|webm|ogv|ogg|mp3|wav|m4a|aac|flac)$/.test(ext);
         if(file.size>(large?25:5)*1024*1024){setStatus(postStatus,file.name+" is too large.");return;}
@@ -1838,11 +1838,11 @@
         .on("postgres_changes",{event:"*",schema:"public",table:"site_poll_votes"},()=>{
           queuePollRefresh();
         })
-        .on("postgres_changes",{event:"*",schema:"public",table:"site_files"},()=>{if(typeof loadStuffFiles==="function")loadStuffFiles();})
+        .on("postgres_changes",{event:"*",schema:"public",table:"site_files"},()=>{if(typeof loadStuffFiles==="function"&&!document.getElementById("stuffTabPanel")?.hidden){stuffLoaded=false;loadStuffFiles(true);}})
         .on("postgres_changes",{event:"*",schema:"public",table:"announcement_reactions"},queueAnnouncementRefresh)
         .on("postgres_changes",{event:"*",schema:"public",table:"announcement_comment_likes"},()=>{if(window.bdCommentRefreshers)window.bdCommentRefreshers.forEach(fn=>fn());})
-        .on("postgres_changes",{event:"*",schema:"public",table:"community_suggestions"},()=>{if(!dashboard.classList.contains("hidden")){loadAdminSuggestions();loadExtraAdminTools();}})
-        .on("postgres_changes",{event:"*",schema:"public",table:"announcement_comment_reports"},()=>{if(!dashboard.classList.contains("hidden"))loadExtraAdminTools();})
+        .on("postgres_changes",{event:"*",schema:"public",table:"community_suggestions"},()=>{if(!dashboard.classList.contains("hidden")&&!document.getElementById("moderationAdminPanel")?.hidden){loadAdminSuggestions();loadExtraAdminTools();}})
+        .on("postgres_changes",{event:"*",schema:"public",table:"announcement_comment_reports"},()=>{if(!dashboard.classList.contains("hidden")&&(!document.getElementById("moderationAdminPanel")?.hidden||!document.getElementById("toolsAdminPanel")?.hidden))loadExtraAdminTools();})
         .subscribe((status) => {
           musicRealtimeConnected=status==="SUBSCRIBED";
           if(musicRealtimeConnected){
@@ -1907,7 +1907,7 @@
     let stuffCategory="All";
     let stuffLoaded=false;
     let stuffLoading=false;
-    let stuffOffset=0,stuffHasMore=true;
+    let stuffOffset=0,stuffHasMore=true,stuffLastLoaded=0;
     const STUFF_PAGE_SIZE=24;
     const STUFF_BUCKET="stuff-files";
     const STUFF_MAX_BYTES=500*1024*1024;
@@ -1941,7 +1941,7 @@
       });
     }
         async function loadStuffFiles(force=false){
-      if(stuffLoading||(!force&&stuffLoaded))return;
+      if(stuffLoading||(!force&&!append&&stuffLoaded&&Date.now()-stuffLastLoaded<15000))return;
       stuffLoading=true;stuffFilesEl.innerHTML='<div class="empty">Loading files...</div>';
       try{
         const controller=new AbortController();
@@ -1959,7 +1959,7 @@
             throw new Error("Stuff library request failed (HTTP "+response.status+"). "+detail.slice(0,240));
           }
           const data=await response.json();
-          renderStuffFiles(data||[],append);stuffOffset+=data.length;stuffHasMore=data.length===STUFF_PAGE_SIZE;stuffLoaded=!stuffHasMore;
+          renderStuffFiles(data||[],append);stuffOffset+=data.length;stuffHasMore=data.length===STUFF_PAGE_SIZE;stuffLoaded=!stuffHasMore;stuffLastLoaded=Date.now();
           const more=document.getElementById("stuffLoadMore");if(more){more.classList.toggle("hidden",!stuffHasMore);more.disabled=false;}
         }finally{clearTimeout(timeout);}
       }catch(error){
