@@ -36,7 +36,7 @@ export function loadNativeModule(location) {
     firstLocation = location;
     const attempt = (async () => {
         await assertNodeWebSocketTransport();
-        const factory = location?.moduleFactory ?? (await import('./realtimecore.mjs?v=photon-sdk6')).default;
+        const factory = location?.moduleFactory ?? (await import('./realtimecore.mjs?v=photon-api7')).default;
         const options = {
             // libsockfs only wires Module['websocket'] when the property exists at start-up.
             websocket: {},
