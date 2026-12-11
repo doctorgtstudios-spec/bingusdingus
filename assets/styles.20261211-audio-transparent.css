@@ -1201,15 +1201,15 @@ body>header,body>main,body>footer{position:relative;z-index:1}
 .audio-transport-controls #audioStopBtn.is-stopped .audio-stop-icon{display:none}
 .audio-transport-controls #audioStopBtn.is-stopped .audio-stop-play-icon{display:block}
 
-.discord-card{translate:var(--pointer-x,0px) var(--pointer-y,0px);will-change:translate}
+.discord-card{translate:var(--pointer-x,0px) var(--pointer-y,0px);transform:perspective(900px) rotateX(var(--pointer-tilt-y,0deg)) rotateY(var(--pointer-tilt-x,0deg));transform-style:preserve-3d;will-change:translate,transform}
 
 
 /* Force the volume slider itself and its native tracks to stay transparent. */
 .audio-volume-control input[type="range"]{
   -webkit-appearance:none!important;
   appearance:none!important;
-  background:transparent!important;
-  background-color:transparent!important;
+  background:rgba(255,255,255,.12)!important;
+  background-color:rgba(255,255,255,.12)!important;
   border:0!important;
   box-shadow:none!important;
 }
