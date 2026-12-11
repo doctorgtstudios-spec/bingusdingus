@@ -453,6 +453,20 @@
     }
 
 
+    (() => {
+      const gate=document.getElementById("bdEnterGate");
+      const button=document.getElementById("bdEnterButton");
+      if(!gate||!button)return;
+      const enter=()=>{
+        if(document.body.classList.contains("bd-entered"))return;
+        document.body.classList.add("bd-entered");
+        gate.classList.add("is-leaving");
+        window.setTimeout(()=>gate.remove(),650);
+      };
+      button.addEventListener("click",enter);
+      button.addEventListener("keydown",event=>{if(event.key==="Enter"||event.key===" "){event.preventDefault();enter();}});
+    })();
+
     document.body.classList.add("custom-cursor");
     (() => {
       const cursor=document.getElementById("customCursor");
