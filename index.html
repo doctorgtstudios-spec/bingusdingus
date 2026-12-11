@@ -283,6 +283,76 @@
     </section>
   </section>
 
+
+  <script>
+    (() => {
+      const dashboard=document.getElementById("dashboard");
+      if(!dashboard||dashboard.dataset.tabsReady)return;
+      dashboard.dataset.tabsReady="true";
+      const direct=(selector)=>dashboard.querySelector(":scope > "+selector);
+      const websiteLabel=Array.from(dashboard.querySelectorAll(":scope > .admin-section-label")).find(el=>el.textContent.trim()==="Website");
+      const websiteGrid=direct(".admin-settings-grid");
+      const communityLabel=Array.from(dashboard.querySelectorAll(":scope > .admin-section-label")).find(el=>el.textContent.includes("Community"));
+      const communityGrid=communityLabel?.nextElementSibling?.classList.contains("admin-management-grid")?communityLabel.nextElementSibling:null;
+      const eventsLabel=Array.from(dashboard.querySelectorAll(":scope > .admin-section-label")).find(el=>el.textContent.trim()==="Events");
+      const eventsPanel=document.getElementById("eventsPanel");
+      const moderationLabel=Array.from(dashboard.querySelectorAll(":scope > .admin-section-label")).find(el=>el.textContent.includes("Moderation"));
+      const moderationGrid=moderationLabel?.nextElementSibling?.classList.contains("admin-management-grid")?moderationLabel.nextElementSibling:null;
+      const announcementForm=document.getElementById("postForm")?.closest(":scope > section")||document.getElementById("postForm")?.parentElement?.closest("section");
+      const published=document.getElementById("adminPosts")?.closest(".panel");
+      const poll=document.getElementById("pollAdminPanel");
+      if(!websiteGrid||!communityGrid||!eventsPanel||!moderationGrid||!announcementForm||!published||!poll)return;
+      const nav=document.createElement("div");
+      nav.className="admin-tabs";
+      nav.setAttribute("role","tablist");
+      nav.setAttribute("aria-label","Admin sections");
+      const content=document.createElement("div");
+      content.className="admin-tab-content";
+      const makeTab=(id,label)=>{
+        const button=document.createElement("button");
+        button.type="button";button.className="admin-tab";button.id=id+"AdminTab";
+        button.setAttribute("role","tab");button.setAttribute("aria-controls",id+"AdminPanel");
+        button.setAttribute("aria-selected","false");button.textContent=label;
+        const panel=document.createElement("section");
+        panel.className="admin-tab-panel";panel.id=id+"AdminPanel";
+        panel.setAttribute("role","tabpanel");panel.setAttribute("aria-labelledby",button.id);
+        panel.hidden=true;nav.append(button);content.append(panel);
+        button.addEventListener("click",()=>{
+          nav.querySelectorAll(".admin-tab").forEach(tab=>{
+            const active=tab===button;tab.classList.toggle("active",active);tab.setAttribute("aria-selected",String(active));
+          });
+          content.querySelectorAll(".admin-tab-panel").forEach(item=>{item.hidden=item!==panel;});
+          panel.classList.remove("admin-tab-enter");void panel.offsetWidth;panel.classList.add("admin-tab-enter");
+        });
+        return panel;
+      };
+      const website=makeTab("website","Website");
+      const announcements=makeTab("announcements","Announcements");
+      const polls=makeTab("polls","Polls");
+      const events=makeTab("events","Live events");
+      const moderation=makeTab("moderation","Moderation");
+      const tools=makeTab("tools","Tools");
+      website.append(websiteLabel,websiteGrid);
+      const appearanceGrid=document.createElement("div");appearanceGrid.className="admin-management-grid";
+      ["siteCustomizePanel","templatePanel","activityDashboardPanel"].forEach(id=>{const el=document.getElementById(id);if(el)appearanceGrid.append(el);});
+      website.append(appearanceGrid);
+      announcements.append(announcementForm,published);
+      polls.append(poll);
+      events.append(eventsLabel,eventsPanel);
+      const moderationCards=document.createElement("div");moderationCards.className="admin-management-grid";
+      ["visitorBansPanel","suggestionAdminPanel","commentBulkPanel"].forEach(id=>{const el=document.getElementById(id);if(el)moderationCards.append(el);});
+      moderation.append(moderationLabel,moderationCards);
+      const toolsCards=document.createElement("div");toolsCards.className="admin-management-grid";
+      ["extraToolsPanel","storageCleanupPanel","activityLogPanel"].forEach(id=>{const el=document.getElementById(id);if(el)toolsCards.append(el);});
+      tools.append(toolsCards);
+      communityLabel?.remove();communityGrid?.remove();moderationGrid.remove();
+      dashboard.insertBefore(nav,dashboard.firstChild);
+      dashboard.insertBefore(content,nav.nextSibling);
+      const first=nav.querySelector(".admin-tab");
+      first?.click();
+    })();
+  </script>
+
   <script src="/assets/app.20261211-profile-motion.js?v=20261211-scrollopt1" defer></script>
 </body>
 </html>
