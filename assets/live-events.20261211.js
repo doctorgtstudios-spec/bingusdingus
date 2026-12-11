@@ -261,7 +261,20 @@
       document.getElementById("stop"+name+"Event")?.addEventListener("click",()=>saveMode(mode,false));
     }
     refresh();
-    setInterval(refresh,15000);
+    const logList=document.getElementById("activityLogList"),logButton=document.getElementById("refreshActivityLogBtn");
+    async function loadActivityLog(){
+      if(!logList)return;logList.textContent="Loading activity...";
+      const session=getSession();if(!session?.access_token){logList.textContent="Sign in as an admin to view the activity log.";return;}
+      try{
+        const res=await fetch(API+"/rest/v1/admin_activity_log?select=id,action,entity,entity_id,details,created_at&order=created_at.desc&limit=40",{headers:{apikey:KEY,Authorization:"Bearer "+session.access_token},cache:"no-store"});
+        if(!res.ok){const msg=await res.text();throw new Error(res.status===404||res.status===400?"Run supabase/site-hardening-and-tools.sql in Supabase SQL Editor.":msg.slice(0,180));}
+        const rows=await res.json();logList.innerHTML="";
+        if(!rows.length){logList.textContent="No admin activity recorded yet.";return;}
+        rows.forEach(row=>{const line=document.createElement("div");line.className="tool-row";const detail=row.details?.title||row.details?.setting_key||row.entity_id||"";line.textContent=(row.action||"action")+" · "+(row.entity||"site")+" · "+detail+" · "+new Date(row.created_at).toLocaleString();logList.append(line);});
+      }catch(error){logList.textContent="Activity log unavailable: "+error.message;}
+    }
+    logButton?.addEventListener("click",loadActivityLog);loadActivityLog();
+    setInterval(()=>{refresh();if(!document.getElementById("adminArea")?.classList.contains("hidden"))loadActivityLog();},15000);
     document.addEventListener("visibilitychange",()=>{if(!document.hidden)refresh();});
   });
 })();
