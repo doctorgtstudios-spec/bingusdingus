@@ -268,6 +268,7 @@
     let playerName=localStorage.getItem("bd_boss_player_name")||"";
     let cursorColor=localStorage.getItem("bd_boss_cursor_color")||"#a99aff";
     if(!/^#[0-9a-f]{6}$/i.test(cursorColor))cursorColor="#a99aff";
+    document.documentElement.style.setProperty("--bd-boss-cursor-color",cursorColor);
     nameInput.value=playerName;colorInput.value=cursorColor;
     const playerId=crypto.randomUUID?.()||("p"+Math.random().toString(36).slice(2));
     let x=0,y=0,last=0,frame=0,hp=100,shots=[],presenceClient=null,presenceChannel=null,presenceTimer=0,presenceRetryTimer=0,presenceAttempt=0,lastTrack=0,lastHitAt=0,remotePlayers={},markerNodes=new Map(),spawnedAttack=-1;
@@ -278,7 +279,7 @@
     const saveName=()=>{playerName=cleanName(nameInput.value);nameInput.value=playerName;localStorage.setItem("bd_boss_player_name",playerName);trackPresence(true);};
     nameSave.addEventListener("click",saveName);
     nameInput.addEventListener("keydown",e=>{if(e.key==="Enter")saveName();});
-    colorInput.addEventListener("input",()=>{cursorColor=colorInput.value;localStorage.setItem("bd_boss_cursor_color",cursorColor);trackPresence(true);});
+    colorInput.addEventListener("input",()=>{cursorColor=colorInput.value;document.documentElement.style.setProperty("--bd-boss-cursor-color",cursorColor);localStorage.setItem("bd_boss_cursor_color",cursorColor);trackPresence(true);});
     const renderPlayers=()=>{
       const list=document.getElementById("bdBossPlayers"),layer=document.getElementById("bdBossCursors");
       if(!list||!layer)return;
@@ -477,6 +478,7 @@
     frame=requestAnimationFrame(tick);
     connectPresence();refreshBoss();bossTimer=setInterval(refreshBoss,3000);
     bossHud._bdCleanup=()=>{
+      presenceAttempt++;
       cancelAnimationFrame(frame);clearInterval(bossTimer);clearInterval(presenceTimer);clearTimeout(presenceRetryTimer);
       window.removeEventListener("pointermove",move);window.removeEventListener("resize",resize);
       shots.forEach(p=>p.el?.remove());markerNodes.forEach(node=>node.remove());markerNodes.clear();
