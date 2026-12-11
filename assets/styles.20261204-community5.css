@@ -1191,3 +1191,12 @@ body>header,body>main,body>footer{position:relative;z-index:1}
 .audio-transport-controls button svg{display:block;width:27px;height:27px;overflow:visible}
 .audio-transport-controls button:last-child{width:30px;min-width:30px;height:30px;border-radius:8px}
 .audio-transport-controls button:last-child svg{width:18px;height:18px}
+
+.audio-art-button{position:relative}
+.audio-art-button .audio-state-icon{position:absolute;width:18px;height:18px;right:2px;bottom:2px;padding:2px;border-radius:50%;background:rgba(15,15,18,.82);color:#fff;fill:currentColor;z-index:2}
+.audio-art-button .audio-icon-pause{display:none}
+.audio-art-button.is-playing .audio-icon-play{display:none}
+.audio-art-button.is-playing .audio-icon-pause{display:block}
+.audio-transport-controls #audioStopBtn .audio-stop-play-icon{display:none}
+.audio-transport-controls #audioStopBtn.is-stopped .audio-stop-icon{display:none}
+.audio-transport-controls #audioStopBtn.is-stopped .audio-stop-play-icon{display:block}
