@@ -10,7 +10,7 @@
   const AUTH_KEY = "sb-rpihduffjazxxgzaalvd-auth-token";
   let currentEvent = {events:[]};
   let matrixCanvas = null, matrixFrame = 0, matrixLast = 0, matrixDrops = [];
-  let gravityFrame = 0, gravityLast = 0, gravityItems = [], gravityTilt = {x:0,y:0}, gravityWrapped = [];
+  let gravityFrame = 0, gravityLast = 0, gravityCollisionLast = 0, gravityItems = [], gravityTilt = {x:0,y:0}, gravityWrapped = [];
   let gravityHud = null, bossHud = null, bossTimer = 0, bossBusy = false;
   let orientationHandler = null;
 
@@ -162,12 +162,13 @@
     const onUp=()=>{if(dragged)dragged.drag=false;dragged=null;};
     document.addEventListener("pointerdown",onDown,true);document.addEventListener("pointermove",onMove,true);document.addEventListener("pointerup",onUp,true);
     gravityHud._cleanup=()=>{document.removeEventListener("pointerdown",onDown,true);document.removeEventListener("pointermove",onMove,true);document.removeEventListener("pointerup",onUp,true);};
-    gravityLast=0;
+    gravityLast=0;gravityCollisionLast=0;
     const tick=now=>{
       if(!gravityItems.length||!document.documentElement.classList.contains("bd-gravity-active")){gravityFrame=0;return;}
       gravityFrame=requestAnimationFrame(tick);
-      if(document.hidden)return;
-      const dt=gravityLast?Math.min(.04,(now-gravityLast)/1000):.016;
+      if(document.hidden){gravityLast=now;return;}
+      if(gravityLast&&now-gravityLast<33)return;
+      const dt=gravityLast?Math.min(.05,(now-gravityLast)/1000):.033;
       gravityLast=now;
       const ax=gravityTilt.x*1800, ay=780+gravityTilt.y*1800;
       for(const item of gravityItems){
@@ -183,8 +184,9 @@
         item.el.style.translate=item.x.toFixed(1)+"px "+item.y.toFixed(1)+"px";
         item.el.style.rotate=item.angle.toFixed(1)+"deg";
       }
-      if(Math.floor(now/100)%4===0){
-        const count=Math.min(gravityItems.length,36);
+      if(now-gravityCollisionLast>140){
+        gravityCollisionLast=now;
+        const count=Math.min(gravityItems.length,28);
         for(let a=0;a<count;a++)for(let b=a+1;b<count;b++){
           const one=gravityItems[a],two=gravityItems[b];if(one.drag||two.drag)continue;
           const ox=one.baseX+one.x,oy=one.baseY+one.y,tx=two.baseX+two.x,ty=two.baseY+two.y;
