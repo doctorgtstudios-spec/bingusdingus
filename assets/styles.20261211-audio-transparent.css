@@ -1644,3 +1644,8 @@ body.bd-earthquake>header,body.bd-earthquake>main,body.bd-earthquake>footer,body
 .bd-boss-remote-cursor i{border-color:rgba(255,255,255,.9);transition:background-color .1s}
 .bd-boss-projectile{position:fixed!important;z-index:2147482003!important;pointer-events:none!important;will-change:left,top}
 @media(max-width:520px){#bdBossCat{width:48px!important;height:48px!important}}
+
+/* Let the Catcube Boss cursor colour apply to the local custom pointer too. */
+body.custom-cursor #customCursor{border-color:var(--bd-boss-cursor-color,#fff)!important}
+body.custom-cursor:has(a:hover) #customCursor,body.custom-cursor:has(button:hover) #customCursor{background:color-mix(in srgb,var(--bd-boss-cursor-color,#a99aff) 22%,transparent)!important}
+.bd-boss-remote-cursor{transition:left .05s linear,top .05s linear}
