@@ -961,7 +961,7 @@
           applySiteEvent({...event,events:remainingModes,expiresAt:null});
         },remaining);
       }
-      activeSiteEvents=new Set(modes.filter(mode=>mode==="rainbow"||mode==="bouncing-cats"));
+      activeSiteEvents=new Set(modes.filter(mode=>["rainbow","bouncing-cats","earthquake","matrix-rain","gravity","community-boss"].includes(mode)));
       const countInput=document.getElementById("bouncingCatsCount");
       if(countInput&&Number.isFinite(Number(event.count)))countInput.value=String(Math.max(1,Math.min(10000,Number(event.count))));
       document.body.classList.toggle("rainbow-event",activeSiteEvents.has("rainbow"));
@@ -1028,6 +1028,8 @@
         activeBouncingCatsId=null;
       }
     }
+    window.bdApplySiteEvent=applySiteEvent;
+    window.bdGetSiteEvents=()=>[...activeSiteEvents];
     async function loadSiteEvent(){
       try{
         const response=await fetch(SUPABASE_URL+"/rest/v1/site_settings?setting_key=eq."+EVENT_SETTING_KEY+"&select=setting_value&limit=1",{headers:{apikey:SUPABASE_ANON_KEY},cache:"no-store"});
