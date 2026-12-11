@@ -991,3 +991,43 @@ button,.action,a,[role="button"],input,select,textarea,summary{pointer-events:au
 .stuff-file-actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
 .stuff-file-actions .stuff-download{min-width:0;padding:7px 12px;background:transparent;border:1px solid rgba(255,255,255,.16);box-shadow:none}
 @media(max-width:600px){.stuff-file-card{padding:12px}.stuff-file-top{flex-wrap:wrap}}
+
+
+/* Purple cursor and click-to-enter intro */
+#customCursor{
+  width:19px!important;height:19px!important;
+  border:1.5px solid #a78bfa!important;
+  background:rgba(139,92,246,.13);
+  box-shadow:0 0 12px rgba(139,92,246,.42),inset 0 0 7px rgba(139,92,246,.12);
+  transition:width .16s ease,height .16s ease,background .16s ease,border-color .16s ease;
+}
+body:has(a:hover) #customCursor,body:has(button:hover) #customCursor{width:27px!important;height:27px!important;background:rgba(139,92,246,.2)}
+#bdEnterGate{
+  position:fixed;inset:0;z-index:2147483000;display:grid;place-items:center;
+  padding:24px;background:rgba(8,7,16,.38);backdrop-filter:blur(13px);-webkit-backdrop-filter:blur(13px);
+  opacity:1;visibility:visible;transition:opacity .55s ease,visibility .55s ease,backdrop-filter .55s ease;
+}
+#bdEnterButton{
+  appearance:none;border:1px solid rgba(190,165,255,.55);border-radius:999px;
+  padding:15px 28px;background:rgba(22,17,38,.68);color:#f5f0ff;
+  font:600 14px/1.2 inherit;letter-spacing:.08em;text-transform:uppercase;
+  box-shadow:0 0 35px rgba(139,92,246,.2);cursor:pointer;
+  transition:transform .2s ease,background .2s ease,box-shadow .2s ease;
+}
+#bdEnterButton:hover{transform:translateY(-2px) scale(1.035);background:rgba(83,54,139,.72);box-shadow:0 0 45px rgba(139,92,246,.35)}
+#bdEnterButton:focus-visible{outline:2px solid #c4b5fd;outline-offset:5px}
+#bdEnterGate.is-leaving{opacity:0;visibility:hidden;backdrop-filter:blur(0);-webkit-backdrop-filter:blur(0);pointer-events:none}
+body:not(.bd-entered)>header,body:not(.bd-entered)>main,body:not(.bd-entered)>footer,body:not(.bd-entered)>.live-members{opacity:0}
+body.bd-entered>header,body.bd-entered>main,body.bd-entered>footer,body.bd-entered>.live-members{
+  animation:bdPopIn .72s cubic-bezier(.2,.8,.2,1) both;
+}
+body.bd-entered>header{animation-delay:.06s}
+body.bd-entered>main{animation-delay:.15s}
+body.bd-entered>footer{animation-delay:.25s}
+body.bd-entered>.live-members{animation-delay:.08s}
+@keyframes bdPopIn{0%{opacity:0;transform:translateY(22px) scale(.975);filter:blur(8px)}100%{opacity:1;transform:translateY(0) scale(1);filter:blur(0)}}
+@media(prefers-reduced-motion:reduce){
+ #bdEnterGate,#bdEnterButton{transition:none}
+ body.bd-entered>header,body.bd-entered>main,body.bd-entered>footer,body.bd-entered>.live-members{animation:none;opacity:1}
+}
+@media(hover:none),(pointer:coarse){#customCursor{display:none!important}}
