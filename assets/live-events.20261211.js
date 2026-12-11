@@ -354,7 +354,8 @@
         client.on("playerLeft",({playerNumber}={})=>{delete remotePlayers[String(playerNumber)];renderPlayers();});
         client.onEvent(1,({senderNumber,data})=>{
           if(attempt!==presenceAttempt||!data||typeof data!=="object")return;
-          remotePlayers[String(senderNumber)]={id:String(senderNumber),name:cleanName(data.name),x:clamp(Number(data.x)||0,0,1),y:clamp(Number(data.y)||0,0,1),color:/^#[0-9a-f]{6}$/i.test(data.color||"")?data.color:"#a99aff",hp:clamp(Number(data.hp)||0,0,100),updated:Number(data.updated)||Date.now()};
+          if(String(data.id||"")===playerId)return;
+          remotePlayers[String(senderNumber)]={id:String(data.id||senderNumber),name:cleanName(data.name),x:clamp(Number(data.x)||0,0,1),y:clamp(Number(data.y)||0,0,1),color:/^#[0-9a-f]{6}$/i.test(data.color||"")?data.color:"#a99aff",hp:clamp(Number(data.hp)||0,0,100),updated:Date.now()};
         });
         client.onEvent(2,({data})=>{
           if(attempt!==presenceAttempt)return;
@@ -527,7 +528,7 @@
       }catch(error){logList.textContent="Activity log unavailable: "+error.message;}
     }
     logButton?.addEventListener("click",loadActivityLog);loadActivityLog();
-    setInterval(()=>{refresh();if(!document.getElementById("adminArea")?.classList.contains("hidden"))loadActivityLog();},15000);
+    setInterval(()=>{refresh();if(!document.getElementById("adminArea")?.classList.contains("hidden"))loadActivityLog();},4000);
     document.addEventListener("visibilitychange",()=>{if(!document.hidden)refresh();});
   });
 })();
