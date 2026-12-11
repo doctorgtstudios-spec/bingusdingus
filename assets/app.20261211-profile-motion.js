@@ -934,14 +934,14 @@
       if(activeSiteEvents.has("bouncing-cats")){
         const eventId=String(event.id||"legacy-bouncing-cats");
         const requestedCount=Math.max(1,Math.min(10000,Number.parseInt(event.count,10)||72));
-        if(bouncingCatsLayer&&bouncingCatsLayer.dataset.eventId===eventId&&Number(bouncingCatsLayer.dataset.count)===requestedCount){bouncingCatsLayer.dataset.speed=String(Math.max(0.1,Math.min(5,Number(event.speed)||1)));return;}
+        if(bouncingCatsLayer&&bouncingCatsLayer.dataset.eventId===eventId&&Number(bouncingCatsLayer.dataset.count)===requestedCount){bouncingCatsLayer.dataset.speed=String(Math.max(0.1,Math.min(10,Number(event.speed)||1)));return;}
         clearBouncingCats();
         activeBouncingCatsId=eventId;
         const canvas=document.createElement("canvas");
         canvas.className="bouncing-cat-cubes";
         canvas.dataset.eventId=eventId;
         canvas.dataset.count=String(requestedCount);
-        canvas.dataset.speed=String(Math.max(0.1,Math.min(5,Number(event.speed)||1)));
+        canvas.dataset.speed=String(Math.max(0.1,Math.min(10,Number(event.speed)||1)));
         canvas.setAttribute("aria-hidden","true");
         canvas.style.position="fixed";
         canvas.style.inset="0";
@@ -978,7 +978,7 @@
           let bounced=false;
           if(icon.complete&&icon.naturalWidth){
             for(const cube of cubes){
-              const speed=Math.max(0.1,Math.min(5,Number(canvas.dataset.speed)||1));
+              const speed=Math.max(0.1,Math.min(10,Number(canvas.dataset.speed)||1));
               cube.x+=cube.vx*delta*speed;cube.y+=cube.vy*delta*speed;
               if(cube.x<=0){cube.x=0;cube.vx=Math.abs(cube.vx);bounced=true;}
               else if(cube.x+cube.size>=width){cube.x=Math.max(0,width-cube.size);cube.vx=-Math.abs(cube.vx);bounced=true;}
@@ -1035,7 +1035,7 @@
       const countInput=document.getElementById("bouncingCatsCount");
       const count=Math.max(1,Math.min(10000,Number.parseInt(countInput?.value,10)||72));
       const speedInput=document.getElementById("bouncingCatsSpeed");
-      const speed=Math.max(0.1,Math.min(5,Number(speedInput?.value)||1));
+      const speed=Math.max(0.1,Math.min(10,Number(speedInput?.value)||1));
       const expiresAt=modes.has("bouncing-cats")
         ?(mode==="bouncing-cats"&&enabled?Date.now()+10000:activeBouncingCatsExpiresAt)
         :null;
@@ -1055,7 +1055,7 @@
     const catSpeedValue=document.getElementById("bouncingCatsSpeedValue");
     let catSpeedSaveTimer=0;
     catSpeedInput?.addEventListener("input",()=>{
-      const speed=Math.max(0.1,Math.min(5,Number(catSpeedInput.value)||1));
+      const speed=Math.max(0.1,Math.min(10,Number(catSpeedInput.value)||1));
       if(catSpeedValue)catSpeedValue.textContent=speed.toFixed(1)+"×";
       if(bouncingCatsLayer) bouncingCatsLayer.dataset.speed=String(speed);
       if(!activeSiteEvents.has("bouncing-cats")||!isSiteAdmin||!supabase)return;
