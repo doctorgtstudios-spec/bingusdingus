@@ -75,7 +75,7 @@
   <link rel="canonical" href="https://bingusdingus.pages.dev/">
   <link rel="icon" type="image/svg+xml" href="/cat-icon.svg">
   <title>Bingus Dingus</title>
-  <link rel="stylesheet" href="/assets/styles.20261211-audio-transparent.css?v=20261211-adminui2">
+  <link rel="stylesheet" href="/assets/styles.20261211-audio-transparent.css?v=20261211-searchopt1">
   <link rel="stylesheet" href="/assets/layout-fixes.20261204.css">
 </head>
 <body>
@@ -131,6 +131,7 @@
       if (id === 'stuff' && typeof window.bdLoadStuffFiles === 'function') window.bdLoadStuffFiles();
     };
   </script>
+  <div class="global-search-launch"><button id="globalSearchOpen" class="action secondary" type="button">Search everything <kbd>Ctrl K</kbd></button></div>
   <div class="content-tabs" role="tablist" aria-label="Community content">
       <button class="content-tab active" id="announcementsTab" type="button" onclick="window.bdSwitchCommunityTab('announcements')" role="tab" aria-selected="true" aria-controls="announcementsTabPanel">Announcements</button>
       <button class="content-tab" id="pollsTab" type="button" onclick="window.bdSwitchCommunityTab('polls')" role="tab" aria-selected="false" aria-controls="pollsTabPanel">Polls</button>
@@ -205,6 +206,7 @@
     </section>
   </main>
 
+  <dialog id="globalSearchDialog" class="global-search-dialog" aria-label="Search Bingus Dingus"><div class="global-search-top"><input id="globalSearchInput" type="search" placeholder="Search announcements, polls, files, comments..." autocomplete="off"><button id="globalSearchClose" class="action secondary" type="button">Close</button></div><div id="globalSearchStatus" class="global-search-status" role="status">Type at least 2 characters.</div><div id="globalSearchResults" class="global-search-results"></div></dialog>
   <dialog id="imageLightbox" class="lightbox-dialog"><img id="lightboxImage" alt="Expanded announcement image"><button class="action secondary" id="closeLightbox" type="button">Close</button></dialog>
   <footer>
     Bingus Dingus
@@ -324,6 +326,7 @@
           });
           content.querySelectorAll(".admin-tab-panel").forEach(item=>{item.hidden=item!==panel;});
           panel.classList.remove("admin-tab-enter");void panel.offsetWidth;panel.classList.add("admin-tab-enter");
+          dashboard.dispatchEvent(new CustomEvent("bd-admin-tab-change",{detail:{tab:id}}));
         });
         return panel;
       };
@@ -357,8 +360,9 @@
     })();
   </script>
 
-  <script src="/assets/app.20261211-profile-motion.js?v=20261211-optimize6" defer></script>
+  <script src="/assets/app.20261211-profile-motion.js?v=20261211-searchopt1" defer></script>
   <script src="/assets/live-events.20261211.js?v=20261211-optimize5" defer></script>
   <script src="/assets/snow-controls.20261211.js?v=1" defer></script>
+  <script src="/assets/global-search.20261211.js?v=1" defer></script>
 </body>
 </html>
