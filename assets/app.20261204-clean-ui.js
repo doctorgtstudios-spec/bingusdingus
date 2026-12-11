@@ -171,7 +171,24 @@
     audioEl.addEventListener("play",updateAudioPlayState);
     audioEl.addEventListener("pause",updateAudioPlayState);
     audioEl.addEventListener("ended",updateAudioPlayState);
-    if(audioVolume){audioVolume.addEventListener("input",()=>{audioEl.volume=Number(audioVolume.value);});audioEl.volume=0.8;}
+    if(audioVolume){
+      const applyAudioVolume=()=>{
+        const value=Math.min(1,Math.max(0,Number(audioVolume.value)));
+        if(Number.isFinite(value))audioEl.volume=value;
+        audioVolume.setAttribute("aria-valuenow",String(audioEl.volume));
+      };
+      audioVolume.addEventListener("input",applyAudioVolume);
+      audioVolume.addEventListener("change",applyAudioVolume);
+      audioVolume.addEventListener("pointerup",applyAudioVolume);
+      audioVolume.addEventListener("keyup",applyAudioVolume);
+      audioEl.addEventListener("volumechange",()=>{
+        if(document.activeElement!==audioVolume)audioVolume.value=String(audioEl.volume);
+        audioVolume.setAttribute("aria-valuenow",String(audioEl.volume));
+      });
+      audioVolume.value="0.8";
+      audioEl.volume=0.8;
+      audioVolume.setAttribute("aria-valuenow","0.8");
+    }
     // The entry-screen click is a real user gesture, allowing audible playback
     // on browsers that block autoplay before interaction.
     document.getElementById("bdEnterGate")?.addEventListener("click",()=>{
