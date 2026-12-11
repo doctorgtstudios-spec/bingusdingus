@@ -81,6 +81,28 @@
 <body>
   <div id="maintenanceGate" role="alert">Under maintenance</div>
   <div id="bdEnterGate" role="button" tabindex="0" aria-label="Click anywhere to enter"><div class="bd-enter-content"><p id="bdEnterPrompt" class="bd-enter-prompt">click to enter</p><p id="bdEnterSubtitle" class="bd-enter-subtitle">stay a while, it’s raining</p></div></div>
+  <script>
+    // Keep click-to-enter independent from the main application bundle.
+    (() => {
+      const gate = document.getElementById("bdEnterGate");
+      if (!gate) return;
+      let entered = false;
+      const enter = () => {
+        if (entered) return;
+        entered = true;
+        document.body.classList.add("bd-entered");
+        gate.classList.add("is-leaving");
+        window.setTimeout(() => gate.remove(), 650);
+      };
+      gate.addEventListener("click", enter);
+      gate.addEventListener("keydown", event => {
+        if (event.key === "Enter" || event.key === " ") {
+          event.preventDefault();
+          enter();
+        }
+      });
+    })();
+  </script>
   <canvas id="snowCanvas" aria-hidden="true"></canvas>
   
   <div class="live-members" aria-live="polite"><strong id="liveMemberCount">—</strong><span>online</span><span class="live-members-separator">·</span><strong id="visitorCount">—</strong><span id="visitorLabel">visitors</span></div>
