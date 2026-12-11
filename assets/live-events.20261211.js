@@ -279,9 +279,6 @@
           realtime:{params:{eventsPerSecond:10}}
         });
         // Default Supabase channels are public. Keep channel config minimal for compatibility.
-        presenceClient.realtime.onError(error=>console.warn("[Bingus Dingus] Realtime socket error:",error));
-        presenceClient.realtime.onClose(()=>console.warn("[Bingus Dingus] Realtime socket closed"));
-        presenceClient.realtime.onOpen(()=>console.info("[Bingus Dingus] Realtime socket opened"));
         presenceChannel=presenceClient.channel("community-boss-live",{
           config:{presence:{key:playerId},broadcast:{self:false}}
         });
