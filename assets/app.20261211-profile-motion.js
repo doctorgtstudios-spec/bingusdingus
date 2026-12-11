@@ -2245,7 +2245,7 @@
       const findByKey=key=>{try{return key.startsWith("#")?document.getElementById(key.slice(1)):document.querySelector(key);}catch{return null;}};
       const applyOverrides=data=>{
         applyingRemote=true;overrides=data&&typeof data==="object"&&!Array.isArray(data)?data:{};
-        Object.entries(overrides).forEach(([key,value])=>{if(typeof value!=="string")return;const el=findByKey(key);if(!eligible(el))return;remember(el);el.textContent=value;});
+        Object.entries(overrides).forEach(([key,value])=>{if(typeof value!=="string")return;const el=findByKey(key);if(!eligible(el))return;remember(el);if(el.textContent!==value)el.textContent=value;});
         applyingRemote=false;
       };
       const save=async()=>{
@@ -2287,6 +2287,13 @@
         await save();status.textContent="All text restored to the original website wording.";
       });
       const load=async()=>{if(!supabase)return;const {data,error}=await supabase.from("site_settings").select("setting_value").eq("setting_key",settingKey).maybeSingle();if(error){console.warn("Could not load live text overrides:",error);return;}if(data?.setting_value){try{applyOverrides(typeof data.setting_value==="string"?JSON.parse(data.setting_value):data.setting_value);}catch(e){console.warn("Invalid live text overrides:",e);}}};
+      const observer=new MutationObserver(()=>{
+        if(applyingRemote)return;
+        let changed=false;
+        Object.entries(overrides).forEach(([key,value])=>{const el=findByKey(key);if(eligible(el)&&typeof value==="string"&&el.textContent!==value){remember(el);el.textContent=value;changed=true;}});
+        if(changed)saveStatus.textContent="Synced text edits applied.";
+      });
+      observer.observe(document.body,{childList:true,subtree:true});
       const wait=()=>{if(!supabase){setTimeout(wait,400);return;}load();supabase.channel("live-site-text-overrides").on("postgres_changes",{event:"*",schema:"public",table:"site_settings",filter:"setting_key=eq."+settingKey},payload=>{if(payload.eventType==="DELETE")applyOverrides({});else if(payload.new?.setting_value){try{applyOverrides(typeof payload.new.setting_value==="string"?JSON.parse(payload.new.setting_value):payload.new.setting_value);}catch{}}}).subscribe();};
       wait();
     })();
