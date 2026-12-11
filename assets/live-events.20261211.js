@@ -495,8 +495,8 @@
         const settingsRows=await settingsResponse.json();
         const appId=String(settingsRows?.[0]?.setting_value||"").trim();
         if(!appId)throw new Error("Photon App ID is missing. Save it in Admin → Live Events → Photon Realtime.");
-        const moduleUrl="/vendor/photon-realtime-core/realtimecore.mjs";
-        const wasmUrl="/vendor/photon-realtime-core/realtimecore.wasm";
+        const moduleUrl="/vendor/photon-realtime-core/index.js";
+        const wasmUrl="/vendor/photon-realtime-core/native/realtimecore.wasm";
         let photon;
         try{
           const wasmResponse=await fetch(wasmUrl,{cache:"force-cache"});
