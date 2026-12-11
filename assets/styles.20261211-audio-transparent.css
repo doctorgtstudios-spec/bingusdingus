@@ -1341,3 +1341,15 @@ body>header,body>main,body>footer{position:relative;z-index:1}
 .content-tabs .content-tab{background:transparent!important}
 .content-tabs .content-tab.active{background:rgba(105,86,180,.42)!important}
 .notification-preferences-status{background:transparent!important;background-color:transparent!important;box-shadow:none!important;border:0!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important}
+
+
+/* Admin live text editor */
+#liveTextEditorBar{position:fixed;z-index:2147483600;left:50%;bottom:18px;transform:translate(-50%,18px);width:min(520px,calc(100vw - 28px));padding:14px;border:1px solid rgba(255,255,255,.16);border-radius:14px;background:rgba(18,18,20,.94);box-shadow:0 12px 40px rgba(0,0,0,.42);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);display:none;gap:9px}
+#liveTextEditorBar.visible{display:grid;transform:translate(-50%,0)}
+.live-text-editor-heading,.live-text-editor-actions{display:flex;align-items:center;justify-content:space-between;gap:10px}
+#liveTextEditorClose{border:0;background:transparent;color:#fff;font-size:23px;cursor:pointer}
+#liveTextEditorInput{width:100%;min-height:54px;resize:vertical;background:#101012;color:#fff;border:1px solid #444;border-radius:9px;padding:10px;font:inherit}
+.live-text-editor-actions span{font-size:12px;color:#aaa}
+body.bd-live-text-selecting,body.bd-live-text-selecting *{cursor:crosshair!important}
+.bd-live-text-selected{outline:2px solid #a78bfa!important;outline-offset:3px!important}
+.live-text-admin-panel{border-color:rgba(167,139,250,.35)!important}
