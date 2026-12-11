@@ -1,0 +1,61 @@
+﻿<!DOCTYPE html>
+
+<html lang="en" xmlns="http://www.w3.org/1999/xhtml">
+<head>
+    <meta charset="utf-8">
+    <title>TypeScript HTML App</title>
+    <link rel="stylesheet" media="all" href="css/eg.photon.demo.css">
+    <!--lib--><script src="Photon/photon-voice.js"></script>
+    <script src="cloud-app-info.js"></script>
+    <script src="app.js"></script>
+</head>
+<body>
+    <h1>Photon Voice Demo</h1>
+    <div class="grid-container">
+        <div class="grid-item">
+            <div id="info">
+                undef
+            </div>
+            <select id="gamelist">
+            </select>
+            <button id="joingamebtn">Join Room</button>
+            <button id="joinorcreategamebtn">Join Or Create Room</button>
+            <button id="joinrandomgamebtn">Join Random Room</button>
+            <button id="newgamebtn">New Room:</button>
+            <input type="text" id="newgamename">
+            <div>
+                <button id="leavebtn">Leave</button>
+                <button id="disconnectbtn">Disconnect</button>
+                <button id="remasterbtn">Reconnect To Master</button>
+                <button id="regamebtn">Reconnect To Room</button>
+            </div>
+        </div>
+        <div class="grid-item">
+            <div>
+                <label for="mic"        >Mic:   </label> <input type="checkbox" id="mic"        value="mic">
+                <label for="micecho"    >Echo:  </label> <input type="checkbox" id="micecho"    value="micecho">
+                <select name="micsel" id="micsel"></select>
+                <br>
+                <label for="tone"       >Tone:  </label> <input type="checkbox" id="tone"       value="tone">
+                <label for="toneecho"   >Echo:  </label> <input type="checkbox" id="toneecho"   value="toneecho">
+                <br>
+                <label for="camera"     >Camera:</label> <input type="checkbox" id="camera"     value="camera">
+                <label for="cameraecho" >Echo:  </label> <input type="checkbox" id="cameraecho" value="cameraecho">
+                <select name="camerasel" id="camerasel"></select>
+                <select name="cameracodec" id="cameracodec"></select>
+                <br>
+                <label for="cameralow"     >Camera LQ</label> <input type="checkbox" id="cameralow"     value="cameralow">
+                <label for="cameralowecho" >Echo:  </label> <input type="checkbox" id="cameralowecho" value="cameralowecho">
+                <select name="cameralowcodec" id="cameralowcodec"></select>
+                <br>
+                <label for="screen"     >Screen:</label> <input type="checkbox" id="screen"     value="screen">
+                <label for="screenecho" >Echo:  </label> <input type="checkbox" id="screenecho" value="screenecho">
+                <select name="screencodec" id="screencodec"></select>
+            </div>
+        </div>
+        <div class="grid-item" id="localvideo"></div>
+        <div class="grid-item" id="output"></div>
+        <div class="grid-item" id="remotestreams"></div>
+    </div>
+</body>
+</html>

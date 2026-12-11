@@ -1,0 +1,20 @@
+body {
+    background-color: #444;
+    color: #fff;
+    padding: 1em;
+}
+
+.grid-container {
+    padding: 1em;
+    display: grid;
+}
+
+#output {
+    background-color: #111;
+    color: #eee;
+}
+
+.localvideo {
+    height: 13em;
+}
+
