@@ -247,7 +247,7 @@
     bossHud.innerHTML='<div class="bd-boss-top"><strong>Community boss</strong><span id="bdBossHealthText">Loading health...</span></div><div class="bd-boss-health"><span id="bdBossHealthFill"></span></div><div class="bd-player-health"><span id="bdPlayerHp">100 / 100 HP</span><i><b id="bdPlayerHpFill"></b></i></div><div class="bd-boss-name"><input id="bdBossNameInput" maxlength="18" autocomplete="nickname" placeholder="Your boss-fight name"><button id="bdBossNameSave" type="button">Set name</button></div><div id="bdBossPlayers">Connecting players...</div><div class="bd-boss-arena"><img id="bdBossCat" src="/cat-icon.svg" alt="Moving boss cat"><span id="bdBossMessage" role="status">Hit the cat to help everyone.</span></div><div id="bdBossCursors" aria-hidden="true"></div>';
     document.body.append(bossHud);
     const cat=document.getElementById("bdBossCat"),playerHp=document.getElementById("bdPlayerHp"),playerHpFill=document.getElementById("bdPlayerHpFill");
-    let x=40,y=110,vx=2.2,vy=1.7,last=0,frame=0,shot=0,hp=100,shots=[],damageTimers=[],restoreDamage=[],presenceChannel=null,presenceClient=null,presenceTimer=0,lastTrack=0,remotePlayers={};
+    let x=40,y=110,vx=2.2,vy=1.7,last=0,frame=0,shot=0,hp=100,shots=[],damageTimers=[],restoreDamage=[],presenceChannel=null,presenceClient=null,presenceTimer=0,presenceRetryTimer=0,lastTrack=0,remotePlayers={};
     const playerId=crypto.randomUUID?.()||("p"+Math.random().toString(36).slice(2));
     let playerName=localStorage.getItem("bd_boss_player_name")||"";
     const nameInput=document.getElementById("bdBossNameInput"),nameSave=document.getElementById("bdBossNameSave");nameInput.value=playerName;
@@ -269,11 +269,17 @@
     async function connectPresence(){
       const list=document.getElementById("bdBossPlayers");
       try{
-        let mod;
-        try{mod=await import("https://esm.sh/@supabase/supabase-js@2");}
-        catch(firstError){mod=await import("https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm");}
-        presenceClient=mod.createClient(API,KEY,{auth:{persistSession:false,autoRefreshToken:false,detectSessionInUrl:false}});
-        presenceChannel=presenceClient.channel("community-boss-live",{config:{presence:{key:playerId},broadcast:{self:false}}});
+        // Use the same CDN build as the site's existing Supabase client.
+        const mod=await import("https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm");
+        if(typeof mod.createClient!=="function")throw new Error("Supabase Realtime client could not be loaded.");
+        presenceClient=mod.createClient(API,KEY,{
+          auth:{persistSession:false,autoRefreshToken:false,detectSessionInUrl:false},
+          realtime:{params:{eventsPerSecond:10}}
+        });
+        // This is intentionally a public channel; no realtime.messages policies are needed.
+        presenceChannel=presenceClient.channel("community-boss-live",{
+          config:{private:false,presence:{key:playerId},broadcast:{self:false,ack:true}}
+        });
         bossHud._bdBroadcast=payload=>presenceChannel.send({type:"broadcast",event:"boss-hit",payload});
         const syncPlayers=()=>{
           remotePlayers={};
@@ -294,15 +300,24 @@
             const msg=document.getElementById("bdBossMessage");
             if(msg)msg.textContent=(payload?.payload?.name||"Someone")+" hit the boss!";
           })
-          .subscribe(async status=>{
+          .subscribe(async (status,channelError)=>{
             if(status==="SUBSCRIBED"){
               if(list)list.textContent="Connected · waiting for players";
               await trackPresence(true);
               if(!presenceTimer)presenceTimer=setInterval(()=>trackPresence(),500);
               syncPlayers();
             }else if(status==="CHANNEL_ERROR"||status==="TIMED_OUT"||status==="CLOSED"){
-              console.warn("[Bingus Dingus] Community boss Realtime status:",status);
-              if(list)list.textContent="Live player connection failed";
+              console.warn("[Bingus Dingus] Community boss Realtime status:",status,channelError||"");
+              if(list)list.textContent="Live player connection failed ("+status+")";
+              if(!presenceRetryTimer){
+                presenceRetryTimer=setTimeout(()=>{
+                  presenceRetryTimer=0;
+                  if(!bossHud?.isConnected)return;
+                  try{presenceClient?.removeChannel(presenceChannel);}catch(_){}
+                  presenceChannel=null;
+                  connectPresence();
+                },4000);
+              }
             }
           });
       }catch(error){
@@ -326,7 +341,7 @@
       const cursor=window.__bdBossCursor||{x:-1000,y:-1000};shots=shots.filter(p=>{p.x+=p.vx*d;p.y+=p.vy*d;p.el.style.left=p.x+"px";p.el.style.top=p.y+"px";if(Math.hypot(p.x-cursor.x,p.y-cursor.y)<26){hp=Math.max(0,hp-5);playerHp.textContent=hp+" / 100 HP";playerHpFill.style.width=hp+"%";trackPresence(true);p.el.remove();return false;}if(p.x<0||p.y<0||p.x>innerWidth||p.y>innerHeight){p.el.remove();return false;}return true;});
     };
     frame=requestAnimationFrame(tick);connectPresence();refreshBoss();bossTimer=setInterval(refreshBoss,10000);
-    bossHud._bdCleanup=()=>{cancelAnimationFrame(frame);clearInterval(bossTimer);clearInterval(presenceTimer);window.removeEventListener("pointermove",move);shots.forEach(p=>p.el.remove());restoreUi();if(presenceChannel)presenceClient?.removeChannel(presenceChannel);};
+    bossHud._bdCleanup=()=>{cancelAnimationFrame(frame);clearInterval(bossTimer);clearInterval(presenceTimer);clearTimeout(presenceRetryTimer);window.removeEventListener("pointermove",move);shots.forEach(p=>p.el.remove());restoreUi();if(presenceChannel)presenceClient?.removeChannel(presenceChannel);};
   }
 
   async function refreshBoss() {
