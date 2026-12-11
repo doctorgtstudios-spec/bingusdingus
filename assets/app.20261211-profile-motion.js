@@ -10,9 +10,10 @@
       if (!ctx || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
 
       let width = 0, height = 0, flakes = [];
-      const amount = Math.min(110, Math.max(35, Math.floor(window.innerWidth / 12)));
+      const coarsePointer = window.matchMedia("(pointer: coarse)").matches;
+      const amount = Math.min(coarsePointer ? 38 : 72, Math.max(coarsePointer ? 18 : 28, Math.floor(window.innerWidth / (coarsePointer ? 22 : 17))));
       function resizeSnow() {
-        const dpr = Math.min(window.devicePixelRatio || 1, 1.5);
+        const dpr = Math.min(window.devicePixelRatio || 1, 1.25);
         width = window.innerWidth;
         height = window.innerHeight;
         canvas.width = Math.floor(width * dpr);
@@ -34,7 +35,7 @@
       function drawSnow(timestamp = 0) {
         snowFrame = 0;
         if (document.hidden) return;
-        if (timestamp - lastSnowFrame < 16.67) {
+        if (timestamp - lastSnowFrame < 33.33) {
           snowFrame = requestAnimationFrame(drawSnow);
           return;
         }
@@ -646,7 +647,6 @@
         if(!raf)raf=requestAnimationFrame(animate);
       }
       function reset(){tx=0;ty=0;if(!raf)raf=requestAnimationFrame(animate);}
-      window.addEventListener("pointermove",move,{passive:true});
       document.addEventListener("pointermove",move,{passive:true});
       window.addEventListener("pointerleave",reset,{passive:true});
       window.addEventListener("blur",reset);
@@ -2309,6 +2309,30 @@
       observer.observe(document.body,{childList:true,subtree:true});
       const wait=()=>{if(!supabase){setTimeout(wait,400);return;}load();supabase.channel("live-site-text-overrides").on("postgres_changes",{event:"*",schema:"public",table:"site_settings",filter:"setting_key=eq."+settingKey},payload=>{if(payload.eventType==="DELETE")applyOverrides({});else if(payload.new?.setting_value){try{applyOverrides(typeof payload.new.setting_value==="string"?JSON.parse(payload.new.setting_value):payload.new.setting_value);}catch{}}}).subscribe();};
       wait();
+    })();
+
+// Subtle scroll reveals. Newly rendered cards are observed automatically.
+    (() => {
+      if(!("IntersectionObserver" in window)||window.matchMedia("(prefers-reduced-motion: reduce)").matches)return;
+      const selector=".discord-card,.audio-player,main>.content-tabs,main>.content-tab-panel>.section-title,.post,.poll-card,.stuff-file-card,.community-suggestion-panel,footer";
+      const observer=new IntersectionObserver(entries=>{
+        entries.forEach(entry=>{
+          if(entry.isIntersecting){
+            entry.target.classList.add("bd-reveal-visible");
+            observer.unobserve(entry.target);
+          }
+        });
+      },{threshold:0.08,rootMargin:"0px 0px -36px 0px"});
+      const observe=node=>{
+        if(!(node instanceof Element))return;
+        if(node.matches(selector)&&!node.classList.contains("bd-reveal")){node.classList.add("bd-reveal");observer.observe(node);}
+        node.querySelectorAll?.(selector).forEach(el=>{
+          if(!el.classList.contains("bd-reveal")){el.classList.add("bd-reveal");observer.observe(el);}
+        });
+      };
+      observe(document.body);
+      const mutations=new MutationObserver(records=>records.forEach(record=>record.addedNodes.forEach(observe)));
+      mutations.observe(document.body,{childList:true,subtree:true});
     })();
 
 // Supabase Realtime handles normal track changes. A slower fallback is
