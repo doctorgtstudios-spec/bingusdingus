@@ -1031,3 +1031,17 @@ body.bd-entered>.live-members{animation-delay:.08s}
  body.bd-entered>header,body.bd-entered>main,body.bd-entered>footer,body.bd-entered>.live-members{animation:none;opacity:1}
 }
 @media(hover:none),(pointer:coarse){#customCursor{display:none!important}}
+
+
+/* Atmospheric intro inspired by the StripesVR reference */
+#bdEnterGate::before,#bdEnterGate::after{
+  content:"";position:absolute;inset:-120% -35%;pointer-events:none;opacity:.24;
+  background-image:repeating-linear-gradient(105deg,transparent 0 42px,rgba(190,180,255,.42) 43px,transparent 44px 86px);
+  background-size:100% 100%;animation:bdRainFall 1.15s linear infinite;
+}
+#bdEnterGate::after{opacity:.12;transform:translateX(24px);animation-duration:1.8s;background-size:100% 100%}
+.bd-enter-content{position:relative;z-index:1;display:flex;flex-direction:column;align-items:center;gap:18px;text-align:center}
+.bd-enter-subtitle{margin:0;color:rgba(238,232,255,.78);font-size:13px;font-weight:400;letter-spacing:.13em;text-transform:lowercase;text-shadow:0 2px 18px rgba(139,92,246,.3)}
+#bdEnterButton{font-size:13px!important;letter-spacing:.12em!important;text-transform:lowercase!important;padding:15px 32px!important;background:rgba(12,10,20,.62)!important;border-color:rgba(167,139,250,.48)!important;backdrop-filter:blur(8px)}
+@keyframes bdRainFall{from{transform:translate3d(0,-8%,0)}to{transform:translate3d(-4%,8%,0)}}
+@media(prefers-reduced-motion:reduce){#bdEnterGate::before,#bdEnterGate::after{animation:none}}
