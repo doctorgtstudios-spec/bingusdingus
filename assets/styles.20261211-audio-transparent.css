@@ -1443,3 +1443,20 @@ body.bd-earthquake>header,body.bd-earthquake>main,body.bd-earthquake>footer,body
 .discord-card{translate:none!important;transform:perspective(1000px) rotateX(var(--pointer-tilt-y,0deg)) rotateY(var(--pointer-tilt-x,0deg))!important;transform-style:preserve-3d;transition:transform .12s ease-out;will-change:transform}
 
 .phone-tilt-enable{display:none;margin:10px auto 16px;padding:8px 13px;border:1px solid rgba(255,255,255,.16);border-radius:999px;background:rgba(20,20,24,.7);color:inherit;font:inherit;font-size:12px;cursor:pointer}.phone-tilt-enable:disabled{opacity:.65}@media(hover:none),(pointer:coarse){.phone-tilt-enable{display:block}.phone-tilt-enable[hidden]{display:none}}
+
+/* Desktop admin workspace sizing */
+#adminArea{width:min(100% - 32px,1440px);margin-inline:auto}
+#dashboard{width:100%;min-width:0}
+.admin-tabs{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:flex-start;width:100%;max-width:100%;padding:8px;margin:0 0 18px;overflow:visible}
+.admin-tab{flex:0 1 auto;min-width:112px;white-space:nowrap}
+.admin-tab-content,.admin-tab-panel{width:100%;min-width:0}
+.admin-tab-panel{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-items:start;gap:16px}
+.admin-tab-panel>.admin-section-label{grid-column:1/-1}
+.admin-tab-panel>.panel,.admin-tab-panel>.admin-settings-grid,.admin-tab-panel>.admin-management-grid,.admin-tab-panel>#eventsPanel{min-width:0;width:100%;max-width:100%}
+.admin-tab-panel>#eventsPanel{grid-column:1/-1}
+.admin-tab-panel .admin-settings-grid,.admin-tab-panel .admin-management-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;width:100%}
+.admin-tab-panel .panel{min-width:0;overflow-wrap:anywhere}
+.admin-tab-panel input:not([type=checkbox]):not([type=radio]),.admin-tab-panel textarea,.admin-tab-panel select{max-width:100%;min-width:0;box-sizing:border-box}
+#snowAdminPanel #snowControlPanel{grid-column:1/-1;max-width:760px}
+@media(min-width:1200px){.admin-tab-panel{grid-template-columns:repeat(3,minmax(0,1fr))}.admin-tab-panel>.admin-section-label{grid-column:1/-1}.admin-tab-panel>#eventsPanel{grid-column:1/-1}.admin-tab-panel .admin-settings-grid,.admin-tab-panel .admin-management-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(max-width:850px){#adminArea{width:min(100% - 20px,100%)}.admin-tab-panel,.admin-tab-panel .admin-settings-grid,.admin-tab-panel .admin-management-grid{grid-template-columns:minmax(0,1fr)}}
