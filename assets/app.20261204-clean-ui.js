@@ -126,39 +126,39 @@
       audioPlayBtn.setAttribute("aria-label",playing?"Pause audio":"Play audio");
       audioCard.classList.toggle("is-playing",playing);
     }
-    function renderAudioFile(url,name){
+    const audioTrackIcon=document.getElementById("audioTrackIcon");
+    function renderAudioFile(url,name,author,iconUrl){
       if(!url||!/^https:\/\//i.test(url)){
-        currentAudioUrl="";
-        audioEl.pause();audioEl.removeAttribute("src");audioEl.load();
-        audioCard.classList.add("hidden");
-        return;
+        currentAudioUrl="";audioEl.pause();audioEl.removeAttribute("src");audioEl.load();audioCard.classList.add("hidden");return;
       }
-      if(url===currentAudioUrl)return;
-      currentAudioUrl=url;
-      audioEl.pause();audioEl.src=url;audioEl.loop=true;audioEl.load();
+      const changed=url!==currentAudioUrl;currentAudioUrl=url;
+      if(changed){audioEl.pause();audioEl.src=url;audioEl.loop=true;audioEl.load();}
       musicTitle.textContent=(name||"Now playing").replace(/\.[^.]+$/,"");
-      musicArtist.textContent="Bingus Dingus";
-      audioCard.classList.remove("hidden");
-      updateAudioPlayState();
-      if(document.body.classList.contains("bd-entered"))audioEl.play().catch(error=>console.info("Browser did not allow audio autoplay:",error));
+      musicArtist.textContent=author||"Bingus Dingus";
+      if(audioTrackIcon){if(iconUrl){audioTrackIcon.src=iconUrl;audioTrackIcon.hidden=false;}else{audioTrackIcon.removeAttribute("src");audioTrackIcon.hidden=true;}}
+      audioCard.classList.remove("hidden");updateAudioPlayState();
+      if(changed&&document.body.classList.contains("bd-entered"))audioEl.play().catch(error=>console.info("Browser did not allow audio autoplay:",error));
     }
     async function loadMusicSettings(){
       try{
-        const response=await fetch(SUPABASE_URL+"/rest/v1/site_settings?setting_key=in.(music_audio_url,music_audio_name)&select=setting_key,setting_value",{
+        const response=await fetch(SUPABASE_URL+"/rest/v1/site_settings?setting_key=in.(music_audio_url,music_audio_name,music_track_title,music_track_author,music_track_icon_url)&select=setting_key,setting_value",{
           headers:{apikey:SUPABASE_ANON_KEY,Accept:"application/json"},cache:"no-store"
         });
         if(!response.ok)throw new Error("Audio settings unavailable");
         const rows=await response.json(),settings=Object.fromEntries(rows.map(row=>[row.setting_key,row.setting_value]));
-        renderAudioFile(settings.music_audio_url,settings.music_audio_name);
+        renderAudioFile(settings.music_audio_url,settings.music_track_title||settings.music_audio_name,settings.music_track_author,settings.music_track_icon_url);
         if(entryWasClicked&&settings.music_audio_url)audioEl.play().catch(error=>console.info("Audio autoplay needs a tap:",error));
       }catch(error){console.warn("Could not load site audio:",error);}
     }
     async function loadMusicSettingsIntoAdmin(){
       if(!supabase)return;
       try{
-        const {data,error}=await supabase.from("site_settings").select("setting_key,setting_value").in("setting_key",["music_audio_url","music_audio_name"]);
+        const {data,error}=await supabase.from("site_settings").select("setting_key,setting_value").in("setting_key",["music_audio_url","music_audio_name","music_track_title","music_track_author","music_track_icon_url"]);
         if(error)throw error;
         const settings=Object.fromEntries((data||[]).map(row=>[row.setting_key,row.setting_value]));
+        const titleInput=document.getElementById("musicTrackTitle"),authorInput=document.getElementById("musicTrackAuthor");
+        if(titleInput)titleInput.value=settings.music_track_title||((settings.music_audio_name||"").replace(/\.[^.]+$/,""));
+        if(authorInput)authorInput.value=settings.music_track_author||"Bingus Dingus";
         if(musicAdminStatus)musicAdminStatus.textContent=settings.music_audio_name?"Current audio: "+settings.music_audio_name:"No audio uploaded.";
       }catch(error){console.warn("Could not load admin audio settings:",error);}
     }
@@ -197,6 +197,9 @@
     },{once:true});
     document.getElementById("saveMusicBtn").addEventListener("click",async()=>{
       const file=document.getElementById("siteAudioFile").files[0];
+      const iconFile=document.getElementById("musicTrackIcon").files[0];
+      const trackTitle=document.getElementById("musicTrackTitle").value.trim();
+      const trackAuthor=document.getElementById("musicTrackAuthor").value.trim();
       const button=document.getElementById("saveMusicBtn");
       if(!file){if(musicAdminStatus)musicAdminStatus.textContent="Choose an MP3, OGG, or WAV file first.";return;}
       const extension=(file.name.split(".").pop()||"").toLowerCase();
@@ -224,15 +227,32 @@
         clearInterval(stageTimer);stageTimer=null;
         if(uploadError)throw uploadError;
         const url=client.storage.from("announcements").getPublicUrl(path).data.publicUrl;
+        let iconUrl="";
+        if(iconFile){
+          if(!["image/png","image/jpeg","image/webp"].includes(iconFile.type))throw new Error("Track icon must be PNG, JPG, or WebP.");
+          if(iconFile.size>5*1024*1024)throw new Error("Track icon must be 5 MB or smaller.");
+          stage("Uploading track icon...");
+          const iconExt=(iconFile.name.split(".").pop()||"png").toLowerCase(),iconPath="site-audio-icons/"+Date.now()+"-cover."+iconExt;
+          const {error:iconError}=await withTimeout(client.storage.from("announcements").upload(iconPath,iconFile,{upsert:false,contentType:iconFile.type}),60000,"Track icon upload");
+          if(iconError)throw iconError;
+          iconUrl=client.storage.from("announcements").getPublicUrl(iconPath).data.publicUrl;
+        }else{
+          const {data:existing}=await client.from("site_settings").select("setting_value").eq("setting_key","music_track_icon_url").maybeSingle();
+          iconUrl=existing?.setting_value||"";
+        }
+        const displayTitle=trackTitle||file.name.replace(/\.[^.]+$/,""),displayAuthor=trackAuthor||"Bingus Dingus",stamp=new Date().toISOString();
         stage("Saving audio settings...");
         const {error:saveError}=await withTimeout(client.from("site_settings").upsert([
-          {setting_key:"music_audio_url",setting_value:url,updated_at:new Date().toISOString()},
-          {setting_key:"music_audio_name",setting_value:file.name,updated_at:new Date().toISOString()}
+          {setting_key:"music_audio_url",setting_value:url,updated_at:stamp},
+          {setting_key:"music_audio_name",setting_value:file.name,updated_at:stamp},
+          {setting_key:"music_track_title",setting_value:displayTitle,updated_at:stamp},
+          {setting_key:"music_track_author",setting_value:displayAuthor,updated_at:stamp},
+          {setting_key:"music_track_icon_url",setting_value:iconUrl,updated_at:stamp}
         ],{onConflict:"setting_key"}),30000,"Saving audio settings");
         if(saveError)throw saveError;
-        renderAudioFile(url,file.name);
-        document.getElementById("siteAudioFile").value="";
-        stage("Audio uploaded and saved.");
+        renderAudioFile(url,displayTitle,displayAuthor,iconUrl);
+        document.getElementById("siteAudioFile").value="";document.getElementById("musicTrackIcon").value="";
+        stage("Audio and track details saved.");
       }catch(error){
         console.error("Could not upload site audio:",error);
         if(musicAdminStatus)musicAdminStatus.textContent="Upload failed: "+(error.message||"check storage permissions and try again.");
@@ -247,10 +267,13 @@
         if(!client)throw new Error("Admin connection is unavailable.");
         const {error}=await client.from("site_settings").upsert([
           {setting_key:"music_audio_url",setting_value:"",updated_at:new Date().toISOString()},
-          {setting_key:"music_audio_name",setting_value:"",updated_at:new Date().toISOString()}
+          {setting_key:"music_audio_name",setting_value:"",updated_at:new Date().toISOString()},
+          {setting_key:"music_track_title",setting_value:"",updated_at:new Date().toISOString()},
+          {setting_key:"music_track_author",setting_value:"",updated_at:new Date().toISOString()},
+          {setting_key:"music_track_icon_url",setting_value:"",updated_at:new Date().toISOString()}
         ],{onConflict:"setting_key"});
         if(error)throw error;
-        renderAudioFile("","");
+        renderAudioFile("","","","");
         if(musicAdminStatus)musicAdminStatus.textContent="Site audio removed.";
       }catch(error){if(musicAdminStatus)musicAdminStatus.textContent="Could not remove audio: "+(error.message||"check admin permissions.");}
       finally{button.disabled=false;}
