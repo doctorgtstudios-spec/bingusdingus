@@ -481,23 +481,27 @@
         }catch(error){console.warn("Could not load entry subtitle:",error);}
       };
       loadSubtitle();
-      if(settingInput){
-        settingInput.addEventListener("change",async()=>{
+      const saveButton=document.getElementById("saveEntrySubtitleBtn");
+      const saveStatus=document.getElementById("entrySubtitleStatus");
+      if(saveButton&&settingInput){
+        saveButton.addEventListener("click",async()=>{
           const value=settingInput.value.trim().slice(0,100);
-          if(!supabase){settingInput.setCustomValidity("Admin connection is unavailable.");settingInput.reportValidity();return;}
+          saveButton.disabled=true;
+          if(saveStatus)saveStatus.textContent="Saving...";
           try{
-            const {error}=await supabase.from("site_settings").upsert(
+            const client=await initializeAdminSdk();
+            if(!client)throw new Error("Admin connection is unavailable.");
+            const {error}=await client.from("site_settings").upsert(
               {setting_key:"entry_subtitle",setting_value:value},
               {onConflict:"setting_key"}
             );
             if(error)throw error;
-            if(subtitle)subtitle.textContent=value||"";
-            settingInput.setCustomValidity("");
+            if(subtitle)subtitle.textContent=value;
+            if(saveStatus)saveStatus.textContent="Entry subtitle saved.";
           }catch(error){
             console.warn("Could not save entry subtitle:",error);
-            settingInput.setCustomValidity("Could not save. Check the admin permissions and try again.");
-            settingInput.reportValidity();
-          }
+            if(saveStatus)saveStatus.textContent="Could not save entry subtitle. Check admin permissions.";
+          }finally{saveButton.disabled=false;}
         });
       }
     })();
