@@ -1624,3 +1624,12 @@ body.bd-earthquake>header,body.bd-earthquake>main,body.bd-earthquake>footer,body
 .bd-boss-remote-cursor{position:fixed;z-index:2147482001;pointer-events:none;transform:translate(-3px,-3px)}
 .bd-boss-remote-cursor i{display:block;width:8px;height:8px;border:1px solid #fff;border-radius:50%;background:#a99aff;box-shadow:0 0 0 2px rgba(0,0,0,.45)}
 .bd-boss-remote-cursor span{position:absolute;left:10px;top:-7px;white-space:nowrap;padding:2px 5px;background:rgba(0,0,0,.72);color:#fff;border-radius:3px;font:10px/1.3 sans-serif}
+
+
+/* Put each remote fighter's name directly above their cursor and polish name save */
+.bd-boss-remote-cursor{transform:translate(-3px,-3px)!important}
+.bd-boss-remote-cursor span{left:0!important;top:-23px!important;padding:3px 7px!important;border:1px solid rgba(255,255,255,.16);border-radius:5px!important;background:rgba(18,18,18,.9)!important;font-size:11px!important;line-height:1.2!important;box-shadow:0 2px 8px rgba(0,0,0,.24)}
+#communityBossHud .bd-boss-name button{min-height:30px!important;padding:5px 12px!important;border:1px solid rgba(169,154,255,.55)!important;border-radius:6px!important;background:#8170d9!important;color:#fff!important;font-size:12px!important;font-weight:600!important;letter-spacing:.01em;box-shadow:0 2px 7px rgba(0,0,0,.18)!important;transition:background .15s,border-color .15s,transform .15s}
+#communityBossHud .bd-boss-name button:hover{background:#9383eb!important;border-color:#c3b9ff!important}
+#communityBossHud .bd-boss-name button:active{transform:translateY(1px)}
+#communityBossHud .bd-boss-name button:focus-visible{outline:2px solid #c3b9ff!important;outline-offset:2px}
