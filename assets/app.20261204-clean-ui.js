@@ -171,6 +171,22 @@
     audioEl.addEventListener("play",updateAudioPlayState);
     audioEl.addEventListener("pause",updateAudioPlayState);
     audioEl.addEventListener("ended",updateAudioPlayState);
+    const audioBackBtn=document.getElementById("audioBackBtn");
+    const audioForwardBtn=document.getElementById("audioForwardBtn");
+    const audioStopBtn=document.getElementById("audioStopBtn");
+    function seekAudioBy(seconds){
+      if(!audioEl.src||!Number.isFinite(audioEl.duration))return;
+      const end=Number.isFinite(audioEl.duration)?audioEl.duration:audioEl.currentTime+seconds;
+      audioEl.currentTime=Math.max(0,Math.min(end,audioEl.currentTime+seconds));
+    }
+    audioBackBtn?.addEventListener("click",()=>seekAudioBy(-10));
+    audioForwardBtn?.addEventListener("click",()=>seekAudioBy(10));
+    audioStopBtn?.addEventListener("click",()=>{
+      if(!audioEl.src)return;
+      audioEl.pause();
+      try{audioEl.currentTime=0;}catch(_){}
+      updateAudioPlayState();
+    });
     if(audioVolume){
       const applyAudioVolume=()=>{
         const value=Math.min(1,Math.max(0,Number(audioVolume.value)));
