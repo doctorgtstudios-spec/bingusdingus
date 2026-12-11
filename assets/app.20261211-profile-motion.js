@@ -1435,6 +1435,25 @@
       }
     });
 
+    async function optimizeAnnouncementImage(file){
+      if(!file||file.size<600*1024||!/^image\/(png|jpeg|webp)$/i.test(file.type)||typeof createImageBitmap!=="function")return file;
+      let bitmap;
+      try{
+        bitmap=await createImageBitmap(file);
+        const scale=Math.min(1,1920/Math.max(bitmap.width,bitmap.height));
+        if(scale===1&&file.type==="image/webp")return file;
+        const canvas=document.createElement("canvas");
+        canvas.width=Math.max(1,Math.round(bitmap.width*scale));canvas.height=Math.max(1,Math.round(bitmap.height*scale));
+        const context=canvas.getContext("2d",{alpha:true});if(!context)return file;
+        context.drawImage(bitmap,0,0,canvas.width,canvas.height);
+        const blob=await new Promise(resolve=>canvas.toBlob(resolve,"image/webp",.82));
+        if(!blob||blob.size>=file.size)return file;
+        const base=file.name.replace(/\.[^.]+$/,"");
+        return new File([blob],base+".webp",{type:"image/webp",lastModified:file.lastModified});
+      }catch(error){console.warn("Image optimization skipped:",error);return file;}
+      finally{bitmap?.close?.();}
+    }
+
     document.getElementById("postForm").addEventListener("submit", async (event) => {
       event.preventDefault();
 
@@ -1464,7 +1483,8 @@
           if(existingError)throw existingError;
           mediaItems=Array.isArray(existing.media_urls)?existing.media_urls:(existing.image_url?[{url:existing.image_url,type:""}]:[]);
         }
-        for(const file of files){
+        for(const originalFile of files){
+          const file=await optimizeAnnouncementImage(originalFile);
           const ext=file.name.split(".").pop().toLowerCase().replace(/[^a-z0-9]/g,"")||"bin";
           const fileName=crypto.randomUUID()+"."+ext;
           const {error:uploadError}=await supabase.storage.from("announcements").upload(fileName,file,{upsert:false,contentType:file.type||undefined});
@@ -1837,6 +1857,32 @@
           }
         });
     }
+    document.addEventListener("visibilitychange",()=>{
+      if(document.hidden){
+        if(announcementChannel&&supabase){const channel=announcementChannel;announcementChannel=null;musicRealtimeConnected=false;supabase.removeChannel(channel);}
+        if(musicFallbackTimer){clearInterval(musicFallbackTimer);musicFallbackTimer=null;}
+      }else{
+        startAnnouncementUpdates();
+        loadAnnouncements();
+        if(!document.getElementById("pollsTabPanel")?.hidden)loadPublicPolls();
+        if(!document.getElementById("stuffTabPanel")?.hidden)loadStuffFiles();
+      }
+    });
+    window.addEventListener("pagehide",()=>{
+      if(announcementChannel&&supabase){supabase.removeChannel(announcementChannel);announcementChannel=null;}
+      if(musicFallbackTimer)clearInterval(musicFallbackTimer);
+      if(typeof commentFallbackTimer!=="undefined")clearInterval(commentFallbackTimer);
+    },{once:true});
+    const imageObserver=new MutationObserver(records=>{
+      for(const record of records)for(const node of record.addedNodes){
+        if(!(node instanceof Element))continue;
+        const imgs=node.matches?.("img")?[node]:[];
+        imgs.push(...(node.querySelectorAll?.("img")||[]));
+        imgs.forEach(img=>{if(!img.closest("#discordAvatar")&&!img.closest("#lightboxImage")){img.loading="lazy";img.decoding="async";img.fetchPriority="low";}});
+      }
+    });
+    imageObserver.observe(document.body,{childList:true,subtree:true});
+    document.querySelectorAll("main img").forEach(img=>{img.loading="lazy";img.decoding="async";img.fetchPriority="low";});
 
     setInterval(()=>{if(discordStatusSince){const mins=Math.floor((Date.now()-discordStatusSince)/60000);const labels={online:"Online",idle:"Idle",dnd:"Do Not Disturb"};document.getElementById("discordStatus").textContent=labels[discordStatusValue]+" · "+(mins<60?mins+"m":Math.floor(mins/60)+"h "+mins%60+"m");}},60000);
 
