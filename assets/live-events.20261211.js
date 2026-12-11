@@ -135,7 +135,8 @@
     gravityWrapped=[];
     const walker=document.createTreeWalker(document.body,NodeFilter.SHOW_TEXT);
     const textNodes=[];while(walker.nextNode()){const node=walker.currentNode;if(!node.nodeValue.trim()||node.parentElement.closest("script,style,textarea,input,select,option,button,#gravityControl,#communityBossHud,#bdEnterGate"))continue;textNodes.push(node);}
-    textNodes.slice(0,180).forEach(node=>{const frag=document.createDocumentFragment();for(const char of node.nodeValue){if(/\\s/.test(char)){frag.append(document.createTextNode(char));continue;}const span=document.createElement("span");span.className="bd-gravity-char";span.textContent=char;frag.append(span);gravityWrapped.push(span);}node.parentNode.replaceChild(frag,node);});
+    let remaining=160;
+    textNodes.slice(0,80).forEach(node=>{if(remaining<=0)return;const chars=[...node.nodeValue],take=chars.slice(0,remaining);remaining-=take.length;const frag=document.createDocumentFragment();for(const char of take){if(/\\s/.test(char)){frag.append(document.createTextNode(char));continue;}const span=document.createElement("span");span.className="bd-gravity-char";span.textContent=char;frag.append(span);gravityWrapped.push(span);}if(chars.length>take.length)frag.append(document.createTextNode(chars.slice(take.length).join("")));node.parentNode.replaceChild(frag,node);});
     const selector="button,input,select,textarea,a,img,label,.bd-gravity-char,.discord-card,.audio-player,.content-tabs,.post,.poll-card,.stuff-file-card";
     const candidates=[...document.querySelectorAll(selector)].filter(el=>{
       if(el.closest("#gravityControl,#communityBossHud,#maintenanceGate,#bdEnterGate,#matrixRainCanvas,.audio-player"))return false;
@@ -145,9 +146,9 @@
     gravityItems=candidates.filter(el=>{
       if(el.matches(".discord-card,.audio-player,.content-tabs,.post,.poll-card,.stuff-file-card")&&el.querySelector("button,input,select,textarea,h1,h2,h3,p,a,img,label"))return false;
       return true;
-    }).map(el=>{
+    }).slice(0,90).map(el=>{
       const rect=el.getBoundingClientRect();
-      return {el,x:0,y:0,vx:0,vy:0,w:rect.width,h:rect.height,angle:0,oldTranslate:el.style.translate,oldRotate:el.style.rotate,drag:false};
+      return {el,x:0,y:0,vx:0,vy:0,w:rect.width,h:rect.height,baseX:rect.left,baseY:rect.top,angle:0,oldTranslate:el.style.translate,oldRotate:el.style.rotate,drag:false};
     });
     const dragButton=document.getElementById("gravityDragToggle");
     let dragMode=false,dragged=null,lastPointer={x:0,y:0};
@@ -168,7 +169,7 @@
       if(document.hidden)return;
       const dt=gravityLast?Math.min(.04,(now-gravityLast)/1000):.016;
       gravityLast=now;
-      const ax=gravityTilt.x*980, ay=780+gravityTilt.y*980;
+      const ax=gravityTilt.x*1800, ay=780+gravityTilt.y*1800;
       for(const item of gravityItems){
         if(item.drag)continue;
         item.vx+=ax*dt;item.vy+=ay*dt;
@@ -182,12 +183,15 @@
         item.el.style.translate=item.x.toFixed(1)+"px "+item.y.toFixed(1)+"px";
         item.el.style.rotate=item.angle.toFixed(1)+"deg";
       }
-      for(let a=0;a<gravityItems.length;a++)for(let b=a+1;b<gravityItems.length;b++){
-        const one=gravityItems[a],two=gravityItems[b];if(one.drag||two.drag)continue;
-        const ar=one.el.getBoundingClientRect(),br=two.el.getBoundingClientRect();
-        if(ar.right>br.left&&ar.left<br.right&&ar.bottom>br.top&&ar.top<br.bottom){
-          const impulse=(one.vy-two.vy)*.1;one.vy-=impulse;two.vy+=impulse;
-          const side=(one.vx-two.vx)*.08;one.vx-=side;two.vx+=side;
+      if(Math.floor(now/100)%4===0){
+        const count=Math.min(gravityItems.length,36);
+        for(let a=0;a<count;a++)for(let b=a+1;b<count;b++){
+          const one=gravityItems[a],two=gravityItems[b];if(one.drag||two.drag)continue;
+          const ox=one.baseX+one.x,oy=one.baseY+one.y,tx=two.baseX+two.x,ty=two.baseY+two.y;
+          if(Math.abs(ox-tx)<(one.w+two.w)*.32&&Math.abs(oy-ty)<(one.h+two.h)*.32){
+            const impulse=(one.vy-two.vy)*.1;one.vy-=impulse;two.vy+=impulse;
+            const side=(one.vx-two.vx)*.08;one.vx-=side;two.vx+=side;
+          }
         }
       }
     };
@@ -206,8 +210,8 @@
       if (!orientationHandler) {
         orientationHandler=event=>{
           if (event.gamma==null||event.beta==null)return;
-          let x=clamp(Math.sin(event.gamma*Math.PI/180),-1,1);
-          let y=clamp(Math.sin(event.beta*Math.PI/180),-1,1);
+          let x=clamp(event.gamma/12,-1,1);
+          let y=clamp(event.beta/18,-1,1);
           const angle=((screen.orientation?.angle ?? window.orientation ?? 0)%360+360)%360;
           if(angle===90){const old=x;x=y;y=-old;}
           else if(angle===180){x=-x;y=-y;}
