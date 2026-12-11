@@ -256,6 +256,16 @@
     bossHud.dataset.startedAt=String(sharedStart);
     bossHud.innerHTML='<div class="bd-boss-top"><strong>Catcube boss</strong><span id="bdBossHealthText">Loading health...</span></div><div class="bd-boss-health"><span id="bdBossHealthFill"></span></div><div class="bd-player-health"><span id="bdPlayerHp">100 / 100 HP</span><i><b id="bdPlayerHpFill"></b></i></div><div class="bd-boss-name"><input id="bdBossNameInput" maxlength="18" autocomplete="nickname" placeholder="Your boss-fight name"><button id="bdBossNameSave" type="button">Set name</button><label class="bd-boss-color">Cursor <input id="bdBossCursorColor" type="color" value="#a99aff" aria-label="Cursor colour"></label></div><div id="bdBossPlayers">Connecting players...</div><div class="bd-boss-arena"><img id="bdBossCat" src="/cat-icon.svg" alt="Moving boss cat"><span id="bdBossMessage" role="status">Hit the cat to help everyone.</span></div><div id="bdBossCursors" aria-hidden="true"></div>';
     document.body.append(bossHud);
+    const deathScreen=document.createElement("section");
+    deathScreen.id="bdBossDeathScreen";
+    deathScreen.hidden=true;
+    deathScreen.setAttribute("role","dialog");
+    deathScreen.setAttribute("aria-modal","true");
+    deathScreen.setAttribute("aria-labelledby","bdBossDeathTitle");
+    deathScreen.innerHTML='<div class="bd-boss-death-card"><div class="bd-boss-death-mark">×</div><h2 id="bdBossDeathTitle">You died</h2><p>You were taken out by the Catcube Boss.</p><div class="bd-boss-death-actions"><a href="/" class="bd-boss-home-button">Go back to homepage</a><button type="button" id="bdBossRetry">Retry</button></div></div>';
+    document.body.append(deathScreen);
+    const showDeathScreen=()=>{if(deathScreen.hidden){deathScreen.hidden=false;deathScreen.querySelector("#bdBossRetry")?.focus();}};
+    const hideDeathScreen=()=>{deathScreen.hidden=true;};
     const cat=document.getElementById("bdBossCat");
     const cursorLayer=document.getElementById("bdBossCursors");
     document.body.append(cat,cursorLayer);
@@ -276,6 +286,17 @@
     window.__bdBossCursor=window.__bdBossCursor||{x:innerWidth/2,y:innerHeight/2};
     const message=document.getElementById("bdBossMessage");
     const setMessage=value=>{if(message)message.textContent=value;};
+    const retryFight=()=>{
+      hp=100;
+      shots.forEach(projectile=>projectile.el?.remove());
+      shots=[];
+      playerHp.textContent="100 / 100 HP";
+      playerHpFill.style.width="100%";
+      hideDeathScreen();
+      setMessage("You're back in the fight. Watch for the next attack.");
+      trackPresence(true);
+    };
+    document.getElementById("bdBossRetry").addEventListener("click",retryFight);
     const saveName=()=>{playerName=cleanName(nameInput.value);nameInput.value=playerName;localStorage.setItem("bd_boss_player_name",playerName);trackPresence(true);};
     nameSave.addEventListener("click",saveName);
     nameInput.addEventListener("keydown",e=>{if(e.key==="Enter")saveName();});
@@ -470,9 +491,10 @@
         if(!projectile.hitLocal){
           const dx=(cursor.x/Math.max(1,innerWidth)-px)*innerWidth;
           const dy=(cursor.y/Math.max(1,innerHeight)-py)*innerHeight;
-          if(Math.hypot(dx,dy)<25){
+          if(Math.hypot(dx,dy)<25&&!projectile.hitLocal&&hp>0){
             projectile.hitLocal=true;hp=Math.max(0,hp-5);
             playerHp.textContent=hp+" / 100 HP";playerHpFill.style.width=hp+"%";trackPresence(true);
+            if(hp===0){setMessage("You were defeated by the Catcube Boss.");showDeathScreen();}
           }
         }
         return true;
@@ -482,6 +504,7 @@
     frame=requestAnimationFrame(tick);
     connectPresence();refreshBoss();bossTimer=setInterval(refreshBoss,3000);
     bossHud._bdCleanup=()=>{
+      hideDeathScreen();deathScreen.remove();
       presenceAttempt++;
       cancelAnimationFrame(frame);clearInterval(bossTimer);clearInterval(presenceTimer);clearTimeout(presenceRetryTimer);
       window.removeEventListener("pointermove",move);window.removeEventListener("resize",resize);
