@@ -1204,24 +1204,29 @@ body>header,body>main,body>footer{position:relative;z-index:1}
 .discord-card{translate:var(--pointer-x,0px) var(--pointer-y,0px);transform:perspective(900px) rotateX(var(--pointer-tilt-y,0deg)) rotateY(var(--pointer-tilt-x,0deg));transform-style:preserve-3d;will-change:translate,transform}
 
 
-/* Force the volume slider itself and its native tracks to stay transparent. */
+/* Keep the slider track visible; only the input's surrounding area stays transparent. */
+.audio-volume-control{background:transparent!important}
 .audio-volume-control input[type="range"]{
   -webkit-appearance:none!important;
   appearance:none!important;
-  background:rgba(255,255,255,.12)!important;
-  background-color:rgba(255,255,255,.12)!important;
-  border:0!important;
-  box-shadow:none!important;
-}
-.audio-volume-control input[type="range"]::-webkit-slider-runnable-track{
   background:transparent!important;
   background-color:transparent!important;
   border:0!important;
   box-shadow:none!important;
 }
+.audio-volume-control input[type="range"]::-webkit-slider-runnable-track{
+  height:4px!important;
+  border-radius:99px!important;
+  background:rgba(255,255,255,.32)!important;
+  background-color:rgba(255,255,255,.32)!important;
+  border:0!important;
+  box-shadow:none!important;
+}
 .audio-volume-control input[type="range"]::-moz-range-track{
-  background:rgba(255,255,255,.12)!important;
-  background-color:rgba(255,255,255,.12)!important;
+  height:4px!important;
+  border-radius:99px!important;
+  background:rgba(255,255,255,.32)!important;
+  background-color:rgba(255,255,255,.32)!important;
   border:0!important;
   box-shadow:none!important;
 }
