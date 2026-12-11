@@ -269,17 +269,17 @@
   }
 
   async function refreshBoss() {
-    const text=document.getElementById("bdBossHealthText"),fill=document.getElementById("bdBossHealthFill"),hit=document.getElementById("bdBossHit"),message=document.getElementById("bdBossMessage");
-    if(!text||!fill||!hit)return;
+    const text=document.getElementById("bdBossHealthText"),fill=document.getElementById("bdBossHealthFill"),message=document.getElementById("bdBossMessage");
+    if(!text||!fill||!message)return;
     try {
       const response=await fetch(API+"/rest/v1/community_boss_state?id=eq.1&select=hp,max_hp,defeated_at",{headers:headers(),cache:"no-store"});
       if(!response.ok)throw new Error("Run supabase/live-events-boss.sql in Supabase SQL Editor.");
       const rows=await response.json();if(!rows.length)throw new Error("Boss state is missing. Run the live-events SQL migration.");
       const boss=rows[0],percent=clamp((boss.hp/boss.max_hp)*100,0,100);
       text.textContent=boss.hp.toLocaleString()+" / "+boss.max_hp.toLocaleString()+" HP";
-      fill.style.width=percent+"%";hit.disabled=boss.hp<=0;
+      fill.style.width=percent+"%";
       message.textContent=boss.hp<=0?"Boss defeated!": "Everyone hit it together.";
-    } catch(error) { text.textContent="Setup needed";message.textContent=error.message;hit.disabled=true; }
+    } catch(error) { text.textContent="Setup needed";message.textContent=error.message; }
   }
 
   async function damageBoss() {
