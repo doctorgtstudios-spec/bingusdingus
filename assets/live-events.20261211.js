@@ -10,7 +10,7 @@
   const AUTH_KEY = "sb-rpihduffjazxxgzaalvd-auth-token";
   let currentEvent = {events:[]};
   let matrixCanvas = null, matrixFrame = 0, matrixLast = 0, matrixDrops = [];
-  let gravityFrame = 0, gravityLast = 0, gravityItems = [], gravityTilt = {x:0,y:0};
+  let gravityFrame = 0, gravityLast = 0, gravityItems = [], gravityTilt = {x:0,y:0}, gravityWrapped = [];
   let gravityHud = null, bossHud = null, bossTimer = 0, bossBusy = false;
   let orientationHandler = null;
 
@@ -132,7 +132,11 @@
     gravityHud.innerHTML='<strong>Gravity active</strong><button type="button" id="gravityTiltToggle">Enable phone tilt</button><button type="button" id="gravityDragToggle">Admin drag: off</button><span id="gravityTiltStatus" role="status">Falling downward</span>';
     document.body.append(gravityHud);
     document.getElementById("gravityTiltToggle").addEventListener("click",enableTilt);
-    const selector="button,input,select,textarea,h1,h2,h3,h4,p,a,img,label,li,strong,em,span,.discord-card,.audio-player,.content-tabs,.post,.poll-card,.stuff-file-card";
+    gravityWrapped=[];
+    const walker=document.createTreeWalker(document.body,NodeFilter.SHOW_TEXT);
+    const textNodes=[];while(walker.nextNode()){const node=walker.currentNode;if(!node.nodeValue.trim()||node.parentElement.closest("script,style,textarea,input,select,option,button,#gravityControl,#communityBossHud,#bdEnterGate"))continue;textNodes.push(node);}
+    textNodes.slice(0,180).forEach(node=>{const frag=document.createDocumentFragment();for(const char of node.nodeValue){if(/\\s/.test(char)){frag.append(document.createTextNode(char));continue;}const span=document.createElement("span");span.className="bd-gravity-char";span.textContent=char;frag.append(span);gravityWrapped.push(span);}node.parentNode.replaceChild(frag,node);});
+    const selector="button,input,select,textarea,a,img,label,.bd-gravity-char,.discord-card,.audio-player,.content-tabs,.post,.poll-card,.stuff-file-card";
     const candidates=[...document.querySelectorAll(selector)].filter(el=>{
       if(el.closest("#gravityControl,#communityBossHud,#maintenanceGate,#bdEnterGate,#matrixRainCanvas"))return false;
       const style=getComputedStyle(el),rect=el.getBoundingClientRect();
@@ -226,6 +230,7 @@
     orientationHandler=null;gravityTilt={x:0,y:0};
     gravityItems.forEach(item=>{item.el.style.translate=item.oldTranslate;item.el.style.rotate=item.oldRotate;});
     gravityItems=[];gravityHud?._cleanup?.();gravityHud?.remove();gravityHud=null;
+    gravityWrapped.forEach(span=>{if(span.parentNode)span.replaceWith(document.createTextNode(span.textContent||""));});gravityWrapped=[];
     document.documentElement.classList.remove("bd-gravity-active");
   }
 
