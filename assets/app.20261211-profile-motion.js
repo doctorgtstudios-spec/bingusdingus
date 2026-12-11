@@ -1960,13 +1960,13 @@
             throw new Error("Stuff library request failed (HTTP "+response.status+"). "+detail.slice(0,240));
           }
           const data=await response.json();
-          renderStuffFiles(data||[],append);stuffOffset+=data.length;stuffHasMore=data.length===STUFF_PAGE_SIZE;stuffLoaded=!stuffHasMore;stuffLastLoaded=Date.now();
+          renderStuffFiles(data||[],append);stuffOffset+=data.length;stuffHasMore=data.length===STUFF_PAGE_SIZE;stuffLoaded=true;stuffLastLoaded=Date.now();
           const more=document.getElementById("stuffLoadMore");if(more){more.classList.toggle("hidden",!stuffHasMore);more.disabled=false;}
         }finally{clearTimeout(timeout);}
       }catch(error){
         stuffFilesEl.textContent=error.name==="AbortError"?"Stuff library request timed out.":"Could not load files: "+(error.message||"check the Stuff library SQL setup.");
         console.warn("Could not load Stuff files:",error);
-      }finally{stuffLoading=false;}
+      }finally{stuffLoading=false;const more=document.getElementById("stuffLoadMore");if(more)more.disabled=false;}
     }
     document.querySelectorAll(".stuff-filter").forEach(button=>button.addEventListener("click",()=>{
       stuffCategory=button.dataset.stuffCategory;
