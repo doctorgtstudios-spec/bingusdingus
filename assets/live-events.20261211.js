@@ -498,10 +498,11 @@
         const moduleUrl="/vendor/photon-realtime-core/index.js";
         const wasmUrl="/vendor/photon-realtime-core/realtimecore.wasm";
         let photon;
+        let wasmBytes;
         try{
           const wasmResponse=await fetch(wasmUrl,{cache:"force-cache"});
           if(!wasmResponse.ok)throw new Error("Self-hosted Photon WASM file is missing ("+wasmResponse.status+"). Run the 'Vendor Photon Realtime Core' workflow in GitHub Actions.");
-          const wasmBytes=await wasmResponse.arrayBuffer();
+          wasmBytes=await wasmResponse.arrayBuffer();
           if(wasmBytes.byteLength<100000||new Uint8Array(wasmBytes,0,4).some((byte,index)=>byte!==[0,97,115,109][index]))throw new Error("Self-hosted Photon WASM file is invalid.");
           photon=await import(moduleUrl);
         }catch(error){
