@@ -1,7 +1,9 @@
 -- Catcube Boss: automatically stop the shared live event when shared boss HP reaches zero.
 -- Run once in Supabase SQL Editor. Keeps the random 1-20 damage behavior.
 
-CREATE OR REPLACE FUNCTION public.damage_community_boss()
+DROP FUNCTION IF EXISTS public.damage_community_boss();
+
+CREATE FUNCTION public.damage_community_boss()
 RETURNS TABLE (hp integer, max_hp integer, defeated_at timestamptz, damage integer)
 LANGUAGE plpgsql
 SECURITY DEFINER
