@@ -264,7 +264,7 @@
     const nameInput=document.getElementById("bdBossNameInput");
     const nameSave=document.getElementById("bdBossNameSave");
     const colorInput=document.getElementById("bdBossCursorColor");
-    const cleanName=v=>(String(v||"").replace(/[<>\\u0000-\\u001f]/g,"").trim().slice(0,18)||"Player");
+    const cleanName=v=>(String(v||"").replace(/[<>\x00-\x1f]/g,"").trim().slice(0,18)||"Player");
     let playerName=localStorage.getItem("bd_boss_player_name")||"";
     let cursorColor=localStorage.getItem("bd_boss_cursor_color")||"#a99aff";
     if(!/^#[0-9a-f]{6}$/i.test(cursorColor))cursorColor="#a99aff";
