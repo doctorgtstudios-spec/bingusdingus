@@ -36,6 +36,15 @@ jobs:
             throw new Error('Photon WASM does not export the memory name expected by realtimecore.mjs (Z).');
           }
           NODE
+          node --input-type=module <<'NODE'
+          import fs from 'node:fs';
+          import { pathToFileURL } from 'node:url';
+          const base = process.env.GITHUB_WORKSPACE + '/vendor/photon-realtime-core/native/';
+          const bytes = fs.readFileSync(base + 'realtimecore.wasm');
+          const { default: createModule } = await import(pathToFileURL(base + 'realtimecore.mjs'));
+          const native = await createModule({ wasmBinary: new Uint8Array(bytes), websocket: {} });
+          console.log('Photon native module initialized:', native.version(), native.protocolVersion());
+          NODE
       - name: Commit vendored SDK files
         run: |
           git config user.name "github-actions[bot]"
