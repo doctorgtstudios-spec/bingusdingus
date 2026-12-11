@@ -1322,3 +1322,22 @@ body>header,body>main,body>footer{position:relative;z-index:1}
  border:1px solid var(--bd-glass-border,rgba(255,255,255,.12))!important;
  box-shadow:0 10px 30px rgba(0,0,0,.18)!important;
 }
+
+
+/* Match announcement area surfaces to the same glass transparency as the profile/audio cards. */
+.content-tabs,
+.announcement-filters input,
+.announcement-filters select,
+.notification-optin,
+.notification-preferences,
+.post{
+ background:rgba(22,22,22,.58)!important;
+ background-image:none!important;
+ -webkit-backdrop-filter:blur(16px) saturate(145%)!important;
+ backdrop-filter:blur(16px) saturate(145%)!important;
+ border:1px solid rgba(255,255,255,.12)!important;
+ box-shadow:0 10px 30px rgba(0,0,0,.18),inset 0 1px 0 rgba(255,255,255,.035)!important;
+}
+.content-tabs .content-tab{background:transparent!important}
+.content-tabs .content-tab.active{background:rgba(105,86,180,.42)!important}
+.notification-preferences-status{background:rgba(22,22,22,.58)!important}
