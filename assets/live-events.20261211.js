@@ -138,7 +138,7 @@
     textNodes.slice(0,180).forEach(node=>{const frag=document.createDocumentFragment();for(const char of node.nodeValue){if(/\\s/.test(char)){frag.append(document.createTextNode(char));continue;}const span=document.createElement("span");span.className="bd-gravity-char";span.textContent=char;frag.append(span);gravityWrapped.push(span);}node.parentNode.replaceChild(frag,node);});
     const selector="button,input,select,textarea,a,img,label,.bd-gravity-char,.discord-card,.audio-player,.content-tabs,.post,.poll-card,.stuff-file-card";
     const candidates=[...document.querySelectorAll(selector)].filter(el=>{
-      if(el.closest("#gravityControl,#communityBossHud,#maintenanceGate,#bdEnterGate,#matrixRainCanvas"))return false;
+      if(el.closest("#gravityControl,#communityBossHud,#maintenanceGate,#bdEnterGate,#matrixRainCanvas,.audio-player"))return false;
       const style=getComputedStyle(el),rect=el.getBoundingClientRect();
       return style.display!=="none"&&style.visibility!=="hidden"&&rect.width>1&&rect.height>1;
     });
