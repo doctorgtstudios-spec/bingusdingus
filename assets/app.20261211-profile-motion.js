@@ -407,6 +407,7 @@
     let announcementPage=0;
     let announcementHasMore=true;
     let announcementLoading=false;
+    const announcementDataCache=new Map();
     let adminSdkPromise = null;
 
     async function initializeAdminSdk() {
@@ -1063,15 +1064,21 @@
         const timeout = setTimeout(() => controller.abort(), 15000);
 
         let response;
-        try {
-          response = await fetch(url, {
-            method: "GET",
-            headers: { "Accept": "application/json" },
-            signal: controller.signal,
-            cache: "no-store"
-          });
-        } finally {
+        const cachedAnnouncement=announcementDataCache.get(url);
+        if(cachedAnnouncement&&cachedAnnouncement.expires>Date.now()){
+          response={ok:true,status:200,json:async()=>cachedAnnouncement.data};
           clearTimeout(timeout);
+        }else{
+          try {
+            response = await fetch(url, {
+              method: "GET",
+              headers: { "Accept": "application/json" },
+              signal: controller.signal,
+              cache: "no-store"
+            });
+          } finally {
+            clearTimeout(timeout);
+          }
         }
 
         if (!response.ok) {
@@ -1079,6 +1086,7 @@
         }
 
         const data = await response.json();
+        if(!cachedAnnouncement)announcementDataCache.set(url,{data,expires:Date.now()+12000});
 
         if (!Array.isArray(data)) {
           throw new Error("Unexpected response from the announcements service.");
@@ -1747,8 +1755,8 @@
     let musicRealtimeConnected=false;
     let musicFallbackTimer=null;
     let announcementRealtimeTimer=0,pollRealtimeTimer=0;
-    const queueAnnouncementRefresh=()=>{clearTimeout(announcementRealtimeTimer);announcementRealtimeTimer=setTimeout(()=>{loadAnnouncements();if(!dashboard.classList.contains("hidden"))loadAdminPosts();},500);};
-    const queuePollRefresh=()=>{clearTimeout(pollRealtimeTimer);pollRealtimeTimer=setTimeout(()=>{if(!document.getElementById("pollsTabPanel")?.hidden)loadPublicPolls();if(!dashboard.classList.contains("hidden")&&!document.getElementById("pollsAdminPanel")?.hidden)loadAdminPolls();},700);};
+    const queueAnnouncementRefresh=()=>{clearTimeout(announcementRealtimeTimer);announcementRealtimeTimer=setTimeout(()=>{announcementDataCache.clear();loadAnnouncements();if(!dashboard.classList.contains("hidden"))loadAdminPosts();},500);};
+    const queuePollRefresh=()=>{clearTimeout(pollRealtimeTimer);pollRealtimeTimer=setTimeout(()=>{publicPollsLastLoaded=0;if(!document.getElementById("pollsTabPanel")?.hidden)loadPublicPolls();if(!dashboard.classList.contains("hidden")&&!document.getElementById("pollsAdminPanel")?.hidden)loadAdminPolls();},700);};
     const commentFallbackTimer=setInterval(()=>{if(document.hidden||musicRealtimeConnected||!window.bdCommentRefreshers)return;window.bdCommentRefreshers.forEach(refresh=>refresh());},30000);
     function startAnnouncementUpdates() {
       if (!supabase || announcementChannel) return;
