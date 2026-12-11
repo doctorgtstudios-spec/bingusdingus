@@ -20,6 +20,7 @@ BEGIN
     'announcement_comment_reports',
     'announcement_edits',
     'site_polls',
+    'site_poll_votes',
     'site_files',
     'community_suggestions',
     'community_admin_notes',
