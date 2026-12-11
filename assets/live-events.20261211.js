@@ -6,7 +6,7 @@
   const API = "https://rpihduffjazxxgzaalvd.supabase.co";
   const KEY = "sb_publishable_PsLg0z4u3y6YHUA20XsB8g_E8zgLQXW";
   const EXTRA = ["earthquake", "matrix-rain", "gravity", "community-boss"];
-  const LABELS = {"earthquake":"earthquake","matrix-rain":"matrix rain","gravity":"gravity","community-boss":"community boss"};
+  const LABELS = {"earthquake":"earthquake","matrix-rain":"matrix rain","gravity":"gravity","community-boss":"catcube boss"};
   const AUTH_KEY = "sb-rpihduffjazxxgzaalvd-auth-token";
   let currentEvent = {events:[]};
   let matrixCanvas = null, matrixFrame = 0, matrixLast = 0, matrixDrops = [];
@@ -36,7 +36,7 @@
     document.body.classList.toggle("bd-earthquake",modes.has("earthquake"));
     syncMatrix(modes.has("matrix-rain"));
     syncGravity(modes.has("gravity"));
-    syncBoss(modes.has("community-boss"));
+    syncBoss(modes.has("community-boss"),currentEvent.bossStartedAt);
     updateAdminButtons(modes);
   }
 
@@ -63,6 +63,7 @@
         }
       }
       const next = {...latest,events:[...modes]};
+      if(mode === "community-boss") { if(enabled) next.bossStartedAt=new Date().toISOString(); else delete next.bossStartedAt; }
       const response = await fetch(API+"/rest/v1/site_settings?on_conflict=setting_key",{method:"POST",headers:{...headers(),Authorization:"Bearer "+session.access_token,"Content-Type":"application/json",Prefer:"resolution=merge-duplicates,return=minimal"},body:JSON.stringify({setting_key:"site_event",setting_value:JSON.stringify(next),updated_at:new Date().toISOString()})});
       if (!response.ok) {
         const message = await response.text();
@@ -240,44 +241,79 @@
     document.documentElement.classList.remove("bd-gravity-active");
   }
 
-  function syncBoss(enabled) {
-    if(!enabled){if(bossTimer)clearInterval(bossTimer);bossTimer=0;bossHud?._bdCleanup?.();bossHud?.remove();bossHud=null;return;}
-    if(bossHud)return;
-    bossHud=document.createElement("section");bossHud.id="communityBossHud";bossHud.setAttribute("aria-label","Community boss event");
-    bossHud.innerHTML='<div class="bd-boss-top"><strong>Community boss</strong><span id="bdBossHealthText">Loading health...</span></div><div class="bd-boss-health"><span id="bdBossHealthFill"></span></div><div class="bd-player-health"><span id="bdPlayerHp">100 / 100 HP</span><i><b id="bdPlayerHpFill"></b></i></div><div class="bd-boss-name"><input id="bdBossNameInput" maxlength="18" autocomplete="nickname" placeholder="Your boss-fight name"><button id="bdBossNameSave" type="button">Set name</button></div><div id="bdBossPlayers">Connecting players...</div><div class="bd-boss-arena"><img id="bdBossCat" src="/cat-icon.svg" alt="Moving boss cat"><span id="bdBossMessage" role="status">Hit the cat to help everyone.</span></div><div id="bdBossCursors" aria-hidden="true"></div>';
+  function syncBoss(enabled, startedAt) {
+    if(!enabled){
+      if(bossTimer)clearInterval(bossTimer);
+      bossTimer=0;bossHud?._bdCleanup?.();bossHud?.remove();bossHud=null;
+      return;
+    }
+    const parsedStart=Date.parse(startedAt||"");
+    const sharedStart=Number.isFinite(parsedStart)?parsedStart:Date.UTC(2026,0,1);
+    if(bossHud){bossHud.dataset.startedAt=String(sharedStart);return;}
+    bossHud=document.createElement("section");
+    bossHud.id="communityBossHud";
+    bossHud.setAttribute("aria-label","Catcube boss event");
+    bossHud.dataset.startedAt=String(sharedStart);
+    bossHud.innerHTML='<div class="bd-boss-top"><strong>Catcube boss</strong><span id="bdBossHealthText">Loading health...</span></div><div class="bd-boss-health"><span id="bdBossHealthFill"></span></div><div class="bd-player-health"><span id="bdPlayerHp">100 / 100 HP</span><i><b id="bdPlayerHpFill"></b></i></div><div class="bd-boss-name"><input id="bdBossNameInput" maxlength="18" autocomplete="nickname" placeholder="Your boss-fight name"><button id="bdBossNameSave" type="button">Set name</button><label class="bd-boss-color">Cursor <input id="bdBossCursorColor" type="color" value="#a99aff" aria-label="Cursor colour"></label></div><div id="bdBossPlayers">Connecting players...</div><div class="bd-boss-arena"><img id="bdBossCat" src="/cat-icon.svg" alt="Moving boss cat"><span id="bdBossMessage" role="status">Hit the cat to help everyone.</span></div><div id="bdBossCursors" aria-hidden="true"></div>';
     document.body.append(bossHud);
-    const cat=document.getElementById("bdBossCat"),playerHp=document.getElementById("bdPlayerHp"),playerHpFill=document.getElementById("bdPlayerHpFill");
-    let x=40,y=110,vx=2.2,vy=1.7,last=0,frame=0,shot=0,hp=100,shots=[],damageTimers=[],restoreDamage=[],presenceChannel=null,presenceClient=null,presenceTimer=0,presenceRetryTimer=0,presenceAttempt=0,lastTrack=0,remotePlayers={};
-    const playerId=crypto.randomUUID?.()||("p"+Math.random().toString(36).slice(2));
+    const cat=document.getElementById("bdBossCat");
+    const playerHp=document.getElementById("bdPlayerHp");
+    const playerHpFill=document.getElementById("bdPlayerHpFill");
+    const nameInput=document.getElementById("bdBossNameInput");
+    const nameSave=document.getElementById("bdBossNameSave");
+    const colorInput=document.getElementById("bdBossCursorColor");
+    const cleanName=v=>(String(v||"").replace(/[<>\\u0000-\\u001f]/g,"").trim().slice(0,18)||"Player");
     let playerName=localStorage.getItem("bd_boss_player_name")||"";
-    const nameInput=document.getElementById("bdBossNameInput"),nameSave=document.getElementById("bdBossNameSave");nameInput.value=playerName;
-    const cleanName=v=>(String(v||"").replace(/[<>\u0000-\u001f]/g,"").trim().slice(0,18)||"Player");
+    let cursorColor=localStorage.getItem("bd_boss_cursor_color")||"#a99aff";
+    if(!/^#[0-9a-f]{6}$/i.test(cursorColor))cursorColor="#a99aff";
+    nameInput.value=playerName;colorInput.value=cursorColor;
+    const playerId=crypto.randomUUID?.()||("p"+Math.random().toString(36).slice(2));
+    let x=0,y=0,last=0,frame=0,hp=100,shots=[],presenceClient=null,presenceChannel=null,presenceTimer=0,presenceRetryTimer=0,presenceAttempt=0,lastTrack=0,lastHitAt=0,remotePlayers={},markerNodes=new Map(),spawnedAttack=-1;
+    let hitBusy=false;
+    window.__bdBossCursor=window.__bdBossCursor||{x:innerWidth/2,y:innerHeight/2};
+    const message=document.getElementById("bdBossMessage");
+    const setMessage=value=>{if(message)message.textContent=value;};
     const saveName=()=>{playerName=cleanName(nameInput.value);nameInput.value=playerName;localStorage.setItem("bd_boss_player_name",playerName);trackPresence(true);};
-    nameSave.addEventListener("click",saveName);nameInput.addEventListener("keydown",e=>{if(e.key==="Enter")saveName();});
+    nameSave.addEventListener("click",saveName);
+    nameInput.addEventListener("keydown",e=>{if(e.key==="Enter")saveName();});
+    colorInput.addEventListener("input",()=>{cursorColor=colorInput.value;localStorage.setItem("bd_boss_cursor_color",cursorColor);trackPresence(true);});
     const renderPlayers=()=>{
-      const list=document.getElementById("bdBossPlayers"),layer=document.getElementById("bdBossCursors");if(!list||!layer)return;
-      const players=Object.values(remotePlayers).filter(p=>p&&p.id!==playerId);
-      list.textContent=(players.length+1)+" fighting";
-      layer.replaceChildren();
-      for(const p of players){const marker=document.createElement("div");marker.className="bd-boss-remote-cursor";marker.style.left=clamp(Number(p.x)||0,0,1)*innerWidth+"px";marker.style.top=clamp(Number(p.y)||0,0,1)*innerHeight+"px";const dot=document.createElement("i"),label=document.createElement("span");label.textContent=(p.name||"Player")+" · "+clamp(Number(p.hp)||0,0,100)+" HP";marker.append(dot,label);layer.append(marker);}
+      const list=document.getElementById("bdBossPlayers"),layer=document.getElementById("bdBossCursors");
+      if(!list||!layer)return;
+      const players=Object.entries(remotePlayers).filter(([,p])=>p&&p.id!==playerId);
+      list.textContent=((presenceChannel?.room?.playerCount)||players.length+1)+" fighting";
+      const active=new Set();
+      for(const [id,p] of players){
+        active.add(id);
+        let marker=markerNodes.get(id);
+        if(!marker){
+          marker=document.createElement("div");marker.className="bd-boss-remote-cursor";
+          const dot=document.createElement("i"),label=document.createElement("span");
+          marker.append(dot,label);layer.append(marker);markerNodes.set(id,marker);
+        }
+        marker.style.left=clamp(Number(p.x)||0,0,1)*innerWidth+"px";
+        marker.style.top=clamp(Number(p.y)||0,0,1)*innerHeight+"px";
+        marker.querySelector("i").style.background=p.color||"#a99aff";
+        marker.querySelector("span").textContent=(p.name||"Player")+" · "+clamp(Number(p.hp)||0,0,100)+" HP";
+      }
+      for(const [id,node] of markerNodes)if(!active.has(id)){node.remove();markerNodes.delete(id);}
     };
     async function trackPresence(force=false){
       if(!presenceChannel)return;
-      const now=Date.now();if(!force&&now-lastTrack<120)return;lastTrack=now;
+      const now=Date.now();if(!force&&now-lastTrack<50)return;lastTrack=now;
       const cursor=window.__bdBossCursor||{x:innerWidth/2,y:innerHeight/2};
-      const state={id:playerId,name:cleanName(playerName),x:cursor.x/Math.max(1,innerWidth),y:cursor.y/Math.max(1,innerHeight),hp,updated:now};
+      const state={id:playerId,name:cleanName(playerName),x:clamp(cursor.x/Math.max(1,innerWidth),0,1),y:clamp(cursor.y/Math.max(1,innerHeight),0,1),color:cursorColor,hp,updated:now};
       try{presenceChannel.sendEvent(1,state,{reliable:false});}catch(_){}
     }
-    function schedulePhotonRetry(message){
+    function schedulePhotonRetry(text){
       const list=document.getElementById("bdBossPlayers");
-      if(list&&message)list.textContent=message;
+      if(list&&text)list.textContent=text;
       if(presenceRetryTimer)return;
       presenceRetryTimer=setTimeout(()=>{
         presenceRetryTimer=0;
         if(!bossHud?.isConnected)return;
         try{presenceClient?.dispose();}catch(_){}
-        presenceClient=null;presenceChannel=null;
-        connectPresence();
+        presenceClient=null;presenceChannel=null;connectPresence();
       },5000);
     }
     async function connectPresence(){
@@ -303,7 +339,7 @@
         }
         if(!photon)throw new Error("Could not load Photon SDK from available CDNs. "+importErrors.join(" | "));
         if(typeof photon.createRealtimeClient!=="function")throw new Error("Photon SDK loaded, but createRealtimeClient was not found.");
-        const client=await photon.createRealtimeClient({appId,appVersion:"bingusdingus-boss-v1",wasm:{url:wasmUrl},autoPump:{intervalMs:33}});
+        const client=await photon.createRealtimeClient({appId,appVersion:"bingusdingus-catcube-boss-v1",wasm:{url:wasmUrl},autoPump:{intervalMs:33}});
         if(attempt!==presenceAttempt){client.dispose();return;}
         presenceClient=client;
         client.on("disconnected",({cause}={})=>{
@@ -312,39 +348,29 @@
           schedulePhotonRetry("Photon disconnected"+(detail?": "+detail:"")+". Reconnecting...");
         });
         client.on("error",error=>console.warn("[Bingus Dingus] Photon client error:",error));
-        client.on("playerJoined",()=>{
-          if(attempt!==presenceAttempt)return;
-          trackPresence(true);
-          if(list&&client.room)list.textContent=client.room.playerCount+" fighting";
-        });
-        client.on("playerLeft",({playerNumber}={})=>{
-          delete remotePlayers[String(playerNumber)];
-          renderPlayers();
-          if(list&&client.room)list.textContent=client.room.playerCount+" fighting";
-        });
+        client.on("playerJoined",()=>{if(attempt!==presenceAttempt)return;trackPresence(true);renderPlayers();});
+        client.on("playerLeft",({playerNumber}={})=>{delete remotePlayers[String(playerNumber)];renderPlayers();});
         client.onEvent(1,({senderNumber,data})=>{
           if(attempt!==presenceAttempt||!data||typeof data!=="object")return;
-          remotePlayers[String(senderNumber)]={id:String(senderNumber),name:cleanName(data.name),x:clamp(Number(data.x)||0,0,1),y:clamp(Number(data.y)||0,0,1),hp:clamp(Number(data.hp)||0,0,100),updated:Number(data.updated)||Date.now()};
-          renderPlayers();
-          if(list&&client.room)list.textContent=client.room.playerCount+" fighting";
+          remotePlayers[String(senderNumber)]={id:String(senderNumber),name:cleanName(data.name),x:clamp(Number(data.x)||0,0,1),y:clamp(Number(data.y)||0,0,1),color:/^#[0-9a-f]{6}$/i.test(data.color||"")?data.color:"#a99aff",hp:clamp(Number(data.hp)||0,0,100),updated:Number(data.updated)||Date.now()};
         });
         client.onEvent(2,({data})=>{
           if(attempt!==presenceAttempt)return;
           refreshBoss();
-          const msg=document.getElementById("bdBossMessage");
-          if(msg)msg.textContent=cleanName(data?.name||"Someone")+" hit the boss!";
+          if(data?.id!==playerId)animateBossHit();
+          setMessage(cleanName(data?.name||"Someone")+" hit the Catcube boss!");
         });
         await client.connect();
         if(attempt!==presenceAttempt){client.dispose();return;}
-        await client.joinOrCreateRoom("bingusdingus-community-boss",{maxPlayers:100});
+        await client.joinOrCreateRoom("bingusdingus-catcube-boss-v1",{maxPlayers:100});
         if(attempt!==presenceAttempt){client.dispose();return;}
         presenceChannel=client;
         clearTimeout(presenceRetryTimer);presenceRetryTimer=0;
         if(list)list.textContent=(client.room?.playerCount||1)+" fighting";
         await trackPresence(true);
         if(!presenceTimer)presenceTimer=setInterval(()=>{
-          trackPresence();
-          const cutoff=Date.now()-4000;
+          trackPresence(true);
+          const cutoff=Date.now()-3500;
           for(const [id,p] of Object.entries(remotePlayers))if((p.updated||0)<cutoff)delete remotePlayers[id];
           renderPlayers();
         },500);
@@ -357,23 +383,102 @@
         schedulePhotonRetry("Live player connection failed: "+(error?.message||String(error)));
       }
     }
-    const restoreUi=()=>{restoreDamage.forEach(fn=>fn());restoreDamage=[];damageTimers.forEach(clearTimeout);damageTimers=[];};
-    const damageUi=()=>{
-      const pool=[...document.querySelectorAll("button,a,h1,h2,h3,p,img,.discord-card,.post,.poll-card")].filter(el=>!el.closest("#communityBossHud,#gravityControl,#maintenanceGate,#bdEnterGate")&&!el.closest(".audio-player")&&el.getBoundingClientRect().width>12&&getComputedStyle(el).visibility!=="hidden");
-      if(!pool.length)return;const target=pool[Math.floor(Math.random()*pool.length)],oldStyle=target.getAttribute("style"),oldText=target.childElementCount?null:target.textContent,oldHidden=target.hidden,kind=Math.floor(Math.random()*4);
-      if(kind===0){target.style.opacity=".12";target.style.filter="blur(2px) grayscale(1)";}else if(kind===1&&oldText){target.textContent=oldText.split("").map(ch=>/[a-z0-9]/i.test(ch)?"#":ch).join("");}else if(kind===2&&target.tagName==="IMG"){target.style.visibility="hidden";}else{target.style.transform=(oldStyle||"")+" translate("+((Math.random()*18)-9)+"px,"+((Math.random()*18)-9)+"px) skew(8deg)";}
-      const timer=setTimeout(()=>{if(target.isConnected){if(oldStyle===null)target.removeAttribute("style");else target.setAttribute("style",oldStyle);if(oldText!==null)target.textContent=oldText;target.hidden=oldHidden;}},2300);
-      damageTimers.push(timer);restoreDamage.push(()=>{clearTimeout(timer);if(target.isConnected){if(oldStyle===null)target.removeAttribute("style");else target.setAttribute("style",oldStyle);if(oldText!==null)target.textContent=oldText;target.hidden=oldHidden;}});
+    const bossPositionAt=elapsed=>{
+      const seconds=Math.max(0,elapsed)/1000;
+      const travel=seconds+1.05*Math.sin(seconds*.16);
+      return {x:.5+.32*Math.sin(travel*.43),y:.5+.22*Math.sin(travel*.31+1.1)};
     };
-    cat.addEventListener("click",()=>{const n=Math.min(9,Number(cat.dataset.hits||0)+1);cat.dataset.hits=String(n);cat.style.setProperty("--shatter",n);cat.classList.add("bd-cat-hit");for(let k=0;k<Math.min(n,5);k++){const bit=document.createElement("i");bit.className="bd-cat-shard";bit.style.setProperty("--sx",(Math.random()*130-65)+"px");bit.style.setProperty("--sy",(Math.random()*130-65)+"px");cat.parentElement.append(bit);setTimeout(()=>bit.remove(),850);}setTimeout(()=>cat.classList.remove("bd-cat-hit"),220);damageBoss();});
-    const move=e=>{window.__bdBossCursor={x:e.clientX,y:e.clientY};trackPresence();};window.addEventListener("pointermove",move,{passive:true});
+    const randomFor=(index,salt)=>{
+      const value=Math.sin(index*127.1+salt*311.7)*43758.5453;
+      return value-Math.floor(value);
+    };
+    function animateBossHit(){
+      cat.classList.add("bd-cat-hit");
+      setTimeout(()=>cat.classList.remove("bd-cat-hit"),220);
+      const rect=cat.getBoundingClientRect();
+      for(let k=0;k<4;k++){
+        const bit=document.createElement("i");bit.className="bd-cat-shard";
+        bit.style.position="fixed";bit.style.left=(rect.left+rect.width/2)+"px";bit.style.top=(rect.top+rect.height/2)+"px";
+        bit.style.setProperty("--sx",(Math.random()*110-55)+"px");bit.style.setProperty("--sy",(Math.random()*110-55)+"px");
+        document.body.append(bit);setTimeout(()=>bit.remove(),850);
+      }
+    }
+    async function damageBoss(){
+      const now=Date.now();if(hitBusy||now-lastHitAt<220)return;
+      hitBusy=true;lastHitAt=now;
+      try{
+        const response=await fetch(API+"/rest/v1/rpc/damage_community_boss",{method:"POST",headers:{...headers(),"Content-Type":"application/json"},body:"{}"});
+        if(!response.ok)throw new Error("Could not damage the shared boss. Check the live-events SQL migration and RPC permissions.");
+        const data=await response.json(),boss=Array.isArray(data)?data[0]:data;
+        if(boss){
+          const text=document.getElementById("bdBossHealthText"),fill=document.getElementById("bdBossHealthFill");
+          if(text)text.textContent=boss.hp.toLocaleString()+" / "+boss.max_hp.toLocaleString()+" HP";
+          if(fill)fill.style.width=clamp(boss.hp/boss.max_hp*100,0,100)+"%";
+          setMessage(boss.hp<=0?"Catcube boss defeated!":"Shared hit — everyone sees it.");
+        }
+        animateBossHit();
+        try{presenceChannel?.sendEvent(2,{id:playerId,name:cleanName(playerName),hp:boss?.hp,at:Date.now()});}catch(_){}
+      }catch(error){setMessage(error.message||"Could not hit the boss.");}
+      finally{hitBusy=false;}
+    }
+    cat.addEventListener("click",damageBoss);
+    const move=e=>{
+      window.__bdBossCursor={x:e.clientX,y:e.clientY};
+      trackPresence();
+    };
+    window.addEventListener("pointermove",move,{passive:true});
+    const resize=()=>{renderPlayers();trackPresence(true);};
+    window.addEventListener("resize",resize,{passive:true});
     const tick=now=>{
-      if(!bossHud?.isConnected)return;frame=requestAnimationFrame(tick);if(document.hidden||now-last<28)return;const d=last?Math.min(2,(now-last)/16.67):1;last=now;x+=vx*d;y+=vy*d;const mx=Math.max(0,innerWidth-70),my=Math.max(80,innerHeight-170);if(x<0||x>mx)vx*=-1;if(y<70||y>my)vy*=-1;cat.style.transform="translate("+clamp(x,0,mx)+"px,"+clamp(y,70,my)+"px)";
-      if(now-shot>2300){damageUi();const r=cat.getBoundingClientRect(),cursor=window.__bdBossCursor||{x:innerWidth/2,y:innerHeight/2},dx=cursor.x-r.left-r.width/2,dy=cursor.y-r.top-r.height/2,len=Math.hypot(dx,dy)||1,p=document.createElement("span");p.className="bd-boss-projectile";p.textContent=Math.random()<.5?"🔥":"🔪";document.body.append(p);shots.push({el:p,x:r.left+r.width/2,y:r.top+r.height/2,vx:dx/len*5.5,vy:dy/len*5.5});shot=now;}
-      const cursor=window.__bdBossCursor||{x:-1000,y:-1000};shots=shots.filter(p=>{p.x+=p.vx*d;p.y+=p.vy*d;p.el.style.left=p.x+"px";p.el.style.top=p.y+"px";if(Math.hypot(p.x-cursor.x,p.y-cursor.y)<26){hp=Math.max(0,hp-5);playerHp.textContent=hp+" / 100 HP";playerHpFill.style.width=hp+"%";trackPresence(true);p.el.remove();return false;}if(p.x<0||p.y<0||p.x>innerWidth||p.y>innerHeight){p.el.remove();return false;}return true;});
+      if(!bossHud?.isConnected)return;
+      frame=requestAnimationFrame(tick);
+      if(document.hidden){last=now;return;}
+      if(last&&now-last<32)return;
+      last=now;
+      const elapsed=Math.max(0,Date.now()-(Number(bossHud.dataset.startedAt)||Date.UTC(2026,0,1)));
+      const position=bossPositionAt(elapsed);
+      const cx=clamp(position.x*innerWidth,32,Math.max(32,innerWidth-32));
+      const cy=clamp(position.y*innerHeight,82,Math.max(82,innerHeight-32));
+      x=cx;y=cy;
+      cat.style.left=(cx-27)+"px";cat.style.top=(cy-27)+"px";cat.style.transform="none";
+      const interval=3200,attackIndex=Math.floor(elapsed/interval),attackAge=elapsed-attackIndex*interval;
+      if(attackIndex>spawnedAttack){
+        spawnedAttack=attackIndex;
+        const duration=1500+randomFor(attackIndex,5)*450;
+        if(attackAge<duration){
+          const startPos=bossPositionAt(attackIndex*interval);
+          shots.push({index:attackIndex,el:null,start:attackIndex*interval,duration,sx:startPos.x,sy:startPos.y,tx:.14+randomFor(attackIndex,1)*.72,ty:.18+randomFor(attackIndex,2)*.64,type:attackIndex%2===0?"🔥":"🔪",hitLocal:false});
+          const projectile=document.createElement("span");projectile.className="bd-boss-projectile";projectile.textContent=shots[shots.length-1].type;document.body.append(projectile);shots[shots.length-1].el=projectile;
+        }
+      }
+      const cursor=window.__bdBossCursor||{x:innerWidth/2,y:innerHeight/2};
+      shots=shots.filter(projectile=>{
+        const age=elapsed-projectile.start;
+        if(age<0||age>projectile.duration){projectile.el?.remove();return false;}
+        const progress=clamp(age/projectile.duration,0,1);
+        const px=projectile.sx+(projectile.tx-projectile.sx)*progress;
+        const py=projectile.sy+(projectile.ty-projectile.sy)*progress;
+        projectile.el.style.left=(px*innerWidth)+"px";projectile.el.style.top=(py*innerHeight)+"px";
+        if(!projectile.hitLocal){
+          const dx=(cursor.x/Math.max(1,innerWidth)-px)*innerWidth;
+          const dy=(cursor.y/Math.max(1,innerHeight)-py)*innerHeight;
+          if(Math.hypot(dx,dy)<25){
+            projectile.hitLocal=true;hp=Math.max(0,hp-5);
+            playerHp.textContent=hp+" / 100 HP";playerHpFill.style.width=hp+"%";trackPresence(true);
+          }
+        }
+        return true;
+      });
+      if(now%250<34)renderPlayers();
     };
-    frame=requestAnimationFrame(tick);connectPresence();refreshBoss();bossTimer=setInterval(refreshBoss,10000);
-    bossHud._bdCleanup=()=>{cancelAnimationFrame(frame);clearInterval(bossTimer);clearInterval(presenceTimer);clearTimeout(presenceRetryTimer);window.removeEventListener("pointermove",move);shots.forEach(p=>p.el.remove());restoreUi();try{presenceClient?.dispose();}catch(_){}presenceClient=null;presenceChannel=null;};
+    frame=requestAnimationFrame(tick);
+    connectPresence();refreshBoss();bossTimer=setInterval(refreshBoss,3000);
+    bossHud._bdCleanup=()=>{
+      cancelAnimationFrame(frame);clearInterval(bossTimer);clearInterval(presenceTimer);clearTimeout(presenceRetryTimer);
+      window.removeEventListener("pointermove",move);window.removeEventListener("resize",resize);
+      shots.forEach(p=>p.el?.remove());markerNodes.forEach(node=>node.remove());markerNodes.clear();
+      try{presenceClient?.dispose();}catch(_){}presenceClient=null;presenceChannel=null;
+    };
   }
 
   async function refreshBoss() {
