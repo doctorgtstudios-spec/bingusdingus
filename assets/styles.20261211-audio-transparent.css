@@ -1353,3 +1353,18 @@ body>header,body>main,body>footer{position:relative;z-index:1}
 body.bd-live-text-selecting,body.bd-live-text-selecting *{cursor:crosshair!important}
 .bd-live-text-selected{outline:2px solid #a78bfa!important;outline-offset:3px!important}
 .live-text-admin-panel{border-color:rgba(167,139,250,.35)!important}
+
+/* Lightweight scroll reveals: animate only opacity and transform. */
+.bd-reveal{
+ opacity:0;
+ transform:translate3d(0,16px,0) scale(.995);
+ transition:opacity .42s ease,transform .48s cubic-bezier(.2,.7,.2,1);
+}
+.bd-reveal.bd-reveal-visible{opacity:1;transform:translate3d(0,0,0) scale(1)}
+@media(prefers-reduced-motion:reduce){
+ .bd-reveal,.bd-reveal.bd-reveal-visible{opacity:1;transform:none;transition:none}
+ html{scroll-behavior:auto!important}
+}
+@media(hover:none),(pointer:coarse){
+ .bd-reveal{transform:translate3d(0,10px,0);transition-duration:.32s}
+}
