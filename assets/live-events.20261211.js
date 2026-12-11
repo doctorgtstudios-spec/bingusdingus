@@ -262,82 +262,90 @@
       for(const p of players){const marker=document.createElement("div");marker.className="bd-boss-remote-cursor";marker.style.left=clamp(Number(p.x)||0,0,1)*innerWidth+"px";marker.style.top=clamp(Number(p.y)||0,0,1)*innerHeight+"px";const dot=document.createElement("i"),label=document.createElement("span");label.textContent=(p.name||"Player")+" · "+clamp(Number(p.hp)||0,0,100)+" HP";marker.append(dot,label);layer.append(marker);}
     };
     async function trackPresence(force=false){
-      if(!presenceChannel)return;const now=Date.now();if(!force&&now-lastTrack<120)return;lastTrack=now;
+      if(!presenceChannel)return;
+      const now=Date.now();if(!force&&now-lastTrack<120)return;lastTrack=now;
       const cursor=window.__bdBossCursor||{x:innerWidth/2,y:innerHeight/2};
-      try{await presenceChannel.track({id:playerId,name:cleanName(playerName),x:cursor.x/Math.max(1,innerWidth),y:cursor.y/Math.max(1,innerHeight),hp,updated:now});}catch(_){}
+      const state={id:playerId,name:cleanName(playerName),x:cursor.x/Math.max(1,innerWidth),y:cursor.y/Math.max(1,innerHeight),hp,updated:now};
+      try{presenceChannel.sendEvent(1,state,{reliable:false});}catch(_){}
+    }
+    function schedulePhotonRetry(message){
+      const list=document.getElementById("bdBossPlayers");
+      if(list&&message)list.textContent=message;
+      if(presenceRetryTimer)return;
+      presenceRetryTimer=setTimeout(()=>{
+        presenceRetryTimer=0;
+        if(!bossHud?.isConnected)return;
+        try{presenceClient?.dispose();}catch(_){}
+        presenceClient=null;presenceChannel=null;
+        connectPresence();
+      },5000);
     }
     async function connectPresence(){
       const attempt=++presenceAttempt;
       const list=document.getElementById("bdBossPlayers");
       try{
-        // Try two ESM CDNs so a single blocked CDN does not disable multiplayer.
-        let mod,cdnError;
-        try{mod=await import("https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.1/+esm");}
-        catch(error){cdnError=error;try{mod=await import("https://esm.sh/@supabase/supabase-js@2.49.1");}catch(second){throw new Error("Could not load Supabase client from either CDN: "+(second?.message||cdnError?.message||"network error"));}}
-        if(typeof mod.createClient!=="function")throw new Error("Supabase client loaded without createClient.");
-        if(!presenceClient)presenceClient=mod.createClient(API,KEY,{
-          auth:{persistSession:false,autoRefreshToken:false,detectSessionInUrl:false},
-          realtime:{params:{eventsPerSecond:10},heartbeatIntervalMs:25000}
+        if(list)list.textContent="Connecting to Photon...";
+        const settingsResponse=await fetch(API+"/rest/v1/site_settings?setting_key=eq.photon_app_id&select=setting_value&limit=1",{headers:headers(),cache:"no-store"});
+        if(!settingsResponse.ok)throw new Error("Could not read the Photon App ID setting ("+settingsResponse.status+"). Check public read access for site_settings.");
+        const settingsRows=await settingsResponse.json();
+        const appId=String(settingsRows?.[0]?.setting_value||"").trim();
+        if(!appId)throw new Error("Photon App ID is missing. Save it in Admin → Live Events → Photon Realtime.");
+        const sdkUrl="https://cdn.jsdelivr.net/npm/@photonengine/realtime-core@6.0.3/realtimecore.mjs";
+        const wasmUrl="https://cdn.jsdelivr.net/npm/@photonengine/realtime-core@6.0.3/realtimecore.wasm";
+        const photon=await import(sdkUrl);
+        if(typeof photon.createRealtimeClient!=="function")throw new Error("Photon SDK loaded, but createRealtimeClient was not found.");
+        const client=await photon.createRealtimeClient({appId,appVersion:"bingusdingus-boss-v1",wasm:{url:wasmUrl},autoPump:{intervalMs:33}});
+        if(attempt!==presenceAttempt){client.dispose();return;}
+        presenceClient=client;
+        client.on("disconnected",({cause}={})=>{
+          if(attempt!==presenceAttempt)return;
+          let detail="";try{detail=cause?.message||cause?.code||String(cause||"");}catch(_){}
+          schedulePhotonRetry("Photon disconnected"+(detail?": "+detail:"")+". Reconnecting...");
         });
-        // Default Supabase channels are public. Keep channel config minimal for compatibility.
-        presenceChannel=presenceClient.channel("community-boss-live",{
-          config:{presence:{key:playerId},broadcast:{self:false}}
+        client.on("error",error=>console.warn("[Bingus Dingus] Photon client error:",error));
+        client.on("playerJoined",()=>{
+          if(attempt!==presenceAttempt)return;
+          trackPresence(true);
+          if(list&&client.room)list.textContent=client.room.playerCount+" fighting";
         });
-        bossHud._bdBroadcast=payload=>presenceChannel.send({type:"broadcast",event:"boss-hit",payload});
-        const syncPlayers=()=>{
-          remotePlayers={};
-          const state=presenceChannel.presenceState();
-          for(const [key,entries] of Object.entries(state||{})){
-            for(const entry of entries||[]){
-              const id=entry.id||key;
-              if(id!==playerId)remotePlayers[id]={...entry,id};
-            }
-          }
+        client.on("playerLeft",({playerNumber}={})=>{
+          delete remotePlayers[String(playerNumber)];
           renderPlayers();
-        };
-        presenceChannel.on("presence",{event:"sync"},syncPlayers)
-          .on("presence",{event:"join"},syncPlayers)
-          .on("presence",{event:"leave"},syncPlayers)
-          .on("broadcast",{event:"boss-hit"},payload=>{
-            refreshBoss();
-            const msg=document.getElementById("bdBossMessage");
-            if(msg)msg.textContent=(payload?.payload?.name||"Someone")+" hit the boss!";
-          })
-          .subscribe(async (status,channelError)=>{
-            if(attempt!==presenceAttempt)return;
-            if(status==="SUBSCRIBED"){
-              clearTimeout(presenceRetryTimer);presenceRetryTimer=0;
-              if(list)list.textContent="Connected · waiting for players";
-              await trackPresence(true);
-              if(!presenceTimer)presenceTimer=setInterval(()=>trackPresence(),500);
-              syncPlayers();
-            }else if(status==="CHANNEL_ERROR"||status==="TIMED_OUT"||status==="CLOSED"){
-              console.warn("[Bingus Dingus] Community boss Realtime status:",status,channelError||"");
-              let detail="";
-              try{detail=channelError?.message||channelError?.reason||channelError?.error||JSON.stringify(channelError)||"";}catch(_){}
-              if(list)list.textContent="Live player connection failed ("+status+")"+(detail?": "+String(detail).slice(0,180):"");
-              if(!presenceRetryTimer){
-                presenceRetryTimer=setTimeout(()=>{
-                  presenceRetryTimer=0;
-                  if(!bossHud?.isConnected)return;
-                  const oldChannel=presenceChannel;
-                  presenceAttempt++;
-                  presenceChannel=null;
-                  try{if(oldChannel)presenceClient?.removeChannel(oldChannel);}catch(_){}
-                  connectPresence();
-                },4000);
-              }
-            }
-          });
+          if(list&&client.room)list.textContent=client.room.playerCount+" fighting";
+        });
+        client.onEvent(1,({senderNumber,data})=>{
+          if(attempt!==presenceAttempt||!data||typeof data!=="object")return;
+          remotePlayers[String(senderNumber)]={id:String(senderNumber),name:cleanName(data.name),x:clamp(Number(data.x)||0,0,1),y:clamp(Number(data.y)||0,0,1),hp:clamp(Number(data.hp)||0,0,100),updated:Number(data.updated)||Date.now()};
+          renderPlayers();
+          if(list&&client.room)list.textContent=client.room.playerCount+" fighting";
+        });
+        client.onEvent(2,({data})=>{
+          if(attempt!==presenceAttempt)return;
+          refreshBoss();
+          const msg=document.getElementById("bdBossMessage");
+          if(msg)msg.textContent=cleanName(data?.name||"Someone")+" hit the boss!";
+        });
+        await client.connect();
+        if(attempt!==presenceAttempt){client.dispose();return;}
+        await client.joinOrCreateRoom("bingusdingus-community-boss",{maxPlayers:100});
+        if(attempt!==presenceAttempt){client.dispose();return;}
+        presenceChannel=client;
+        clearTimeout(presenceRetryTimer);presenceRetryTimer=0;
+        if(list)list.textContent=(client.room?.playerCount||1)+" fighting";
+        await trackPresence(true);
+        if(!presenceTimer)presenceTimer=setInterval(()=>{
+          trackPresence();
+          const cutoff=Date.now()-4000;
+          for(const [id,p] of Object.entries(remotePlayers))if((p.updated||0)<cutoff)delete remotePlayers[id];
+          renderPlayers();
+        },500);
+        renderPlayers();
       }catch(error){
-        console.warn("[Bingus Dingus] Boss presence unavailable:",error);
-        if(list)list.textContent="Live player connection unavailable: "+(error?.message||String(error));
-        if(!presenceRetryTimer){
-          presenceRetryTimer=setTimeout(()=>{
-            presenceRetryTimer=0;
-            if(bossHud?.isConnected)connectPresence();
-          },6000);
-        }
+        console.warn("[Bingus Dingus] Photon connection failed:",error);
+        if(attempt!==presenceAttempt)return;
+        try{presenceClient?.dispose();}catch(_){}
+        presenceClient=null;presenceChannel=null;
+        schedulePhotonRetry("Live player connection failed: "+(error?.message||String(error)));
       }
     }
     const restoreUi=()=>{restoreDamage.forEach(fn=>fn());restoreDamage=[];damageTimers.forEach(clearTimeout);damageTimers=[];};
@@ -380,7 +388,7 @@
       if(!response.ok)throw new Error("Run supabase/live-events-boss.sql in Supabase SQL Editor.");
       const data=await response.json(),boss=Array.isArray(data)?data[0]:data;
       if(boss){const text=document.getElementById("bdBossHealthText"),fill=document.getElementById("bdBossHealthFill");if(text)text.textContent=boss.hp.toLocaleString()+" / "+boss.max_hp.toLocaleString()+" HP";if(fill)fill.style.width=clamp(boss.hp/boss.max_hp*100,0,100)+"%";message.textContent=boss.hp<=0?"Boss defeated!":"Hit shared — everyone sees the damage.";}
-      if(bossHud?._bdBroadcast)await bossHud._bdBroadcast({name:localStorage.getItem("bd_boss_player_name")||"Player",hp:boss?.hp});
+      if(presenceChannel)presenceChannel.sendEvent(2,{name:localStorage.getItem("bd_boss_player_name")||"Player",hp:boss?.hp});
     }catch(error){message.textContent=error.message;}finally{bossBusy=false;}
   }
 
