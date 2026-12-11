@@ -496,7 +496,7 @@
         const appId=String(settingsRows?.[0]?.setting_value||"").trim();
         if(!appId)throw new Error("Photon App ID is missing. Save it in Admin → Live Events → Photon Realtime.");
         const moduleUrl="/vendor/photon-realtime-core/index.js?v=photon-api7";
-        const wasmUrl="/vendor/photon-realtime-core/realtimecore.wasm?v=photon-wasm6";
+        const wasmUrl="/vendor/photon-realtime-core/native/realtimecore.wasm?v=photon-wasm7";
         let photon;
         let wasmBytes;
         try{
