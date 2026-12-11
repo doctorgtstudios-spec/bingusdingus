@@ -436,6 +436,7 @@
             if (session) checkAdmin(session);
             else {
               isSiteAdmin = false;
+              adminTabLoaded.clear();
               stuffUploadPanel.classList.add("hidden");
               loginPanel.classList.remove("hidden");
               dashboard.classList.add("hidden");
@@ -1786,7 +1787,7 @@
     let musicRealtimeConnected=false;
     let musicFallbackTimer=null;
     let announcementRealtimeTimer=0,pollRealtimeTimer=0;
-    const queueAnnouncementRefresh=()=>{clearTimeout(announcementRealtimeTimer);announcementRealtimeTimer=setTimeout(()=>{announcementDataCache.clear();loadAnnouncements();if(!dashboard.classList.contains("hidden"))loadAdminPosts();},500);};
+    const queueAnnouncementRefresh=()=>{clearTimeout(announcementRealtimeTimer);announcementRealtimeTimer=setTimeout(()=>{announcementDataCache.clear();loadAnnouncements();if(!dashboard.classList.contains("hidden")&&!document.getElementById("announcementsAdminPanel")?.hidden)loadAdminPosts();},500);};
     const queuePollRefresh=()=>{clearTimeout(pollRealtimeTimer);pollRealtimeTimer=setTimeout(()=>{publicPollsLastLoaded=0;if(!document.getElementById("pollsTabPanel")?.hidden)loadPublicPolls();if(!dashboard.classList.contains("hidden")&&!document.getElementById("pollsAdminPanel")?.hidden)loadAdminPolls();},700);};
     const commentFallbackTimer=setInterval(()=>{if(document.hidden||musicRealtimeConnected||!window.bdCommentRefreshers)return;window.bdCommentRefreshers.forEach(refresh=>refresh());},30000);
     function startAnnouncementUpdates() {
