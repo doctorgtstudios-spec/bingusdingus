@@ -1045,3 +1045,60 @@ body.bd-entered>.live-members{animation-delay:.08s}
 #bdEnterButton{font-size:13px!important;letter-spacing:.12em!important;text-transform:lowercase!important;padding:15px 32px!important;background:rgba(12,10,20,.62)!important;border-color:rgba(167,139,250,.48)!important;backdrop-filter:blur(8px)}
 @keyframes bdRainFall{from{transform:translate3d(0,-8%,0)}to{transform:translate3d(-4%,8%,0)}}
 @media(prefers-reduced-motion:reduce){#bdEnterGate::before,#bdEnterGate::after{animation:none}}
+
+
+/* Closer to the StripesVR guns.lol intro */
+#bdEnterGate{
+  overflow:hidden;
+  isolation:isolate;
+  background:rgba(7,6,13,.28);
+  backdrop-filter:blur(17px) saturate(.72);
+  -webkit-backdrop-filter:blur(17px) saturate(.72);
+}
+#bdEnterGate::before{
+  content:"";
+  position:absolute;inset:-45% -15%;
+  z-index:0;pointer-events:none;opacity:.34;
+  background-image:
+    repeating-linear-gradient(104deg,transparent 0 34px,rgba(210,205,255,.32) 35px,transparent 36px 82px),
+    repeating-linear-gradient(99deg,transparent 0 71px,rgba(190,180,255,.22) 72px,transparent 73px 132px);
+  background-size:190px 260px,270px 340px;
+  animation:bdRainFall .62s linear infinite;
+  mask-image:linear-gradient(to bottom,transparent 0%,#000 18%,#000 90%,transparent 100%);
+}
+#bdEnterButton{
+  position:relative;z-index:1;
+  border:0!important;border-radius:0!important;
+  padding:16px 22px!important;
+  background:transparent!important;
+  box-shadow:none!important;
+  color:#f4efff!important;
+  font-size:13px!important;font-weight:500!important;
+  letter-spacing:.12em!important;text-transform:lowercase!important;
+  text-shadow:0 2px 18px rgba(0,0,0,.8);
+}
+#bdEnterButton:hover{
+  transform:scale(1.055)!important;
+  background:transparent!important;
+  box-shadow:none!important;
+  color:#c4b5fd!important;
+}
+#bdEnterButton::after{
+  content:"";display:block;width:0;height:1px;margin:9px auto 0;
+  background:#a78bfa;transition:width .25s ease;
+}
+#bdEnterButton:hover::after{width:100%}
+#customCursor{
+  z-index:2147483647!important;
+  width:17px!important;height:17px!important;
+  border:1.5px solid #b69aff!important;
+  background:rgba(151,111,255,.12)!important;
+  box-shadow:0 0 15px rgba(155,115,255,.55),0 0 32px rgba(155,115,255,.2)!important;
+}
+@keyframes bdRainFall{
+  from{background-position:0 -260px,40px -340px}
+  to{background-position:-25px 0,-55px 0}
+}
+@media(prefers-reduced-motion:reduce){
+  #bdEnterGate::before{animation:none}
+}
