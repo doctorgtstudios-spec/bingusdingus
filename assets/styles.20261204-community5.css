@@ -1203,3 +1203,30 @@ body>header,body>main,body>footer{position:relative;z-index:1}
 
 header,main{translate:var(--pointer-x,0px) var(--pointer-y,0px);will-change:translate}
 @media(max-width:700px){header,main{will-change:auto}}
+
+
+/* Force the volume slider itself and its native tracks to stay transparent. */
+.audio-volume-control input[type="range"]{
+  -webkit-appearance:none!important;
+  appearance:none!important;
+  background:transparent!important;
+  background-color:transparent!important;
+  border:0!important;
+  box-shadow:none!important;
+}
+.audio-volume-control input[type="range"]::-webkit-slider-runnable-track{
+  background:rgba(255,255,255,.12)!important;
+  background-color:rgba(255,255,255,.12)!important;
+  border:0!important;
+  box-shadow:none!important;
+}
+.audio-volume-control input[type="range"]::-moz-range-track{
+  background:rgba(255,255,255,.12)!important;
+  background-color:rgba(255,255,255,.12)!important;
+  border:0!important;
+  box-shadow:none!important;
+}
+.audio-volume-control input[type="range"]::-moz-range-progress{
+  background:rgba(255,255,255,.28)!important;
+  border:0!important;
+}
