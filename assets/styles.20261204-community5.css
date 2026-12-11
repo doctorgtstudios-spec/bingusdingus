@@ -1010,7 +1010,7 @@ body:has(a:hover) #customCursor,body:has(button:hover) #customCursor{width:27px!
 #bdEnterButton{
   appearance:none;border:1px solid rgba(190,165,255,.55);border-radius:999px;
   padding:15px 28px;background:rgba(22,17,38,.68);color:#f5f0ff;
-  font:600 14px/1.2 inherit;letter-spacing:.08em;text-transform:uppercase;
+  font-family:inherit;font-size:14px;font-weight:600;line-height:1.2;letter-spacing:.08em;text-transform:uppercase;
   box-shadow:0 0 35px rgba(139,92,246,.2);cursor:pointer;
   transition:transform .2s ease,background .2s ease,box-shadow .2s ease;
 }
