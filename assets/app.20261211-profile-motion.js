@@ -1048,7 +1048,7 @@
       if(announcementLoading)return;
       announcementLoading=true;
       const loadMore=document.getElementById("loadMoreBtn");
-      if(!append){announcementPage=0;announcementHasMore=true;posts.innerHTML='<div class="empty">Loading announcements...</div>';}
+      if(!append){window.bdCommentRefreshers?.clear();announcementPage=0;announcementHasMore=true;posts.innerHTML='<div class="empty">Loading announcements...</div>';}
       loadMore.disabled=true;loadMore.classList.add("hidden");
       try {
         const pageSize=new URLSearchParams(location.search).has("announcement")?1000:ANNOUNCEMENTS_PER_PAGE;
@@ -1138,7 +1138,7 @@
                 const el=document.createElement(isAudio?"audio":isVideo?"video":"img");
                 el.src=mediaUrl;
                 if(isAudio||isVideo){el.controls=true;el.preload="none";if(isVideo)el.playsInline=true;}
-                else{el.alt="Announcement image";el.loading="lazy";el.decoding="async";el.fetchPriority="low";el.style.cursor="zoom-in";el.addEventListener("click",()=>{const d=document.getElementById("imageLightbox");document.getElementById("lightboxImage").src=mediaUrl;d.showModal();});}
+                else{el.alt="Announcement image";el.loading="lazy";el.decoding="async";el.fetchPriority="low";el.referrerPolicy="no-referrer";el.style.cursor="zoom-in";el.addEventListener("click",()=>{const d=document.getElementById("imageLightbox");document.getElementById("lightboxImage").src=mediaUrl;d.showModal();});}
                 grid.append(el);
               }else{
                 const fileLink=document.createElement("a");
@@ -1210,11 +1210,7 @@
           // Keep open comment threads fresh even if Supabase Realtime is not enabled.
           // Realtime is the primary update path. Use a slower fallback poll
           // only while the shared Realtime connection is unavailable.
-          const commentsPollTimer=setInterval(()=>{
-            if(!musicRealtimeConnected&&!document.hidden&&!commentsContent.classList.contains("hidden")&&commentsLoaded&&!commentsLoading&&!commentsContent.contains(document.activeElement)){
-              loadComments(true);
-            }
-          },15000);
+          // A single shared fallback refresh handles open threads when Realtime is disconnected.
           async function sendComment(text,parentId=null,authorName=null){
             const response=await fetch(SUPABASE_URL+"/rest/v1/announcement_comments",{method:"POST",headers:{...commentHeaders,"Content-Type":"application/json",Prefer:"return=minimal"},body:JSON.stringify({announcement_id:String(announcement.id),visitor_id:visitorId,author_name:(authorName??nameInput.value).trim().slice(0,32)||"Guest",body:text,parent_comment_id:parentId})});
             if(!response.ok){const detail=await response.text();throw new Error(detail||"Could not post comment");}
@@ -1750,6 +1746,10 @@
     syncNotificationButton();
     let musicRealtimeConnected=false;
     let musicFallbackTimer=null;
+    let announcementRealtimeTimer=0,pollRealtimeTimer=0;
+    const queueAnnouncementRefresh=()=>{clearTimeout(announcementRealtimeTimer);announcementRealtimeTimer=setTimeout(()=>{loadAnnouncements();if(!dashboard.classList.contains("hidden"))loadAdminPosts();},500);};
+    const queuePollRefresh=()=>{clearTimeout(pollRealtimeTimer);pollRealtimeTimer=setTimeout(()=>{if(!document.getElementById("pollsTabPanel")?.hidden)loadPublicPolls();if(!dashboard.classList.contains("hidden")&&!document.getElementById("pollsAdminPanel")?.hidden)loadAdminPolls();},700);};
+    const commentFallbackTimer=setInterval(()=>{if(document.hidden||musicRealtimeConnected||!window.bdCommentRefreshers)return;window.bdCommentRefreshers.forEach(refresh=>refresh());},30000);
     function startAnnouncementUpdates() {
       if (!supabase || announcementChannel) return;
 
@@ -1794,14 +1794,13 @@
           }
         )
         .on("postgres_changes",{event:"*",schema:"public",table:"site_polls"},()=>{
-          if(typeof loadPublicPolls==="function")loadPublicPolls();
-          if(!dashboard.classList.contains("hidden")&&typeof loadAdminPolls==="function")loadAdminPolls();
+          queuePollRefresh();
         })
         .on("postgres_changes",{event:"*",schema:"public",table:"site_poll_votes"},()=>{
-          if(typeof loadPublicPolls==="function")loadPublicPolls();
+          queuePollRefresh();
         })
         .on("postgres_changes",{event:"*",schema:"public",table:"site_files"},()=>{if(typeof loadStuffFiles==="function")loadStuffFiles();})
-        .on("postgres_changes",{event:"*",schema:"public",table:"announcement_reactions"},()=>loadAnnouncements())
+        .on("postgres_changes",{event:"*",schema:"public",table:"announcement_reactions"},queueAnnouncementRefresh)
         .on("postgres_changes",{event:"*",schema:"public",table:"announcement_comment_likes"},()=>{if(window.bdCommentRefreshers)window.bdCommentRefreshers.forEach(fn=>fn());})
         .on("postgres_changes",{event:"*",schema:"public",table:"community_suggestions"},()=>{if(!dashboard.classList.contains("hidden")){loadAdminSuggestions();loadExtraAdminTools();}})
         .on("postgres_changes",{event:"*",schema:"public",table:"announcement_comment_reports"},()=>{if(!dashboard.classList.contains("hidden"))loadExtraAdminTools();})
@@ -1950,8 +1949,12 @@
       finally{button.disabled=false;}
     });
 
+    let publicPollsLoading=false,publicPollsQueued=false,publicPollsLastLoaded=0;
     async function loadPublicPolls(){
       const host=document.getElementById("publicPolls");if(!host)return;
+      if(publicPollsLoading){publicPollsQueued=true;return;}
+      if(Date.now()-publicPollsLastLoaded<1800){return;}
+      publicPollsLoading=true;
       try{
         const pollController=new AbortController();
         const pollTimeout=setTimeout(()=>pollController.abort(),12000);
@@ -2115,6 +2118,8 @@
         event.target.reset();status.textContent="Suggestion sent. Thank you!";
       }catch(error){status.textContent="Could not send suggestion: "+(error.message||"Unknown error");}
       finally{button.disabled=false;}
+      } finally { publicPollsLoading=false; publicPollsLastLoaded=Date.now(); if(publicPollsQueued){publicPollsQueued=false;setTimeout(()=>{publicPollsLastLoaded=0;loadPublicPolls();},350);} }
+
     });
 
     async function loadAdminPolls(){
@@ -2327,6 +2332,11 @@
 // Supabase Realtime handles normal track changes. A slower fallback is
     // enabled only while the Realtime channel is disconnected.
 
+    window.addEventListener("pagehide",()=>{
+      clearInterval(musicFallbackTimer);clearInterval(commentFallbackTimer);clearTimeout(announcementRealtimeTimer);clearTimeout(pollRealtimeTimer);
+      if(announcementChannel&&supabase){supabase.removeChannel(announcementChannel);announcementChannel=null;}
+      window.bdCommentRefreshers?.clear();
+    },{once:true});
     const startLiveServices=()=>{
       initializeAdminSdk()
         .then(() => startAnnouncementUpdates())
