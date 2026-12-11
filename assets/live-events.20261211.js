@@ -473,14 +473,8 @@
       const connectionStatus=document.getElementById("bdBossConnectionStatus");
       presenceConnected=false;
       if(connectionStatus&&text)connectionStatus.textContent=text;
-      if(list)list.textContent="Multiplayer disconnected";
-      if(presenceRetryTimer)return;
-      presenceRetryTimer=setTimeout(()=>{
-        presenceRetryTimer=0;
-        if(!bossHud?.isConnected)return;
-        try{presenceClient?.dispose();}catch(_){}
-        presenceClient=null;presenceChannel=null;connectPresence();
-      },5000);
+      if(list)list.textContent="Multiplayer unavailable";
+      if(presenceRetryTimer){clearTimeout(presenceRetryTimer);presenceRetryTimer=0;}
     }
     async function connectPresence(){
       const attempt=++presenceAttempt;
@@ -497,22 +491,14 @@
         if(!appId)throw new Error("Photon App ID is missing. Save it in Admin → Live Events → Photon Realtime.");
         const moduleUrl="/vendor/photon-realtime-core/index.js?v=photon-api7";
         const wasmUrl="/vendor/photon-realtime-core/native/realtimecore.wasm?v=photon-wasm7";
-        let photon;
-        try{
-          const wasmResponse=await fetch(wasmUrl,{cache:"no-store"});
-          if(!wasmResponse.ok)throw new Error("Self-hosted Photon WASM file is missing ("+wasmResponse.status+").");
-          const wasmBytes=await wasmResponse.arrayBuffer();
-          if(wasmBytes.byteLength<100000||new Uint8Array(wasmBytes,0,4).some((byte,index)=>byte!==[0,97,115,109][index]))throw new Error("Self-hosted Photon WASM file is invalid.");
-          if(typeof WebAssembly==="undefined"||typeof WebAssembly.Module!=="function")throw new Error("This browser does not support WebAssembly.Module.");
-          const wasmModule=new WebAssembly.Module(wasmBytes);
-          const wasmExports=WebAssembly.Module.exports(wasmModule);
-          if(!wasmExports.some(entry=>entry.kind==="memory"&&entry.name==="Z"))throw new Error("Photon WASM export mismatch. Expected memory export Z; received: "+wasmExports.filter(entry=>entry.kind==="memory").map(entry=>entry.name).join(", "));
-          photon=await import(moduleUrl);
-        }catch(error){
-          throw new Error("Could not load the self-hosted Photon SDK. "+(error?.message||String(error)));
-        }
+        const photon=await import(moduleUrl);
         if(typeof photon.createRealtimeClient!=="function")throw new Error("Self-hosted Photon SDK is missing createRealtimeClient.");
-        const client=await photon.createRealtimeClient({appId,appVersion:"bingusdingus-catcube-boss-v1",wasm:{url:wasmUrl},autoPump:{intervalMs:33}});
+        const client=await photon.createRealtimeClient({
+          appId,
+          appVersion:"bingusdingus-catcube-boss-v1",
+          wasm:{url:wasmUrl},
+          autoPump:{intervalMs:100}
+        });
         if(attempt!==presenceAttempt){client.dispose();return;}
         presenceClient=client;
         client.on("disconnected",({cause}={})=>{
