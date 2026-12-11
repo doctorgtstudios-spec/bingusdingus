@@ -2244,7 +2244,14 @@
       const remember=el=>{const key=keyFor(el);if(!originals.has(key))originals.set(key,el.textContent);return key;};
       const findByKey=key=>{try{return key.startsWith("#")?document.getElementById(key.slice(1)):document.querySelector(key);}catch{return null;}};
       const applyOverrides=data=>{
-        applyingRemote=true;overrides=data&&typeof data==="object"&&!Array.isArray(data)?data:{};
+        const next=data&&typeof data==="object"&&!Array.isArray(data)?data:{};
+        applyingRemote=true;
+        Object.keys(overrides).forEach(key=>{
+          if(Object.prototype.hasOwnProperty.call(next,key))return;
+          const el=findByKey(key),original=originals.get(key);
+          if(eligible(el)&&typeof original==="string"&&el.textContent!==original)el.textContent=original;
+        });
+        overrides=next;
         Object.entries(overrides).forEach(([key,value])=>{if(typeof value!=="string")return;const el=findByKey(key);if(!eligible(el))return;remember(el);if(el.textContent!==value)el.textContent=value;});
         applyingRemote=false;
       };
