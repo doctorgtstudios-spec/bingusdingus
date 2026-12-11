@@ -267,17 +267,48 @@
       try{await presenceChannel.track({id:playerId,name:cleanName(playerName),x:cursor.x/Math.max(1,innerWidth),y:cursor.y/Math.max(1,innerHeight),hp,updated:now});}catch(_){}
     }
     async function connectPresence(){
+      const list=document.getElementById("bdBossPlayers");
       try{
-        const mod=await import("https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm");
+        let mod;
+        try{mod=await import("https://esm.sh/@supabase/supabase-js@2");}
+        catch(firstError){mod=await import("https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm");}
         presenceClient=mod.createClient(API,KEY,{auth:{persistSession:false,autoRefreshToken:false,detectSessionInUrl:false}});
         presenceChannel=presenceClient.channel("community-boss-live",{config:{presence:{key:playerId},broadcast:{self:false}}});
         bossHud._bdBroadcast=payload=>presenceChannel.send({type:"broadcast",event:"boss-hit",payload});
-        presenceChannel.on("presence",{event:"sync"},()=>{
-          remotePlayers={};for(const [key,entries] of Object.entries(presenceChannel.presenceState()))for(const entry of entries||[])if(entry.id!==playerId)remotePlayers[entry.id||key]=entry;renderPlayers();
-        }).on("broadcast",{event:"boss-hit"},payload=>{
-          refreshBoss();const msg=document.getElementById("bdBossMessage");if(msg)msg.textContent=(payload?.payload?.name||"Someone")+" hit the boss!";
-        }).subscribe(status=>{if(status==="SUBSCRIBED"){trackPresence(true);presenceTimer=setInterval(()=>trackPresence(),180);}});
-      }catch(error){console.warn("[Bingus Dingus] Boss presence unavailable:",error);const list=document.getElementById("bdBossPlayers");if(list)list.textContent="Live player list unavailable";}
+        const syncPlayers=()=>{
+          remotePlayers={};
+          const state=presenceChannel.presenceState();
+          for(const [key,entries] of Object.entries(state||{})){
+            for(const entry of entries||[]){
+              const id=entry.id||key;
+              if(id!==playerId)remotePlayers[id]={...entry,id};
+            }
+          }
+          renderPlayers();
+        };
+        presenceChannel.on("presence",{event:"sync"},syncPlayers)
+          .on("presence",{event:"join"},syncPlayers)
+          .on("presence",{event:"leave"},syncPlayers)
+          .on("broadcast",{event:"boss-hit"},payload=>{
+            refreshBoss();
+            const msg=document.getElementById("bdBossMessage");
+            if(msg)msg.textContent=(payload?.payload?.name||"Someone")+" hit the boss!";
+          })
+          .subscribe(async status=>{
+            if(status==="SUBSCRIBED"){
+              if(list)list.textContent="Connected · waiting for players";
+              await trackPresence(true);
+              if(!presenceTimer)presenceTimer=setInterval(()=>trackPresence(),500);
+              syncPlayers();
+            }else if(status==="CHANNEL_ERROR"||status==="TIMED_OUT"||status==="CLOSED"){
+              console.warn("[Bingus Dingus] Community boss Realtime status:",status);
+              if(list)list.textContent="Live player connection failed";
+            }
+          });
+      }catch(error){
+        console.warn("[Bingus Dingus] Boss presence unavailable:",error);
+        if(list)list.textContent="Live player connection unavailable";
+      }
     }
     const restoreUi=()=>{restoreDamage.forEach(fn=>fn());restoreDamage=[];damageTimers.forEach(clearTimeout);damageTimers=[];};
     const damageUi=()=>{
