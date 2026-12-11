@@ -256,7 +256,7 @@
     bossHud.id="communityBossHud";
     bossHud.setAttribute("aria-label","Catcube boss event");
     bossHud.dataset.startedAt=String(sharedStart);
-    bossHud.innerHTML='<div class="bd-boss-top"><strong>Catcube boss</strong><span id="bdBossHealthText">Loading health...</span></div><div class="bd-boss-health"><span id="bdBossHealthFill"></span></div><div class="bd-player-health"><span id="bdPlayerHp">100 / 100 HP</span><i><b id="bdPlayerHpFill"></b></i></div><div class="bd-boss-name"><input id="bdBossNameInput" maxlength="18" autocomplete="nickname" placeholder="Your boss-fight name"><button id="bdBossNameSave" type="button">Set name</button><label class="bd-boss-color">Cursor <input id="bdBossCursorColor" type="color" value="#a99aff" aria-label="Cursor colour"></label></div><div class="bd-boss-voice"><button id="bdBossMicToggle" type="button" disabled>Connecting voice...</button><span id="bdBossVoiceStatus" role="status" aria-live="polite">Joining voice room...</span></div><div id="bdBossPlayers">Connecting players...</div><div class="bd-boss-arena"><img id="bdBossCat" src="/cat-icon.svg" alt="Moving boss cat"><span id="bdBossMessage" role="status">Hit the cat to help everyone.</span></div><div id="bdBossCursors" aria-hidden="true"></div>';
+    bossHud.innerHTML='<div class="bd-boss-top"><strong>Catcube boss</strong><span id="bdBossHealthText">Loading health...</span></div><div class="bd-boss-health"><span id="bdBossHealthFill"></span></div><div class="bd-player-health"><span id="bdPlayerHp">100 / 100 HP</span><i><b id="bdPlayerHpFill"></b></i></div><div class="bd-boss-name"><input id="bdBossNameInput" maxlength="18" autocomplete="nickname" placeholder="Your boss-fight name"><button id="bdBossNameSave" type="button">Set name</button><label class="bd-boss-color">Cursor <input id="bdBossCursorColor" type="color" value="#a99aff" aria-label="Cursor colour"></label></div><div class="bd-boss-voice"><button id="bdBossMicToggle" type="button" disabled>Connecting voice...</button><span id="bdBossVoiceStatus" role="status" aria-live="polite">Joining voice room...</span></div><div id="bdBossPlayers">Connecting players...</div><div id="bdBossConnectionStatus" role="status" aria-live="polite">Connecting to multiplayer...</div><div class="bd-boss-arena"><img id="bdBossCat" src="/cat-icon.svg" alt="Moving boss cat"><span id="bdBossMessage" role="status">Hit the cat to help everyone.</span></div><div id="bdBossCursors" aria-hidden="true"></div>';
     document.body.append(bossHud);
     const deathScreen=document.createElement("section");
     deathScreen.id="bdBossDeathScreen";
@@ -454,8 +454,10 @@
     }
     function schedulePhotonRetry(text){
       const list=document.getElementById("bdBossPlayers");
+      const connectionStatus=document.getElementById("bdBossConnectionStatus");
       presenceConnected=false;
-      if(list&&text)list.textContent=text;
+      if(connectionStatus&&text)connectionStatus.textContent=text;
+      if(list)list.textContent="Multiplayer disconnected";
       if(presenceRetryTimer)return;
       presenceRetryTimer=setTimeout(()=>{
         presenceRetryTimer=0;
@@ -470,6 +472,8 @@
       try{
         presenceConnected=false;
         if(list)list.textContent="Connecting to Photon...";
+        const connectionStatusStart=document.getElementById("bdBossConnectionStatus");
+        if(connectionStatusStart&&!connectionStatusStart.textContent.startsWith("Live player connection failed:"))connectionStatusStart.textContent="Connecting to multiplayer...";
         const settingsResponse=await fetch(API+"/rest/v1/site_settings?setting_key=eq.photon_app_id&select=setting_value&limit=1",{headers:headers(),cache:"no-store"});
         if(!settingsResponse.ok)throw new Error("Could not read the Photon App ID setting ("+settingsResponse.status+"). Check public read access for site_settings.");
         const settingsRows=await settingsResponse.json();
@@ -519,6 +523,8 @@
         clearTimeout(presenceRetryTimer);presenceRetryTimer=0;
         presenceConnected=true;
         if(list)list.textContent=(client.room?.playerCount||1)+" fighting";
+        const connectionStatus=document.getElementById("bdBossConnectionStatus");
+        if(connectionStatus)connectionStatus.textContent="Multiplayer connected";
         await trackPresence(true);
         if(!presenceTimer)presenceTimer=setInterval(()=>{
           trackPresence(true);
@@ -532,7 +538,9 @@
         if(attempt!==presenceAttempt)return;
         try{presenceClient?.dispose();}catch(_){}
         presenceClient=null;presenceChannel=null;presenceConnected=false;
-        schedulePhotonRetry("Live player connection failed: "+(error?.message||String(error)));
+        const detail="Live player connection failed: "+(error?.message||String(error));
+        console.warn("[Bingus Dingus] Photon connection failure detail:",detail,error);
+        schedulePhotonRetry(detail);
       }
     }
     const bossPositionAt=elapsed=>{
