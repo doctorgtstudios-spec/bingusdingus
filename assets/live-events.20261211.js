@@ -364,7 +364,7 @@
       const cursor=window.__bdBossCursor||{x:-1000,y:-1000};shots=shots.filter(p=>{p.x+=p.vx*d;p.y+=p.vy*d;p.el.style.left=p.x+"px";p.el.style.top=p.y+"px";if(Math.hypot(p.x-cursor.x,p.y-cursor.y)<26){hp=Math.max(0,hp-5);playerHp.textContent=hp+" / 100 HP";playerHpFill.style.width=hp+"%";trackPresence(true);p.el.remove();return false;}if(p.x<0||p.y<0||p.x>innerWidth||p.y>innerHeight){p.el.remove();return false;}return true;});
     };
     frame=requestAnimationFrame(tick);connectPresence();refreshBoss();bossTimer=setInterval(refreshBoss,10000);
-    bossHud._bdCleanup=()=>{cancelAnimationFrame(frame);clearInterval(bossTimer);clearInterval(presenceTimer);clearTimeout(presenceRetryTimer);window.removeEventListener("pointermove",move);shots.forEach(p=>p.el.remove());restoreUi();if(presenceChannel)presenceClient?.removeChannel(presenceChannel);};
+    bossHud._bdCleanup=()=>{cancelAnimationFrame(frame);clearInterval(bossTimer);clearInterval(presenceTimer);clearTimeout(presenceRetryTimer);window.removeEventListener("pointermove",move);shots.forEach(p=>p.el.remove());restoreUi();try{presenceClient?.dispose();}catch(_){}presenceClient=null;presenceChannel=null;};
   }
 
   async function refreshBoss() {
