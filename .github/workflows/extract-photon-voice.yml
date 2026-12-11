@@ -1,6 +1,7 @@
 name: Extract Photon Voice SDK
 
 on:
+  workflow_dispatch:
   push:
     branches: [main]
 
