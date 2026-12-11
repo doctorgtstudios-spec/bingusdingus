@@ -86,7 +86,7 @@
   function syncMatrix(enabled) {
     if (!enabled) {
       if (matrixFrame) cancelAnimationFrame(matrixFrame);
-      matrixFrame=0; matrixCanvas?.remove(); matrixCanvas=null; matrixDrops=[];
+      matrixFrame=0; if(matrixCanvas?._bdCleanup)matrixCanvas._bdCleanup(); matrixCanvas?.remove(); matrixCanvas=null; matrixDrops=[];
       return;
     }
     if (matrixCanvas) return;
