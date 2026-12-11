@@ -1150,3 +1150,18 @@ body>header,body>main,body>footer{position:relative;z-index:1}
 .audio-progress-row{display:flex;align-items:center;gap:8px;margin-top:8px;color:rgba(255,255,255,.45);font-size:9px;font-variant-numeric:tabular-nums}
 .audio-progress{width:100%;height:3px;min-width:0;margin:0;accent-color:#d6b987;cursor:pointer}
 @media(max-width:480px){.audio-player{padding:11px 12px;gap:10px}.audio-play-btn{width:38px;height:38px;flex-basis:38px}}
+
+/* Compact profile audio tile, based on the supplied gtag.pro reference */
+.audio-player{width:min(330px,calc(100% - 28px));min-height:70px;margin:17px auto 0;padding:10px 12px;display:flex;align-items:center;gap:12px;border:1px solid rgba(255,255,255,.09);border-radius:13px;background:linear-gradient(115deg,rgba(30,29,30,.82),rgba(17,17,19,.78));backdrop-filter:blur(20px);-webkit-backdrop-filter:blur(20px);box-shadow:0 10px 32px rgba(0,0,0,.2);text-align:left}
+.audio-art-button{width:44px;height:44px;flex:0 0 44px;border:0;border-radius:9px;display:grid;place-items:center;background:linear-gradient(145deg,#49413a,#242326);cursor:pointer;overflow:hidden}
+.audio-art-disc{width:27px;height:27px;border:1px solid rgba(255,255,255,.28);border-radius:50%;display:grid;place-items:center;background:repeating-radial-gradient(circle,#242326 0 2px,#393632 3px 4px);position:relative}
+.audio-art-disc i{width:6px;height:6px;border-radius:50%;background:#c9b9a2;box-shadow:0 0 8px rgba(220,190,150,.45)}
+.audio-art-button.is-playing .audio-art-disc{animation:audioArtSpin 5s linear infinite}
+@keyframes audioArtSpin{to{transform:rotate(360deg)}}
+.audio-player-main{min-width:0;flex:1}
+.audio-track-title{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:12px;font-weight:650;letter-spacing:0;color:#f4f1ec}
+.audio-track-subtitle{margin-top:4px;font-size:10px;color:rgba(255,255,255,.55)}
+.audio-volume-control{display:flex;align-items:center;gap:7px;flex:0 0 auto;color:rgba(255,255,255,.65);font-size:12px}
+.audio-volume-control input{width:68px;height:3px;margin:0;accent-color:#e2ded7;cursor:pointer}
+@media(max-width:480px){.audio-player{width:min(330px,calc(100% - 28px));padding:10px;gap:10px}.audio-art-button{width:40px;height:40px;flex-basis:40px}.audio-volume-control input{width:54px}}
+@media(prefers-reduced-motion:reduce){.audio-art-button.is-playing .audio-art-disc{animation:none}}
