@@ -1418,3 +1418,15 @@ body.bd-earthquake>header,body.bd-earthquake>main,body.bd-earthquake>footer,body
 #bdBossHit:disabled{opacity:.45;cursor:not-allowed}
 @media(max-width:560px){#gravityControl{left:8px;bottom:8px;gap:6px;padding:8px;font-size:10px}#communityBossHud{right:8px;bottom:72px;width:min(310px,calc(100vw - 16px))}}
 @media(prefers-reduced-motion:reduce){body.bd-earthquake>header,body.bd-earthquake>main,body.bd-earthquake>footer,body.bd-earthquake>#adminArea{animation:none!important}}
+
+/* Live event HUDs and effects */
+#gravityControl{position:fixed;left:50%;bottom:16px;transform:translateX(-50%);z-index:2147482000;display:flex;align-items:center;gap:10px;flex-wrap:wrap;justify-content:center;max-width:calc(100vw - 24px);padding:10px 13px;border:1px solid #444;border-radius:12px;background:rgba(17,17,17,.92);color:#eee;font-size:12px;box-shadow:0 8px 30px #0008;backdrop-filter:blur(12px)}
+#gravityControl button{margin:0;padding:7px 10px;border:1px solid #555;border-radius:8px;background:#292929;color:#fff;font:inherit;cursor:pointer}
+.bd-gravity-char{display:inline-block;white-space:pre;will-change:translate,rotate}
+#communityBossHud{position:fixed;z-index:2147481000;top:12px;left:50%;transform:translateX(-50%);width:min(440px,calc(100vw - 24px));padding:12px 14px;border:1px solid #555;border-radius:14px;background:rgba(16,16,16,.94);color:#fff;box-shadow:0 10px 35px #0009;backdrop-filter:blur(14px);pointer-events:none}
+.bd-boss-top{display:flex;justify-content:space-between;gap:10px;font-size:13px}.bd-boss-top span{color:#ffb6b6;font-weight:700}
+.bd-boss-health,.bd-player-health i{display:block;height:8px;overflow:hidden;border-radius:9px;background:#383838;margin-top:8px}.bd-boss-health span{display:block;width:100%;height:100%;background:#df4545;transition:width .2s}
+.bd-player-health{display:grid;grid-template-columns:1fr auto;gap:6px;margin-top:9px;font-size:11px;color:#bbb}.bd-player-health i{grid-column:1/-1;margin:0;height:5px}.bd-player-health b{display:block;height:100%;width:100%;background:#54bd75;transition:width .2s}
+.bd-boss-arena{height:96px;position:relative;margin-top:6px;pointer-events:none}.bd-boss-arena img{position:absolute;left:0;top:0;width:58px;height:58px;object-fit:contain;cursor:pointer;pointer-events:auto;filter:drop-shadow(0 4px 8px #0008);transition:filter .15s,opacity .2s}.bd-boss-arena img.bd-cat-hit{filter:brightness(2) drop-shadow(0 0 12px #fff);opacity:.72}.bd-boss-arena span{position:absolute;left:72px;top:22px;font-size:11px;color:#aaa}
+.bd-boss-projectile{position:fixed;z-index:2147481001;pointer-events:none;font-size:22px;line-height:1;transform:translate(-50%,-50%);filter:drop-shadow(0 2px 4px #000)}
+@media(max-width:520px){#gravityControl{bottom:8px;gap:6px;font-size:11px}#communityBossHud{top:8px}}
