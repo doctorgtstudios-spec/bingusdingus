@@ -9,37 +9,38 @@
   <title>Status — Bingus Dingus</title>
   <style>
     *{box-sizing:border-box}
-    body{margin:0;min-height:100vh;background:#101010;color:#eee;font:14px/1.5 Arial,Helvetica,sans-serif}
-    main{width:min(680px,calc(100% - 36px));margin:0 auto;padding:58px 0 40px}
-    a{color:#aaa;text-decoration:none}a:hover{color:#fff}
-    .back{display:inline-block;font-size:13px;margin-bottom:34px}
-    h1{font-size:28px;font-weight:600;letter-spacing:-.5px;margin:0 0 5px}
+    body{margin:0;background:#101010;color:#eee;font:14px Arial,Helvetica,sans-serif}
+    main{max-width:620px;margin:0 auto;padding:42px 20px}
+    a{color:#999;text-decoration:none}
+    a:hover{color:#fff}
+    .back{display:inline-block;margin-bottom:32px;font-size:13px}
+    h1{font-size:24px;font-weight:600;margin:0 0 8px}
     .intro{color:#888;font-size:13px;margin:0 0 28px}
-    .summary{display:flex;align-items:center;gap:9px;margin:0 0 20px;font-size:13px}
-    .summary-dot,.dot{width:8px;height:8px;border-radius:50%;background:#777;flex:none}
-    .summary strong{font-weight:500}
+    .summary{display:flex;align-items:center;gap:8px;margin-bottom:20px;font-size:13px}
+    .summary-dot,.dot{width:7px;height:7px;border-radius:50%;background:#777;flex:none}
+    .summary strong{font-weight:400}
     .summary small{display:none}
-    .services{border-top:1px solid #303030}
-    .service{display:flex;align-items:center;justify-content:space-between;gap:14px;padding:15px 2px;border-bottom:1px solid #303030}
-    .service-name{font-size:13px;font-weight:500}
-    .service-detail{color:#777;font-size:12px;margin-top:2px}
-    .service-state{display:flex;align-items:center;gap:8px;color:#aaa;font-size:12px;white-space:nowrap}
+    .services{border-top:1px solid #333}
+    .service{display:flex;justify-content:space-between;align-items:center;gap:16px;padding:14px 0;border-bottom:1px solid #333}
+    .service-name{font-size:13px;font-weight:400}
+    .service-detail{font-size:12px;color:#777;margin-top:4px}
+    .service-state{display:flex;align-items:center;gap:7px;color:#aaa;font-size:12px;white-space:nowrap}
     .service-state .dot.ok,.summary-dot.ok{background:#aaa}
     .service-state .dot.bad,.summary-dot.bad{background:#d66}
     .service-state .dot.checking,.summary-dot.checking{background:#777}
-    .meta{display:flex;justify-content:space-between;gap:12px;align-items:center;color:#777;font-size:11px;margin-top:16px;flex-wrap:wrap}
-    button{border:1px solid #383838;background:transparent;color:#bbb;border-radius:5px;padding:6px 10px;font:inherit;font-size:11px;cursor:pointer}
-    button:hover{border-color:#666;color:#fff}
-    button:disabled{opacity:.5;cursor:default}
-    .note{color:#666;font-size:11px;margin-top:24px}
-    @media(max-width:520px){main{padding-top:38px}.service{padding:13px 1px}.service-detail{max-width:220px}.service-state{font-size:11px}}
+    .meta{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-top:14px;color:#777;font-size:11px}
+    button{padding:0;border:0;background:none;color:#aaa;font:inherit;font-size:11px;text-decoration:underline;cursor:pointer}
+    button:hover{color:#fff}
+    button:disabled{opacity:.5}
+    .note{margin-top:24px;color:#666;font-size:11px;line-height:1.5}
+    @media(max-width:520px){main{padding:32px 18px}.service{padding:13px 0}.service-detail{max-width:210px}}
   </style>
 </head>
 <body>
   <main>
     <a class="back" href="/">← Back to Bingus Dingus</a>
     <h1>Service status</h1>
-    <p class="intro">Status of the website and connected services.</p>
+    <p class="intro">Status of Bingus Dingus services.</p>
     <section class="summary" aria-live="polite">
       <span class="summary-dot checking" id="overallDot"></span>
       <div><strong id="overallText">Checking services…</strong><small id="overallSub">This may take a moment.</small></div>
@@ -51,7 +52,7 @@
       <div class="service" data-service="photon"><div><div class="service-name">Photon Realtime CDN</div><div class="service-detail">Realtime SDK delivery</div></div><div class="service-state"><span class="dot checking"></span><span class="state">Checking</span></div></div>
     </section>
     <div class="meta"><span>Last checked: <span id="lastChecked">—</span> · Auto-refreshes every 60 seconds</span><button id="refresh" type="button">Check again</button></div>
-    <p class="note">These checks measure whether the services respond from your browser. They do not guarantee that every feature or multiplayer session is working.</p>
+    <p class="note">Checks run from your browser. A service can respond while some features are still unavailable.</p>
   </main>
   <script>
     const SUPABASE_URL="https://rpihduffjazxxgzaalvd.supabase.co";
