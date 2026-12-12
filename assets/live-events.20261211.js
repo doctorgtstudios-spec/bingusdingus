@@ -387,7 +387,7 @@
           if(attempt!==presenceAttempt)return;
           refreshBoss();
           if(data?.id!==playerId)animateBossHit();
-          const amount=clamp(Number(data?.damage)||0,0,20);
+          const amount=clamp(Number(data?.damage??data?.appliedDamage??data?.damage_dealt)||0,0,20);
           setMessage(amount>0?cleanName(data?.name||"Someone")+" dealt -"+amount+" HP!":cleanName(data?.name||"Someone")+" hit the Catcube boss!");
         });
         await client.connect();
@@ -450,20 +450,17 @@
         const raw=await response.text();
         let data;
         try{data=raw?JSON.parse(raw):null;}catch(_){throw new Error("Boss damage returned invalid data: "+raw.slice(0,180));}
-        const boss=Array.isArray(data)?data[0]:data;
-        if(!boss)throw new Error("Boss damage returned no row. Re-run supabase/live-events-boss.sql in Supabase SQL Editor.");
-        if(boss){
-          const text=document.getElementById("bdBossHealthText"),fill=document.getElementById("bdBossHealthFill");
-          if(text)text.textContent=boss.hp.toLocaleString()+" / "+boss.max_hp.toLocaleString()+" HP";
-          if(fill)fill.style.width=clamp(boss.hp/boss.max_hp*100,0,100)+"%";
-          const damage=clamp(Number(boss.damage)||0,0,20);
-          setMessage(boss.hp<=0?"Catcube boss defeated!":damage>0?"You dealt -"+damage+" HP!":"The boss is already defeated.");
-          if(Number(boss.hp)<=0)hideDefeatedBoss();
-          animateBossHit();
-          try{presenceChannel?.sendEvent(2,{id:playerId,name:cleanName(playerName),hp:boss?.hp,damage,at:Date.now()});}catch(_){}
-          return;
-        }
+        const boss=Array.isArray(data)?data[0]:(data?.data??data);
+        if(!boss||!Number.isFinite(Number(boss.hp))||!Number.isFinite(Number(boss.max_hp)))throw new Error("Boss damage returned no valid health row. Run the Catcube damage SQL fix in Supabase.");
+        const damage=clamp(Number(boss.damage??boss.applied_damage??boss.damage_dealt)||0,0,20);
+        const text=document.getElementById("bdBossHealthText"),fill=document.getElementById("bdBossHealthFill");
+        if(text)text.textContent=Number(boss.hp).toLocaleString()+" / "+Number(boss.max_hp).toLocaleString()+" HP";
+        if(fill)fill.style.width=clamp(Number(boss.hp)/Math.max(1,Number(boss.max_hp))*100,0,100)+"%";
+        setMessage(Number(boss.hp)<=0?"Catcube boss defeated!":damage>0?"You dealt -"+damage+" HP!":"The server applied 0 damage. Run the Catcube damage SQL fix in Supabase.");
+        if(Number(boss.hp)<=0)hideDefeatedBoss();
         animateBossHit();
+        try{presenceChannel?.sendEvent(2,{id:playerId,name:cleanName(playerName),hp:Number(boss.hp),damage,appliedDamage:damage,at:Date.now()});}catch(_){}
+        refreshBoss();
       }catch(error){setMessage(error.message||"Could not hit the boss.");}
       finally{hitBusy=false;}
     }
