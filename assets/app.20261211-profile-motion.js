@@ -504,34 +504,10 @@
         if(!error)window.dispatchEvent(new CustomEvent("bd-photon-app-id-updated",{detail:{appId:value}}));
       });
     }
-    async function loadPhotonVoiceAppIdSetting(){
-      const input=document.getElementById("photonVoiceAppIdInput"),status=document.getElementById("photonVoiceAppIdStatus");
-      if(!input||!supabase||!isSiteAdmin)return;
-      status.textContent="Loading Photon Voice settings...";
-      const {data,error}=await supabase.from("site_settings").select("setting_value").eq("setting_key","photon_voice_app_id").maybeSingle();
-      if(error){status.textContent="Could not load setting: "+error.message;return;}
-      input.value=data?.setting_value||"";
-      status.textContent=input.value?"Photon Voice App ID saved.":"No Photon Voice App ID saved yet.";
-    }
-    function setupPhotonVoiceAppIdSetting(){
-      const input=document.getElementById("photonVoiceAppIdInput"),button=document.getElementById("savePhotonVoiceAppId"),status=document.getElementById("photonVoiceAppIdStatus");
-      if(!input||!button||button.dataset.ready)return;
-      button.dataset.ready="true";
-      button.addEventListener("click",async()=>{
-        if(!supabase||!isSiteAdmin)return;
-        const value=input.value.trim();
-        if(value&&!/^[a-f0-9-]{16,80}$/i.test(value)){status.textContent="That doesn't look like a valid Photon Voice App ID.";return;}
-        button.disabled=true;status.textContent="Saving...";
-        const {error}=await supabase.from("site_settings").upsert({setting_key:"photon_voice_app_id",setting_value:value,updated_at:new Date().toISOString()},{onConflict:"setting_key"});
-        button.disabled=false;
-        status.textContent=error?"Could not save: "+error.message:(value?"Photon Voice App ID saved.":"Photon Voice App ID cleared.");
-        if(!error)window.dispatchEvent(new CustomEvent("bd-photon-voice-app-id-updated",{detail:{appId:value}}));
-      });
-    }
     const adminTabLoaded=new Set();
     function loadAdminTab(tab){
       if(!isSiteAdmin||!tab)return;
-      if(tab==="events"){if(!adminTabLoaded.has(tab)){adminTabLoaded.add(tab);setupPhotonAppIdSetting();loadPhotonAppIdSetting();setupPhotonVoiceAppIdSetting();loadPhotonVoiceAppIdSetting();}}
+      if(tab==="events"){if(!adminTabLoaded.has(tab)){adminTabLoaded.add(tab);setupPhotonAppIdSetting();loadPhotonAppIdSetting();}}
       else if(tab==="website"){
         if(adminTabLoaded.has(tab))return;adminTabLoaded.add(tab);
         loadMusicSettingsIntoAdmin();loadSocialLinksIntoAdmin();loadProfileBackgroundIntoAdmin();loadAnalytics();
