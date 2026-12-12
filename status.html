@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#101010">
+  <meta name="description" content="Bingus Dingus service status and uptime.">
+  <link rel="icon" type="image/svg+xml" href="/cat-icon.svg">
+  <title>Status — Bingus Dingus</title>
+  <style>
+    *{box-sizing:border-box}
+    body{margin:0;min-height:100vh;background:#101010;color:#f2f2f2;font:15px/1.5 Arial,Helvetica,sans-serif}
+    main{width:min(760px,calc(100% - 32px));margin:0 auto;padding:68px 0 48px}
+    a{color:#ddd;text-decoration:none}a:hover{color:#fff}
+    .back{display:inline-flex;align-items:center;gap:8px;color:#999;font-size:13px;margin-bottom:28px}
+    h1{font-size:clamp(30px,6vw,42px);letter-spacing:-1.5px;margin:0 0 8px}
+    .intro{color:#929292;margin:0 0 30px}
+    .summary{display:flex;align-items:center;gap:12px;padding:18px 20px;border:1px solid #303030;border-radius:13px;background:#171717;margin-bottom:14px}
+    .summary-dot,.dot{width:9px;height:9px;border-radius:50%;background:#777;flex:none}
+    .summary strong{font-size:15px;font-weight:600}
+    .summary small{display:block;color:#888;font-size:12px;margin-top:2px}
+    .services{border:1px solid #303030;border-radius:13px;overflow:hidden;background:#151515}
+    .service{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:16px 18px;border-bottom:1px solid #292929}
+    .service:last-child{border-bottom:0}
+    .service-name{font-weight:600;font-size:14px}
+    .service-detail{color:#858585;font-size:12px;margin-top:3px}
+    .service-state{display:flex;align-items:center;gap:8px;color:#aaa;font-size:12px;white-space:nowrap}
+    .service-state .dot.ok,.summary-dot.ok{background:#d7d7d7}
+    .service-state .dot.bad,.summary-dot.bad{background:#e06b6b}
+    .service-state .dot.checking,.summary-dot.checking{background:#888}
+    .meta{display:flex;justify-content:space-between;gap:12px;align-items:center;color:#777;font-size:12px;margin-top:16px;flex-wrap:wrap}
+    button{border:1px solid #383838;background:#1a1a1a;color:#ddd;border-radius:8px;padding:8px 12px;font:inherit;font-size:12px;cursor:pointer}
+    button:hover{background:#242424}
+    .note{color:#777;font-size:12px;margin-top:22px}
+    @media(max-width:520px){main{padding-top:42px}.service{padding:14px}.service-detail{max-width:230px}.service-state{font-size:11px}}
+  </style>
+</head>
+<body>
+  <main>
+    <a class="back" href="/">← Back to Bingus Dingus</a>
+    <h1>Service status</h1>
+    <p class="intro">Current availability of Bingus Dingus and its connected services.</p>
+    <section class="summary" aria-live="polite">
+      <span class="summary-dot checking" id="overallDot"></span>
+      <div><strong id="overallText">Checking services…</strong><small id="overallSub">This may take a moment.</small></div>
+    </section>
+    <section class="services" aria-label="Service availability">
+      <div class="service" data-service="website"><div><div class="service-name">Website</div><div class="service-detail">bingusdingus.pages.dev</div></div><div class="service-state"><span class="dot checking"></span><span class="state">Checking</span></div></div>
+      <div class="service" data-service="supabase"><div><div class="service-name">Database & API</div><div class="service-detail">Supabase connection</div></div><div class="service-state"><span class="dot checking"></span><span class="state">Checking</span></div></div>
+      <div class="service" data-service="discord"><div><div class="service-name">Discord presence</div><div class="service-detail">Live profile status</div></div><div class="service-state"><span class="dot checking"></span><span class="state">Checking</span></div></div>
+      <div class="service" data-service="photon"><div><div class="service-name">Photon Realtime CDN</div><div class="service-detail">Realtime SDK delivery</div></div><div class="service-state"><span class="dot checking"></span><span class="state">Checking</span></div></div>
+    </section>
+    <div class="meta"><span>Last checked: <span id="lastChecked">—</span> · Auto-refreshes every 60 seconds</span><button id="refresh" type="button">Check again</button></div>
+    <p class="note">These checks measure whether the services respond from your browser. They do not guarantee that every feature or multiplayer session is working.</p>
+  </main>
+  <script>
+    const SUPABASE_URL="https://rpihduffjazxxgzaalvd.supabase.co";
+    const SUPABASE_KEY="sb_publishable_PsLg0z4u3y6YHUA20XsB8g_E8zgLQXW";
+    const DISCORD_ID="1373579197208985742";
+    const checks=[
+      {id:"website",run:()=>fetch("/",{method:"HEAD",cache:"no-store"})},
+      {id:"supabase",run:()=>fetch(SUPABASE_URL+"/rest/v1/site_settings?select=setting_key&limit=1",{headers:{apikey:SUPABASE_KEY},cache:"no-store"})},
+      {id:"discord",run:()=>fetch("https://api.lanyard.rest/v1/users/"+DISCORD_ID,{cache:"no-store"})},
+      {id:"photon",run:()=>fetch("https://cdn.jsdelivr.net/npm/@photonengine/realtime-core@6.0.3/dist/index.js",{method:"HEAD",mode:"cors",cache:"no-store"})}
+    ];
+    let running=false;
+    async function runCheck(item){
+      const start=performance.now();
+      try{
+        const response=await Promise.race([item.run(),new Promise((_,reject)=>setTimeout(()=>reject(new Error("timeout")),8000))]);
+        if(!response.ok)throw new Error("HTTP "+response.status);
+        if(item.id==="discord"){
+          const body=await response.json();
+          if(!body?.success||!body?.data)throw new Error("No presence data");
+        }
+        return {ok:true,ms:Math.round(performance.now()-start)};
+      }catch(error){return {ok:false,error:error?.message==="Failed to fetch"?"No response":error?.message||"Unavailable"};}
+    }
+    function setService(id,result){
+      const row=document.querySelector('[data-service="'+id+'"]');
+      const dot=row.querySelector(".dot"),state=row.querySelector(".state");
+      dot.className="dot "+(result.ok?"ok":"bad");
+      state.textContent=result.ok?"Operational":result.error||"Unavailable";
+      const detail=row.querySelector(".service-detail");
+      if(result.ok)detail.textContent=detail.textContent.split(" · ")[0]+" · "+result.ms+" ms";
+    }
+    async function refresh(){
+      if(running)return;running=true;
+      document.getElementById("refresh").disabled=true;
+      document.getElementById("overallText").textContent="Checking services…";
+      document.getElementById("overallSub").textContent="Testing each connection.";
+      document.getElementById("overallDot").className="summary-dot checking";
+      const results=await Promise.all(checks.map(async item=>({id:item.id,...await runCheck(item)})));
+      results.forEach(result=>setService(result.id,result));
+      const failed=results.filter(result=>!result.ok).length;
+      const overallDot=document.getElementById("overallDot");
+      if(failed===0){document.getElementById("overallText").textContent="All systems operational";document.getElementById("overallSub").textContent="All monitored services are responding.";overallDot.className="summary-dot ok";}
+      else if(failed===results.length){document.getElementById("overallText").textContent="Service checks unavailable";document.getElementById("overallSub").textContent="No monitored services responded successfully.";overallDot.className="summary-dot bad";}
+      else{document.getElementById("overallText").textContent="Some services are experiencing issues";document.getElementById("overallSub").textContent=failed+" of "+results.length+" checks did not respond.";overallDot.className="summary-dot bad";}
+      document.getElementById("lastChecked").textContent=new Date().toLocaleTimeString();
+      document.getElementById("refresh").disabled=false;running=false;
+    }
+    document.getElementById("refresh").addEventListener("click",refresh);
+    refresh();setInterval(refresh,60000);
+  </script>
+</body>
+</html>
