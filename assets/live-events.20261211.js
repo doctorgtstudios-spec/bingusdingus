@@ -241,6 +241,13 @@
     document.documentElement.classList.remove("bd-gravity-active");
   }
 
+  function hideDefeatedBoss() {
+    const next={...currentEvent,events:[...getModes(currentEvent)].filter(mode=>mode!=="community-boss")};
+    if(next.mode==="community-boss")next.mode="off";
+    delete next.bossStartedAt;
+    apply(next);
+  }
+
   function syncBoss(enabled, startedAt) {
     if(!enabled){
       if(bossTimer)clearInterval(bossTimer);
@@ -451,7 +458,7 @@
           if(fill)fill.style.width=clamp(boss.hp/boss.max_hp*100,0,100)+"%";
           const damage=clamp(Number(boss.damage)||0,0,20);
           setMessage(boss.hp<=0?"Catcube boss defeated!":damage>0?"You dealt -"+damage+" HP!":"The boss is already defeated.");
-          if(Number(boss.hp)<=0)refresh();
+          if(Number(boss.hp)<=0)hideDefeatedBoss();
           animateBossHit();
           try{presenceChannel?.sendEvent(2,{id:playerId,name:cleanName(playerName),hp:boss?.hp,damage,at:Date.now()});}catch(_){}
           return;
@@ -565,7 +572,7 @@
       const response=await fetch(API+"/rest/v1/rpc/damage_community_boss",{method:"POST",headers:{...headers(),"Content-Type":"application/json"},body:"{}"});
       if(!response.ok)throw new Error("Run supabase/live-events-boss.sql in Supabase SQL Editor.");
       const data=await response.json(),boss=Array.isArray(data)?data[0]:data;
-      if(boss){const text=document.getElementById("bdBossHealthText"),fill=document.getElementById("bdBossHealthFill");if(text)text.textContent=boss.hp.toLocaleString()+" / "+boss.max_hp.toLocaleString()+" HP";if(fill)fill.style.width=clamp(boss.hp/boss.max_hp*100,0,100)+"%";message.textContent=boss.hp<=0?"Boss defeated!":"Hit shared — everyone sees the damage.";}
+      if(boss){const text=document.getElementById("bdBossHealthText"),fill=document.getElementById("bdBossHealthFill");if(text)text.textContent=boss.hp.toLocaleString()+" / "+boss.max_hp.toLocaleString()+" HP";if(fill)fill.style.width=clamp(boss.hp/boss.max_hp*100,0,100)+"%";message.textContent=boss.hp<=0?"Boss defeated!":"Hit shared — everyone sees the damage.";if(Number(boss.hp)<=0)hideDefeatedBoss();}
       if(presenceChannel)presenceChannel.sendEvent(2,{name:localStorage.getItem("bd_boss_player_name")||"Player",hp:boss?.hp});
     }catch(error){message.textContent=error.message;}finally{bossBusy=false;}
   }
