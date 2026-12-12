@@ -1682,3 +1682,10 @@ body.custom-cursor:has(a:hover) #customCursor,body.custom-cursor:has(button:hove
 
 #bdBossVoiceStatus{color:#aaa;font-size:11px;line-height:1.4}
 @media(max-width:600px){#bdBossVoiceStatus{flex:1 1 100%}}
+
+
+/* Catcube boss health bars use neutral white fills. */
+#communityBossHud .bd-boss-health span,
+#communityBossHud .bd-player-health b,
+#communityBossHud #bdBossHealthFill,
+#communityBossHud #bdPlayerHpFill{background:#fff !important;}
