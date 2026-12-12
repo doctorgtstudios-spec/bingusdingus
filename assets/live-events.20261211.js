@@ -262,7 +262,7 @@
     deathScreen.setAttribute("role","dialog");
     deathScreen.setAttribute("aria-modal","true");
     deathScreen.setAttribute("aria-labelledby","bdBossDeathTitle");
-    deathScreen.innerHTML='<div class="bd-boss-death-card"><div class="bd-boss-death-mark">×</div><h2 id="bdBossDeathTitle">You died</h2><p>You were taken out by the Catcube Boss.</p><div class="bd-boss-death-actions"><a href="/" class="bd-boss-home-button">Go back to homepage</a><button type="button" id="bdBossRetry">Retry</button></div></div>';
+    deathScreen.innerHTML='<div class="bd-boss-death-card"><h2 id="bdBossDeathTitle">You died</h2><p>You were taken out by the Catcube Boss.</p><div class="bd-boss-death-actions"><a href="/" class="bd-boss-home-button">Go back to homepage</a><button type="button" id="bdBossRetry">Retry</button></div></div>';
     document.body.append(deathScreen);
     const showDeathScreen=()=>{if(deathScreen.hidden){deathScreen.hidden=false;deathScreen.querySelector("#bdBossRetry")?.focus();}};
     const hideDeathScreen=()=>{deathScreen.hidden=true;};
