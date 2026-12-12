@@ -23,9 +23,7 @@ using (true);
 
 grant select on public.community_boss_state to anon, authenticated;
 
-DROP FUNCTION IF EXISTS public.damage_community_boss();
-
-CREATE FUNCTION public.damage_community_boss()
+CREATE OR REPLACE FUNCTION public.damage_community_boss()
 RETURNS TABLE (hp integer, max_hp integer, defeated_at timestamptz, damage integer)
 LANGUAGE plpgsql
 SECURITY DEFINER
@@ -34,27 +32,36 @@ AS $$
 DECLARE
   v_damage integer := floor(random() * 20)::integer + 1;
   v_applied_damage integer := 0;
-  v_hp integer;
+  v_boss public.community_boss_state%ROWTYPE;
 BEGIN
-  UPDATE public.community_boss_state AS boss
-  SET hp = greatest(0, boss.hp - v_damage),
-      updated_at = now(),
-      defeated_at = CASE
-        WHEN boss.hp <= v_damage THEN coalesce(boss.defeated_at, now())
-        ELSE boss.defeated_at
-      END
-  WHERE boss.id = 1 AND boss.hp > 0
-  RETURNING boss.hp INTO v_hp;
+  -- Lock the shared row so simultaneous hits cannot overwrite one another.
+  SELECT *
+  INTO v_boss
+  FROM public.community_boss_state
+  WHERE id = 1
+  FOR UPDATE;
 
-  IF FOUND THEN
-    v_applied_damage := v_damage;
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'Community boss state is missing. Run supabase/live-events-boss.sql.';
+  END IF;
+
+  -- Return the exact amount removed from HP, always 1-20 for a living boss.
+  IF v_boss.hp > 0 THEN
+    v_applied_damage := LEAST(v_damage, v_boss.hp);
+
+    UPDATE public.community_boss_state AS boss
+    SET hp = v_boss.hp - v_applied_damage,
+        updated_at = now(),
+        defeated_at = CASE
+          WHEN v_boss.hp <= v_applied_damage THEN coalesce(v_boss.defeated_at, now())
+          ELSE v_boss.defeated_at
+        END
+    WHERE boss.id = 1
+    RETURNING boss.* INTO v_boss;
   END IF;
 
   -- Stop only the Catcube Boss mode; preserve any other active live events.
-  IF EXISTS (
-    SELECT 1 FROM public.community_boss_state
-    WHERE id = 1 AND hp = 0 AND defeated_at IS NOT NULL
-  ) THEN
+  IF v_boss.hp = 0 AND v_boss.defeated_at IS NOT NULL THEN
     UPDATE public.site_settings AS settings
     SET setting_value = (
       (
@@ -88,14 +95,14 @@ BEGIN
   END IF;
 
   RETURN QUERY
-  SELECT boss.hp, boss.max_hp, boss.defeated_at, v_applied_damage
-  FROM public.community_boss_state AS boss
-  WHERE boss.id = 1;
+  SELECT v_boss.hp, v_boss.max_hp, v_boss.defeated_at, v_applied_damage;
 END;
 $$;
 
 REVOKE ALL ON FUNCTION public.damage_community_boss() FROM public;
 GRANT EXECUTE ON FUNCTION public.damage_community_boss() TO anon, authenticated;
+
+NOTIFY pgrst, 'reload schema';
 
 
 create or replace function public.reset_community_boss()
