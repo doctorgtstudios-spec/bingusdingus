@@ -1680,7 +1680,5 @@ body.custom-cursor:has(a:hover) #customCursor,body.custom-cursor:has(button:hove
 
 /* Catcube Boss Photon Voice controls */
 
-#bdBossMicToggle{min-height:36px;padding:7px 12px;border:1px solid rgba(255,255,255,.16);border-radius:8px;background:#29292e;color:#fff;font:600 12px inherit;cursor:pointer}
-#bdBossMicToggle:disabled{opacity:.55;cursor:not-allowed}
 #bdBossVoiceStatus{color:#aaa;font-size:11px;line-height:1.4}
 @media(max-width:600px){#bdBossVoiceStatus{flex:1 1 100%}}
