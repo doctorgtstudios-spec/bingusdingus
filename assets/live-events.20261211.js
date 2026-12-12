@@ -459,8 +459,7 @@
         setMessage(Number(boss.hp)<=0?"Catcube boss defeated!":damage>0?"You dealt -"+damage+" HP!":"The server applied 0 damage. Run the Catcube damage SQL fix in Supabase.");
         if(Number(boss.hp)<=0)hideDefeatedBoss();
         animateBossHit();
-        try{presenceChannel?.sendEvent(2,{id:playerId,name:cleanName(playerName),hp:Number(boss.hp),damage,appliedDamage:damage,at:Date.now()});}catch(_){}
-        refreshBoss();
+        try{presenceChannel?.sendEvent(2,{id:playerId,name:cleanName(playerName),hp:Number(boss.hp),damage,appliedDamage:damage,at:Date.now()});}catch(_){};
       }catch(error){setMessage(error.message||"Could not hit the boss.");}
       finally{hitBusy=false;}
     }
