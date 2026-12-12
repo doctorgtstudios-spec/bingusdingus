@@ -436,8 +436,15 @@
       hitBusy=true;lastHitAt=now;
       try{
         const response=await fetch(API+"/rest/v1/rpc/damage_community_boss",{method:"POST",headers:{...headers(),"Content-Type":"application/json"},body:"{}"});
-        if(!response.ok)throw new Error("Could not damage the shared boss. Check the live-events SQL migration and RPC permissions.");
-        const data=await response.json(),boss=Array.isArray(data)?data[0]:data;
+        if(!response.ok){
+          const detail=await response.text();
+          throw new Error("Boss damage failed ("+response.status+"): "+(detail||"Check the Supabase boss SQL migration and RPC permissions."));
+        }
+        const raw=await response.text();
+        let data;
+        try{data=raw?JSON.parse(raw):null;}catch(_){throw new Error("Boss damage returned invalid data: "+raw.slice(0,180));}
+        const boss=Array.isArray(data)?data[0]:data;
+        if(!boss)throw new Error("Boss damage returned no row. Re-run supabase/live-events-boss.sql in Supabase SQL Editor.");
         if(boss){
           const text=document.getElementById("bdBossHealthText"),fill=document.getElementById("bdBossHealthFill");
           if(text)text.textContent=boss.hp.toLocaleString()+" / "+boss.max_hp.toLocaleString()+" HP";
