@@ -254,7 +254,7 @@
     bossHud.id="communityBossHud";
     bossHud.setAttribute("aria-label","Catcube boss event");
     bossHud.dataset.startedAt=String(sharedStart);
-    bossHud.innerHTML='<div class="bd-boss-top"><strong>Catcube boss</strong><span id="bdBossHealthText">Loading health...</span></div><div class="bd-boss-health"><span id="bdBossHealthFill"></span></div><div class="bd-player-health"><span id="bdPlayerHp">100 / 100 HP</span><i><b id="bdPlayerHpFill"></b></i></div><div class="bd-boss-name"><input id="bdBossNameInput" maxlength="18" autocomplete="nickname" placeholder="Your boss-fight name"><button id="bdBossNameSave" type="button">Set name</button><label class="bd-boss-color">Cursor <input id="bdBossCursorColor" type="color" value="#a99aff" aria-label="Cursor colour"></label></div><div id="bdBossPlayers">Connecting players...</div><div id="bdBossConnectionRow" style="display:flex;align-items:flex-start;gap:8px;margin:6px 0"><div id="bdBossConnectionStatus" role="status" aria-live="polite" style="flex:1;min-width:0;overflow-wrap:anywhere">Connecting to multiplayer...</div><button id="bdBossCopyError" type="button" style="flex:none;padding:6px 10px;border:1px solid currentColor;border-radius:8px;background:transparent;color:inherit;cursor:pointer;font:inherit;font-size:12px">Copy error</button></div><div class="bd-boss-arena"><img id="bdBossCat" src="/cat-icon.svg" alt="Moving boss cat"><span id="bdBossMessage" role="status">Hit the cat to help everyone.</span></div><div id="bdBossCursors" aria-hidden="true"></div>';
+    bossHud.innerHTML='<div class="bd-boss-top"><strong>Catcube boss</strong><span id="bdBossHealthText">Loading health...</span></div><div class="bd-boss-health"><span id="bdBossHealthFill"></span></div><div class="bd-player-health"><span id="bdPlayerHp">100 / 100 HP</span><i><b id="bdPlayerHpFill"></b></i></div><div class="bd-boss-name"><input id="bdBossNameInput" maxlength="18" autocomplete="nickname" placeholder="Your boss-fight name"><button id="bdBossNameSave" type="button">Set name</button><label class="bd-boss-color">Cursor <input id="bdBossCursorColor" type="color" value="#a99aff" aria-label="Cursor colour"></label></div><div id="bdBossPlayers">Connecting players...</div><div id="bdBossConnectionRow" style="display:flex;align-items:flex-start;gap:8px;margin:6px 0"><div id="bdBossConnectionStatus" role="status" aria-live="polite" style="flex:1;min-width:0;overflow-wrap:anywhere">Connecting to multiplayer...</div></div><div class="bd-boss-arena"><img id="bdBossCat" src="/cat-icon.svg" alt="Moving boss cat"><span id="bdBossMessage" role="status">Hit the cat to help everyone.</span></div><div id="bdBossCursors" aria-hidden="true"></div>';
     document.body.append(bossHud);
     const deathScreen=document.createElement("section");
     deathScreen.id="bdBossDeathScreen";
@@ -274,21 +274,6 @@
     const nameInput=document.getElementById("bdBossNameInput");
     const nameSave=document.getElementById("bdBossNameSave");
     const connectionStatus=document.getElementById("bdBossConnectionStatus");
-    const copyErrorButton=document.getElementById("bdBossCopyError");
-    copyErrorButton?.addEventListener("click",async()=>{
-      const errorText=connectionStatus?.textContent?.trim()||"No multiplayer error is currently available.";
-      const original=copyErrorButton.textContent;
-      try{
-        if(navigator.clipboard?.writeText)await navigator.clipboard.writeText(errorText);
-        else{
-          const field=document.createElement("textarea");field.value=errorText;field.setAttribute("readonly","");
-          field.style.position="fixed";field.style.opacity="0";document.body.append(field);field.select();
-          const copied=document.execCommand("copy");field.remove();if(!copied)throw new Error("Copy unavailable");
-        }
-        copyErrorButton.textContent="Copied";
-      }catch(_){copyErrorButton.textContent="Select error";if(connectionStatus){const range=document.createRange();range.selectNodeContents(connectionStatus);const selection=getSelection();selection.removeAllRanges();selection.addRange(range);}}
-      setTimeout(()=>{if(copyErrorButton.isConnected)copyErrorButton.textContent=original;},1600);
-    });
     const colorInput=document.getElementById("bdBossCursorColor");
     const cleanName=v=>(String(v||"").replace(/[<>\x00-\x1f]/g,"").trim().slice(0,18)||"Player");
     let playerName=localStorage.getItem("bd_boss_player_name")||"";
