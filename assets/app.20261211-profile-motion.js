@@ -657,6 +657,54 @@
       document.addEventListener("pointerenter",()=>{cursor.style.display="block";});
     })();
 
+    // Lightweight purple particle cursor trail, inspired by the cursor effect on guns.lol.
+    (() => {
+      const canvas=document.createElement("canvas");
+      canvas.id="bdCursorTrail";
+      Object.assign(canvas.style,{position:"fixed",inset:"0",width:"100%",height:"100%",pointerEvents:"none",zIndex:"2147483646"});
+      canvas.setAttribute("aria-hidden","true");
+      document.body.append(canvas);
+      const ctx=canvas.getContext("2d",{alpha:true});
+      if(!ctx)return;
+      let width=0,height=0,raf=0,lastSpawn=0;
+      const particles=[];
+      const dpr=Math.min(window.devicePixelRatio||1,1);
+      const resize=()=>{
+        width=innerWidth;height=innerHeight;
+        canvas.width=Math.round(width*dpr);canvas.height=Math.round(height*dpr);
+        ctx.setTransform(dpr,0,0,dpr,0,0);
+      };
+      resize();
+      window.addEventListener("resize",resize,{passive:true});
+      const draw=now=>{
+        raf=0;ctx.clearRect(0,0,width,height);
+        for(let i=particles.length-1;i>=0;i--){
+          const p=particles[i],age=(now-p.born)/p.life;
+          if(age>=1){particles.splice(i,1);continue;}
+          p.x+=p.vx;p.y+=p.vy;p.vx*=.96;p.vy*=.96;
+          const alpha=(1-age)*p.opacity;
+          ctx.beginPath();ctx.arc(p.x,p.y,p.size*(1-age*.55),0,Math.PI*2);
+          ctx.fillStyle="rgba(167,139,250,"+alpha+")";
+          ctx.shadowColor="rgba(139,92,246,"+(alpha*.8)+")";ctx.shadowBlur=8;
+          ctx.fill();
+        }
+        ctx.shadowBlur=0;
+        if(particles.length)raf=requestAnimationFrame(draw);
+      };
+      document.addEventListener("pointermove",e=>{
+        if(e.pointerType==="touch")return;
+        if(nowSafe()-lastSpawn<13)return;
+        lastSpawn=nowSafe();
+        particles.push({x:e.clientX+(Math.random()-.5)*3,y:e.clientY+(Math.random()-.5)*3,
+          vx:(Math.random()-.5)*.65,vy:(Math.random()-.5)*.65-.12,
+          size:1.2+Math.random()*1.8,opacity:.35+Math.random()*.45,born:performance.now(),life:360+Math.random()*180});
+        if(particles.length>34)particles.splice(0,particles.length-34);
+        if(!raf)raf=requestAnimationFrame(draw);
+      },{passive:true});
+      function nowSafe(){return performance.now();}
+      document.addEventListener("pointerleave",()=>{particles.length=0;if(raf){cancelAnimationFrame(raf);raf=0;}ctx.clearRect(0,0,width,height);});
+    })();
+
     async function refreshVisitorCount(){
       const output=document.getElementById("visitorCount");
       try{
