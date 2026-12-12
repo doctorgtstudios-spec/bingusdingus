@@ -1690,22 +1690,3 @@ body.custom-cursor:has(a:hover) #customCursor,body.custom-cursor:has(button:hove
 #communityBossHud #bdBossHealthFill,
 #communityBossHud #bdPlayerHpFill{background:#fff !important;}
 
-
-/* Purple guns.lol-inspired cursor: tiny glowing point with a soft particle trail. */
-@media(hover:hover) and (pointer:fine){
-  body.custom-cursor,body.custom-cursor *{cursor:none!important}
-  #customCursor{
-    display:block!important;width:7px!important;height:7px!important;
-    border:0!important;border-radius:50%!important;
-    background:#a78bfa!important;
-    box-shadow:0 0 5px rgba(167,139,250,.95),0 0 13px rgba(139,92,246,.55)!important;
-    transform:translate3d(-50%,-50%,0)!important;
-  }
-  body.custom-cursor:has(a:hover) #customCursor,
-  body.custom-cursor:has(button:hover) #customCursor{
-    width:7px!important;height:7px!important;background:#c4b5fd!important;
-  }
-}
-@media(hover:none),(pointer:coarse){
-  #bdCursorTrail{display:block!important}
-}
