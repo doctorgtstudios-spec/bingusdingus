@@ -20,6 +20,221 @@
     const VISITOR_ID_KEY = "bd_visitor_id";
     const visitorId = localStorage.getItem(VISITOR_ID_KEY) || crypto.randomUUID();
     localStorage.setItem(VISITOR_ID_KEY, visitorId);
+
+    // Public browser keys for GIF providers; these are not server secrets.
+    const GIF_SETTING_KEYS = { giphy: "gif_giphy_api_key", klipy: "gif_klipy_app_key", tenor: "gif_tenor_api_key" };
+    const GIF_KLIPY_APPROVAL_KEY = "gif_klipy_approved";
+    const GIF_PROVIDER_KEYS = { giphy: "", klipy: "", tenor: "", klipyApproved: false };
+    let gifProvider = "giphy", gifPickerView = "trending", gifTargetTextarea = null, gifSearchTimer = null, gifSearchController = null;
+    const gifDialog = document.createElement("dialog");
+    gifDialog.className = "gif-picker-dialog";
+    gifDialog.setAttribute("aria-label", "GIF picker");
+    gifDialog.innerHTML = '<div class="gif-picker-shell"><div class="gif-picker-head"><strong>Choose a GIF</strong><button type="button" class="reaction-btn" id="bdGifClose">Close</button></div><div class="gif-provider-tabs" role="tablist" aria-label="GIF providers"><button type="button" class="active" data-gif-provider="giphy">GIPHY</button><button type="button" data-gif-provider="klipy">KLIPY</button><button type="button" data-gif-provider="tenor">Tenor (legacy)</button></div><div class="gif-view-tabs" role="tablist" aria-label="GIF library"><button type="button" class="active" data-gif-view="trending">Trending</button><button type="button" data-gif-view="favorites">Favorites</button><button type="button" data-gif-view="recent">Recent</button></div><input id="bdGifSearch" type="search" maxlength="100" placeholder="Search GIFs..." aria-label="Search GIFs"><div id="bdGifStatus" class="gif-picker-status" role="status">Loading trending GIFs...</div><div id="bdGifResults" class="gif-picker-results"></div><div class="gif-picker-credit">GIFs are provided by the selected provider.</div></div>';
+    document.body.append(gifDialog);
+    document.getElementById("bdGifClose").addEventListener("click", () => gifDialog.close());
+    gifDialog.addEventListener("click", event => { if (event.target === gifDialog) gifDialog.close(); });
+
+    async function loadPublicGifProviderKeys() {
+      try {
+        const query = [...Object.values(GIF_SETTING_KEYS), GIF_KLIPY_APPROVAL_KEY].map(encodeURIComponent).join(",");
+        const response = await fetch(SUPABASE_URL + "/rest/v1/site_settings?setting_key=in.(" + query + ")&select=setting_key,setting_value", { headers: { apikey: SUPABASE_ANON_KEY }, cache: "no-store" });
+        if (!response.ok) return;
+        const rows = await response.json();
+        rows.forEach(row => {
+          const provider = Object.keys(GIF_SETTING_KEYS).find(key => GIF_SETTING_KEYS[key] === row.setting_key);
+          if (provider) GIF_PROVIDER_KEYS[provider] = String(row.setting_value || "").trim();
+          if (row.setting_key === GIF_KLIPY_APPROVAL_KEY) GIF_PROVIDER_KEYS.klipyApproved = row.setting_value === "true";
+        });
+      } catch (error) { console.warn("Could not load GIF provider settings:", error); }
+    }
+    loadPublicGifProviderKeys();
+
+    function normalizeGifResult(provider, item) {
+      if (provider === "giphy") {
+        const images = item.images || {};
+        return { title: item.title || "GIF", preview: images.fixed_width_small?.url || images.preview_gif?.url || images.fixed_width?.url || images.original?.url, url: images.original?.url || images.fixed_width?.url };
+      }
+      if (provider === "tenor") {
+        const formats = item.media_formats || {};
+        return { title: item.content_description || item.title || "GIF", preview: formats.tinygif?.url || formats.nanogif?.url || formats.gif?.url, url: formats.gif?.url || formats.mediumgif?.url || formats.tinygif?.url };
+      }
+      const file = item.file || {}, small = file.sm || file.md || file.hd || {}, large = file.hd || file.md || file.sm || {};
+      return { title: item.title || "GIF", preview: small.webp?.url || small.gif?.url || large.webp?.url || large.gif?.url, url: large.gif?.url || large.webp?.url || small.gif?.url || small.webp?.url };
+    }
+
+    const GIF_FAVORITES_KEY = "bd_gif_favorites_v1";
+    const GIF_RECENT_KEY = "bd_gif_recent_v1";
+    function readGifStore(key) {
+      try { const value = JSON.parse(localStorage.getItem(key) || "[]"); return Array.isArray(value) ? value : []; }
+      catch { return []; }
+    }
+    function setGifView(view) {
+      gifPickerView = view;
+      document.querySelectorAll("[data-gif-view]").forEach(button => button.classList.toggle("active", button.dataset.gifView === view));
+    }
+    function renderGifPickerResults(items, provider, normalized = false) {
+      const host = document.getElementById("bdGifResults"); host.replaceChildren();
+      const usable = (items || []).map(item => normalized ? item : { ...normalizeGifResult(provider, item), provider })
+        .filter(item => item.preview && item.url && item.provider);
+      if (!usable.length) {
+        document.getElementById("bdGifStatus").textContent = gifPickerView === "favorites" ? "No favorite GIFs saved yet." : gifPickerView === "recent" ? "No recently used GIFs yet." : "No GIFs found. Try another search.";
+        return;
+      }
+      document.getElementById("bdGifStatus").textContent = usable.length + " GIFs";
+      usable.forEach(gif => {
+        const card = document.createElement("div"); card.className = "gif-picker-result";
+        const button = document.createElement("button"); button.type = "button"; button.className = "gif-picker-item"; button.setAttribute("aria-label", "Add GIF: " + gif.title);
+        const image = document.createElement("img"); image.src = gif.preview; image.alt = gif.title; image.loading = "lazy"; image.decoding = "async"; button.append(image);
+        button.addEventListener("click", () => {
+          if (!gifTargetTextarea) return;
+          const marker = "[[gif:" + encodeURIComponent(gif.url) + "]]";
+          const start = gifTargetTextarea.selectionStart ?? gifTargetTextarea.value.length, end = gifTargetTextarea.selectionEnd ?? start;
+          const prefix = start > 0 && !/\s$/.test(gifTargetTextarea.value.slice(0, start)) ? " " : "";
+          const suffix = end < gifTargetTextarea.value.length && !/^\s/.test(gifTargetTextarea.value.slice(end)) ? " " : "";
+          gifTargetTextarea.setRangeText(prefix + marker + suffix, start, end, "end");
+          const recent = readGifStore(GIF_RECENT_KEY).filter(item => item.url !== gif.url);
+          recent.unshift({ provider: gif.provider, title: gif.title, preview: gif.preview, url: gif.url, used_at: Date.now() });
+          localStorage.setItem(GIF_RECENT_KEY, JSON.stringify(recent.slice(0, 30)));
+          gifTargetTextarea.dispatchEvent(new Event("input", { bubbles: true }));
+          gifTargetTextarea.focus(); gifDialog.close();
+        });
+        const favorites = readGifStore(GIF_FAVORITES_KEY);
+        const isFavorite = favorites.some(item => item.url === gif.url);
+        const favorite = document.createElement("button"); favorite.type = "button"; favorite.className = "gif-picker-favorite" + (isFavorite ? " active" : "");
+        favorite.textContent = isFavorite ? "★" : "☆"; favorite.setAttribute("aria-label", isFavorite ? "Remove from favorites" : "Add to favorites");
+        favorite.addEventListener("click", event => {
+          event.stopPropagation();
+          const saved = readGifStore(GIF_FAVORITES_KEY), exists = saved.some(item => item.url === gif.url);
+          const next = exists ? saved.filter(item => item.url !== gif.url) : [{ provider: gif.provider, title: gif.title, preview: gif.preview, url: gif.url }, ...saved].slice(0, 100);
+          localStorage.setItem(GIF_FAVORITES_KEY, JSON.stringify(next));
+          if (gifPickerView === "favorites") renderGifPickerResults(readGifStore(GIF_FAVORITES_KEY).filter(item => item.provider === gifProvider), null, true);
+          else { favorite.classList.toggle("active", !exists); favorite.textContent = exists ? "☆" : "★"; favorite.setAttribute("aria-label", exists ? "Add to favorites" : "Remove from favorites"); }
+        });
+        card.append(button, favorite); host.append(card);
+      });
+    }
+
+    async function searchGifProvider(query) {
+      const status = document.getElementById("bdGifStatus"), host = document.getElementById("bdGifResults");
+      const searchInput = document.getElementById("bdGifSearch");
+      searchInput.placeholder = gifProvider === "klipy" ? "Search KLIPY" : "Search GIFs...";
+      document.querySelector(".gif-picker-credit").textContent =
+        gifProvider === "giphy" ? "Powered By GIPHY" : gifProvider === "klipy" ? "Powered by KLIPY" : "Powered by Tenor";
+      if (gifSearchController) gifSearchController.abort();
+      gifSearchController = new AbortController();
+      const signal = gifSearchController.signal, key = GIF_PROVIDER_KEYS[gifProvider];
+      host.replaceChildren();
+
+      if (gifPickerView === "favorites") { renderGifPickerResults(readGifStore(GIF_FAVORITES_KEY).filter(item => item.provider === gifProvider), null, true); return; }
+      if (gifPickerView === "recent") { renderGifPickerResults(readGifStore(GIF_RECENT_KEY).filter(item => item.provider === gifProvider), null, true); return; }
+      if (gifProvider === "klipy" && !GIF_PROVIDER_KEYS.klipyApproved) {
+        status.textContent = "KLIPY requires prior approval before integration alongside other GIF providers. Contact developers@klipy.com.";
+        return;
+      }
+      if (!key) {
+        status.textContent = gifProvider === "tenor" ? "Tenor no longer accepts new API clients. Add an existing legacy key in Admin → GIF settings." : "Add this provider's API key in Admin → GIF settings.";
+        return;
+      }
+      if (gifPickerView === "search" && !query.trim()) { setGifView("trending"); }
+      const searching = gifPickerView === "search" && !!query.trim();
+      status.textContent = searching ? "Searching..." : "Loading trending GIFs...";
+      try {
+        let url;
+        if (gifProvider === "giphy") {
+          const params = searching
+            ? { api_key: key, q: query.trim(), limit: "24", rating: "pg" }
+            : { api_key: key, limit: "24", rating: "pg" };
+          url = "https://api.giphy.com/v1/gifs/" + (searching ? "search" : "trending") + "?" + new URLSearchParams(params);
+        } else if (gifProvider === "tenor") {
+          const params = { key, client_key: "bingusdingus", limit: "24", media_filter: "tinygif,gif", contentfilter: "high" };
+          if (searching) params.q = query.trim();
+          url = "https://tenor.googleapis.com/v2/" + (searching ? "search" : "featured") + "?" + new URLSearchParams(params);
+        } else {
+          const params = { page: "1", per_page: "24", customer_id: visitorId, locale: "ro", content_filter: "high", format_filter: "gif,webp" };
+          if (searching) params.q = query.trim();
+          url = "https://api.klipy.com/api/v1/" + encodeURIComponent(key) + "/gifs/" + (searching ? "search" : "trending") + "?" + new URLSearchParams(params);
+        }
+        const response = await fetch(url, { signal, cache: "no-store" });
+        if (!response.ok) throw new Error("Provider returned HTTP " + response.status);
+        const data = await response.json();
+        if (signal.aborted) return;
+        const items = gifProvider === "giphy" ? (data.data || []) : gifProvider === "tenor" ? (data.results || []) : (data.data?.data || data.data || []);
+        renderGifPickerResults(items, gifProvider);
+      } catch (error) {
+        if (error.name !== "AbortError") { status.textContent = "GIF loading failed. Check the API key and provider access."; console.warn("GIF loading failed:", error); }
+      }
+    }
+
+    function openGifPicker(textarea) {
+      gifTargetTextarea = textarea; document.getElementById("bdGifSearch").value = ""; gifProvider = "giphy"; setGifView("trending");
+      document.querySelectorAll("[data-gif-provider]").forEach(button => button.classList.toggle("active", button.dataset.gifProvider === gifProvider));
+      gifDialog.showModal(); searchGifProvider(""); document.getElementById("bdGifSearch").focus();
+    }
+    document.querySelectorAll("[data-gif-provider]").forEach(button => button.addEventListener("click", () => {
+      gifProvider = button.dataset.gifProvider;
+      document.querySelectorAll("[data-gif-provider]").forEach(tab => tab.classList.toggle("active", tab === button));
+      searchGifProvider(document.getElementById("bdGifSearch").value);
+    }));
+    document.querySelectorAll("[data-gif-view]").forEach(button => button.addEventListener("click", () => {
+      setGifView(button.dataset.gifView);
+      document.getElementById("bdGifSearch").value = "";
+      searchGifProvider("");
+    }));
+    document.getElementById("bdGifSearch").addEventListener("input", () => {
+      clearTimeout(gifSearchTimer);
+      const query = document.getElementById("bdGifSearch").value;
+      setGifView(query.trim() ? "search" : "trending");
+      gifSearchTimer = setTimeout(() => searchGifProvider(query), 300);
+    });
+    gifDialog.addEventListener("close", () => { if (gifSearchController) gifSearchController.abort(); gifTargetTextarea = null; });
+
+    function renderCommentContent(container, value) {
+      const source = String(value || ""), marker = /\[\[gif:([^\]]+)\]\]/g;
+      let cursor = 0, match;
+      while ((match = marker.exec(source))) {
+        if (match.index > cursor) container.append(document.createTextNode(source.slice(cursor, match.index)));
+        try {
+          const url = decodeURIComponent(match[1]), parsed = new URL(url), host = parsed.hostname.toLowerCase();
+          const allowed = parsed.protocol === "https:" && (host === "giphy.com" || host.endsWith(".giphy.com") || host === "tenor.com" || host.endsWith(".tenor.com") || host === "klipy.com" || host.endsWith(".klipy.com"));
+          if (allowed) {
+            const image = document.createElement("img"); image.className = "comment-gif"; image.src = parsed.href; image.alt = "GIF"; image.loading = "lazy"; image.decoding = "async"; image.referrerPolicy = "no-referrer"; container.append(image);
+          } else container.append(document.createTextNode("[GIF unavailable]"));
+        } catch { container.append(document.createTextNode("[GIF unavailable]")); }
+        cursor = marker.lastIndex;
+      }
+      if (cursor < source.length) container.append(document.createTextNode(source.slice(cursor)));
+    }
+
+    async function loadGifSettingsIntoAdmin() {
+      if (!supabase) return;
+      try {
+        const { data, error } = await supabase.from("site_settings").select("setting_key,setting_value").in("setting_key", [...Object.values(GIF_SETTING_KEYS), GIF_KLIPY_APPROVAL_KEY]);
+        if (error) throw error;
+        const values = Object.fromEntries((data || []).map(row => [row.setting_key, row.setting_value || ""]));
+        document.getElementById("gifGiphyKey").value = values[GIF_SETTING_KEYS.giphy] || "";
+        document.getElementById("gifKlipyKey").value = values[GIF_SETTING_KEYS.klipy] || "";
+        document.getElementById("gifTenorKey").value = values[GIF_SETTING_KEYS.tenor] || "";
+        document.getElementById("gifKlipyApproved").checked = values[GIF_KLIPY_APPROVAL_KEY] === "true";
+      } catch (error) { console.warn("Could not load GIF settings:", error); }
+    }
+
+    document.getElementById("saveGifKeysBtn").addEventListener("click", async () => {
+      if (!supabase || !isSiteAdmin) return;
+      const button = document.getElementById("saveGifKeysBtn"), status = document.getElementById("gifKeysStatus");
+      button.disabled = true; status.textContent = "Saving...";
+      const values = [
+        { setting_key: GIF_SETTING_KEYS.giphy, setting_value: document.getElementById("gifGiphyKey").value.trim() },
+        { setting_key: GIF_SETTING_KEYS.klipy, setting_value: document.getElementById("gifKlipyKey").value.trim() },
+        { setting_key: GIF_SETTING_KEYS.tenor, setting_value: document.getElementById("gifTenorKey").value.trim() },
+        { setting_key: GIF_KLIPY_APPROVAL_KEY, setting_value: document.getElementById("gifKlipyApproved").checked ? "true" : "false" }
+      ];
+      try {
+        const { error } = await supabase.from("site_settings").upsert(values, { onConflict: "setting_key" });
+        if (error) throw error;
+        await loadPublicGifProviderKeys(); status.textContent = "GIF provider settings saved.";
+      } catch (error) { status.textContent = "Could not save GIF settings: " + error.message; }
+      finally { button.disabled = false; }
+    });
     let visitorBanState = { checked: false, banned: false };
     const visitorBanPromise = (async () => {
       const controller = new AbortController();
@@ -547,6 +762,7 @@
       loginPanel.classList.add("hidden");
       dashboard.classList.remove("hidden");
       isSiteAdmin = true;
+      loadGifSettingsIntoAdmin();
       if(!dashboard.dataset.lazyAdminReady){
         dashboard.dataset.lazyAdminReady="true";
         dashboard.addEventListener("bd-admin-tab-change",event=>loadAdminTab(event.detail?.tab));
@@ -1303,9 +1519,10 @@
           if(visitorBanState.banned)commentForm.classList.add("hidden");
           const nameInput=document.createElement("input");nameInput.type="text";nameInput.maxLength=32;nameInput.placeholder="Name (optional)";
           const commentInput=document.createElement("textarea");commentInput.maxLength=1000;commentInput.required=true;commentInput.placeholder="Write a comment...";
+          const commentGifButton=document.createElement("button");commentGifButton.type="button";commentGifButton.className="reaction-btn gif-picker-trigger";commentGifButton.textContent="GIF";commentGifButton.addEventListener("click",()=>openGifPicker(commentInput));
           const commentSubmit=document.createElement("button");commentSubmit.type="submit";commentSubmit.className="action comment-submit";commentSubmit.textContent="Post comment";
           const commentStatus=document.createElement("div");commentStatus.className="comment-status";
-          commentForm.append(nameInput,commentInput,commentSubmit,commentStatus);
+          commentForm.append(nameInput,commentInput,commentGifButton,commentSubmit,commentStatus);
           commentsContent.append(commentsList,commentForm);comments.append(commentsToggle,commentsContent);article.append(comments);
           let commentsLoaded=false;
           let commentsLoading=false;
@@ -1352,7 +1569,7 @@
                 const time=document.createElement("time");time.textContent=new Date(row.created_at).toLocaleString();
                 head.append(author,time);
                 if(row.is_pinned){const pinned=document.createElement("span");pinned.className="pin-badge";pinned.textContent="Pinned";head.append(pinned);}
-                const body=document.createElement("div");body.className="comment-body";body.textContent=row.body;
+                const body=document.createElement("div");body.className="comment-body";renderCommentContent(body,row.body);
                 const actions=document.createElement("div");actions.className="comment-actions";
                 const rowLikes=likesByComment.get(String(row.id))||[];
                 const liked=rowLikes.includes(visitorId);
@@ -1387,9 +1604,10 @@
                 const replyForm=document.createElement("form");replyForm.className="comment-form hidden";
                 const replyName=document.createElement("input");replyName.type="text";replyName.maxLength=32;replyName.placeholder="Name (optional)";
                 const replyInput=document.createElement("textarea");replyInput.maxLength=1000;replyInput.required=true;replyInput.placeholder="Write a reply...";
+                const replyGifButton=document.createElement("button");replyGifButton.type="button";replyGifButton.className="reaction-btn gif-picker-trigger";replyGifButton.textContent="GIF";replyGifButton.addEventListener("click",()=>openGifPicker(replyInput));
                 const replySubmit=document.createElement("button");replySubmit.type="submit";replySubmit.className="action comment-submit";replySubmit.textContent="Post reply";
                 const replyStatus=document.createElement("div");replyStatus.className="comment-status";
-                replyForm.append(replyName,replyInput,replySubmit,replyStatus);
+                replyForm.append(replyName,replyInput,replyGifButton,replySubmit,replyStatus);
                 replyButton.addEventListener("click",()=>replyForm.classList.toggle("hidden"));
                 replyForm.addEventListener("submit",async event=>{
                   event.preventDefault();const text=replyInput.value.trim();if(!text)return;
