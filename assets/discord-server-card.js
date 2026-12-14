@@ -6,7 +6,6 @@
   const onlineEl = document.getElementById("discordServerOnline");
   const membersEl = document.getElementById("discordServerMembers");
   const iconEl = document.getElementById("discordServerIcon");
-  const fallbackEl = document.getElementById("discordServerIconFallback");
   if (!nameEl || !onlineEl || !membersEl) return;
 
   const numberFormat = new Intl.NumberFormat();
@@ -45,11 +44,9 @@
         const extension = guild.icon.startsWith("a_") ? "gif" : "png";
         iconEl.src = "https://cdn.discordapp.com/icons/" + guild.id + "/" + guild.icon + "." + extension + "?size=128";
         iconEl.hidden = false;
-        fallbackEl.hidden = true;
-        iconEl.onerror = () => { iconEl.hidden = true; fallbackEl.hidden = false; };
+        iconEl.onerror = () => { iconEl.hidden = true; };
       } else {
         iconEl.hidden = true;
-        fallbackEl.hidden = false;
       }
     } catch (error) {
       if (error.name !== "AbortError") {
