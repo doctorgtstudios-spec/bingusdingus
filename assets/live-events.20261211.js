@@ -292,7 +292,7 @@
     if(!playerId){playerId=crypto.randomUUID?.()||("p"+Math.random().toString(36).slice(2));localStorage.setItem("bd_boss_player_id",playerId);}
     let x=0,y=0,last=0,frame=0,hp=100,shots=[],presenceClient=null,presenceChannel=null,presenceTimer=0,presenceRetryTimer=0,presenceAttempt=0,lastTrack=0,lastHitAt=0,remotePlayers={},markerNodes=new Map(),spawnedAttack=-1;
     let hitBusy=false,lastRenderPlayers=0,presenceConnected=false;
-      window.__bdPhotonConnected=false;window.dispatchEvent(new CustomEvent("bd-photon-status",{detail:{connected:false}}));
+    window.__bdPhotonConnected=false;
     window.__bdBossCursor=window.__bdBossCursor||{x:innerWidth/2,y:innerHeight/2};
     const message=document.getElementById("bdBossMessage");
     const setMessage=value=>{if(message)message.textContent=value;};
@@ -343,6 +343,7 @@
       const list=document.getElementById("bdBossPlayers");
       const connectionStatus=document.getElementById("bdBossConnectionStatus");
       presenceConnected=false;
+      window.__bdPhotonConnected=false;window.dispatchEvent(new CustomEvent("bd-photon-status",{detail:{connected:false}}));
       if(connectionStatus&&text)connectionStatus.textContent=text;
       if(list)list.textContent="Multiplayer unavailable";
       if(presenceRetryTimer){clearTimeout(presenceRetryTimer);presenceRetryTimer=0;}
@@ -352,6 +353,7 @@
       const list=document.getElementById("bdBossPlayers");
       try{
         presenceConnected=false;
+        window.__bdPhotonConnected=null;window.dispatchEvent(new CustomEvent("bd-photon-status",{detail:{connected:null}}));
         if(list)list.textContent="Connecting to Photon...";
         const connectionStatusStart=document.getElementById("bdBossConnectionStatus");
         if(connectionStatusStart&&!connectionStatusStart.textContent.startsWith("Live player connection failed:"))connectionStatusStart.textContent="Connecting to multiplayer...";
@@ -417,6 +419,7 @@
         if(attempt!==presenceAttempt)return;
         try{presenceClient?.dispose();}catch(_){}
         presenceClient=null;presenceChannel=null;presenceConnected=false;
+        window.__bdPhotonConnected=false;window.dispatchEvent(new CustomEvent("bd-photon-status",{detail:{connected:false}}));
         const detail="Live player connection failed: "+(error?.message||String(error));
         console.warn("[Bingus Dingus] Photon connection failure detail:",detail,error);
         schedulePhotonRetry(detail);
@@ -571,6 +574,7 @@
       window.removeEventListener("pointermove",move);window.removeEventListener("resize",resize);
       shots.forEach(p=>p.el?.remove());markerNodes.forEach(node=>node.remove());markerNodes.clear();
       try{presenceClient?.dispose();}catch(_){}presenceClient=null;presenceChannel=null;presenceConnected=false;
+      window.__bdPhotonConnected=null;window.dispatchEvent(new CustomEvent("bd-photon-status",{detail:{connected:null}}));
     };
   }
 
