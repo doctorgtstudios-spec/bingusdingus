@@ -1694,7 +1694,6 @@ body.custom-cursor:has(a:hover) #customCursor,body.custom-cursor:has(button:hove
 /* Discord invite card below the audio player */
 .discord-server-card{
   width:min(330px,calc(100% - 28px));
-  min-height:72px;
   margin:12px auto 0;
   padding:10px 12px;
   display:flex;
@@ -1705,22 +1704,25 @@ body.custom-cursor:has(a:hover) #customCursor,body.custom-cursor:has(button:hove
   background:rgba(17,17,19,.78);
   color:#f4f4f4;
   text-align:left;
-  text-decoration:none;
-  transition:border-color .15s,background .15s;
 }
-.discord-server-card:hover{border-color:rgba(255,255,255,.23);background:rgba(25,25,28,.9)}
 .discord-server-icon,.discord-server-icon-image{
   width:42px;height:42px;flex:0 0 42px;border-radius:11px;object-fit:cover;
 }
 .discord-server-icon{display:grid;place-items:center;background:#5865f2;color:#fff;font-size:20px;font-weight:700}
 .discord-server-icon-image[hidden]{display:none}
-.discord-server-info{min-width:0;flex:1;display:grid;gap:6px}
-.discord-server-title-row{display:flex;align-items:center;justify-content:space-between;gap:8px;min-width:0}
+.discord-server-info{min-width:0;flex:1;display:grid;justify-items:start;gap:8px}
+.discord-server-title-row{display:flex;align-items:center;min-width:0}
 .discord-server-title-row strong{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:13px;font-weight:650}
-.discord-server-join{flex:0 0 auto;color:#c7c0ff;font-size:11px;font-weight:650}
 .discord-server-stats{display:flex;align-items:center;gap:13px;flex-wrap:wrap;color:rgba(255,255,255,.7);font-size:11px}
 .discord-server-stats span{display:inline-flex;align-items:center;gap:4px}
 .discord-server-stats b{color:#fff;font-weight:650}
 .discord-server-online-dot{width:7px;height:7px;border-radius:50%;background:#43b581;display:inline-block}
-.discord-server-status{font-size:10px;line-height:1.2;color:rgba(255,255,255,.42)}
+.discord-server-join-button{
+  display:inline-flex;align-items:center;justify-content:center;
+  min-height:30px;padding:0 14px;border-radius:7px;
+  background:#248046;color:#fff;text-decoration:none;
+  font-size:11px;font-weight:700;line-height:1;
+  transition:background .15s;
+}
+.discord-server-join-button:hover{background:#2d9954}
 @media(max-width:480px){.discord-server-card{padding:9px 10px;gap:9px}.discord-server-icon,.discord-server-icon-image{width:40px;height:40px;flex-basis:40px}}
