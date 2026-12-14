@@ -334,7 +334,7 @@
     };
     async function trackPresence(force=false){
       if(!presenceChannel)return;
-      const now=Date.now();if(!force&&now-lastTrack<50)return;lastTrack=now;
+      const now=Date.now();if(!force&&now-lastTrack<100)return;lastTrack=now;
       const cursor=window.__bdBossCursor||{x:innerWidth/2,y:innerHeight/2};
       const state={id:playerId,name:cleanName(playerName),x:clamp(cursor.x/Math.max(1,innerWidth),0,1),y:clamp(cursor.y/Math.max(1,innerHeight),0,1),color:cursorColor,hp,updated:now};
       try{presenceChannel.sendEvent(1,state,{reliable:false});}catch(_){}
@@ -412,7 +412,7 @@
           const cutoff=Date.now()-3500;
           for(const [id,p] of Object.entries(remotePlayers))if((p.updated||0)<cutoff)delete remotePlayers[id];
           renderPlayers();
-        },500);
+        },1000);
         renderPlayers();
       }catch(error){
         console.warn("[Bingus Dingus] Photon connection failed:",error);
