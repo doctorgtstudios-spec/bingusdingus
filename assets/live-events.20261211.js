@@ -261,7 +261,7 @@
     bossHud.id="communityBossHud";
     bossHud.setAttribute("aria-label","Catcube boss event");
     bossHud.dataset.startedAt=String(sharedStart);
-    bossHud.innerHTML='<div class="bd-boss-top"><strong>Catcube boss</strong><span id="bdBossHealthText">Loading health...</span></div><div class="bd-boss-health"><span id="bdBossHealthFill"></span></div><div class="bd-player-health"><span id="bdPlayerHp">100 / 100 HP</span><i><b id="bdPlayerHpFill"></b></i></div><div class="bd-boss-name"><input id="bdBossNameInput" maxlength="18" autocomplete="nickname" placeholder="Your boss-fight name"><button id="bdBossNameSave" type="button">Set name</button><label class="bd-boss-color">Cursor <input id="bdBossCursorColor" type="color" value="#a99aff" aria-label="Cursor colour"></label></div><div id="bdBossPlayers">Connecting players...</div><button id="bdBossStatsToggle" type="button" class="bd-boss-stats-toggle">Fight stats</button><div id="bdBossStatsPanel" class="bd-boss-stats-panel" hidden>Loading stats...</div><div id="bdBossConnectionRow" style="display:flex;align-items:flex-start;gap:8px;margin:6px 0"><div id="bdBossConnectionStatus" role="status" aria-live="polite" style="flex:1;min-width:0;overflow-wrap:anywhere">Connecting to multiplayer...</div></div><div class="bd-boss-arena"><img id="bdBossCat" src="/cat-icon.svg" alt="Moving boss cat"><span id="bdBossMessage" role="status">Hit the cat to help everyone.</span></div><div id="bdBossCursors" aria-hidden="true"></div>';
+    bossHud.innerHTML='<div class="bd-boss-top"><strong>Catcube boss</strong><span id="bdBossHealthText">Loading health...</span></div><div class="bd-boss-health"><span id="bdBossHealthFill"></span></div><div class="bd-player-health"><span id="bdPlayerHp">100 / 100 HP</span><i><b id="bdPlayerHpFill"></b></i></div><div class="bd-boss-name"><input id="bdBossNameInput" maxlength="18" autocomplete="nickname" placeholder="Your boss-fight name"><button id="bdBossNameSave" type="button">Set name</button><label class="bd-boss-color">Cursor <input id="bdBossCursorColor" type="color" value="#a99aff" aria-label="Cursor colour"></label></div><div id="bdBossPlayers">Connecting players...</div><div id="bdBossConnectionRow" style="display:flex;align-items:flex-start;gap:8px;margin:6px 0"><div id="bdBossConnectionStatus" role="status" aria-live="polite" style="flex:1;min-width:0;overflow-wrap:anywhere">Connecting to multiplayer...</div></div><div class="bd-boss-arena"><img id="bdBossCat" src="/cat-icon.svg" alt="Moving boss cat"><span id="bdBossMessage" role="status">Hit the cat to help everyone.</span></div><div id="bdBossCursors" aria-hidden="true"></div>';
     document.body.append(bossHud);
     const deathScreen=document.createElement("section");
     deathScreen.id="bdBossDeathScreen";
@@ -445,28 +445,6 @@
         document.body.append(bit);setTimeout(()=>bit.remove(),850);
       }
     }
-    async function recordBossHit(damage){
-      try{
-        await fetch(API+"/rest/v1/rpc/record_community_boss_hit",{method:"POST",headers:{...headers(),"Content-Type":"application/json"},body:JSON.stringify({p_player_id:playerId,p_player_name:cleanName(playerName),p_damage:damage})});
-      }catch(error){console.warn("[Bingus Dingus] Could not record boss stats:",error);}
-    }
-    async function loadBossStats(){
-      const panel=document.getElementById("bdBossStatsPanel");if(!panel)return;
-      panel.textContent="Loading stats...";
-      try{
-        const response=await fetch(API+"/rest/v1/community_boss_stats?select=player_name,total_damage,hits&order=total_damage.desc&limit=8",{headers:headers(),cache:"no-store"});
-        if(!response.ok)throw new Error("Run supabase/community-boss-stats.sql in Supabase SQL Editor.");
-        const rows=await response.json();panel.replaceChildren();
-        const total=rows.reduce((sum,row)=>sum+Number(row.total_damage||0),0);
-        const summary=document.createElement("div");summary.className="bd-boss-stats-summary";summary.textContent=total.toLocaleString()+" total damage · "+rows.reduce((sum,row)=>sum+Number(row.hits||0),0).toLocaleString()+" hits";panel.append(summary);
-        if(!rows.length){const empty=document.createElement("div");empty.textContent="No hits recorded yet.";panel.append(empty);return;}
-        rows.forEach((row,index)=>{const line=document.createElement("div");line.className="bd-boss-stat-row";const rank=document.createElement("span");rank.textContent=(index+1)+". "+cleanName(row.player_name);const score=document.createElement("b");score.textContent=Number(row.total_damage||0).toLocaleString()+" dmg · "+Number(row.hits||0).toLocaleString()+" hits";line.append(rank,score);panel.append(line);});
-      }catch(error){panel.textContent="Stats unavailable: "+error.message;}
-    }
-    document.getElementById("bdBossStatsToggle")?.addEventListener("click",()=>{
-      const panel=document.getElementById("bdBossStatsPanel");if(!panel)return;
-      panel.hidden=!panel.hidden;if(!panel.hidden)loadBossStats();
-    });
     async function damageBoss(){
       const now=Date.now();if(hitBusy||now-lastHitAt<220)return;
       hitBusy=true;lastHitAt=now;
@@ -487,7 +465,6 @@
         if(fill)fill.style.width=clamp(Number(boss.hp)/Math.max(1,Number(boss.max_hp))*100,0,100)+"%";
         setMessage(Number(boss.hp)<=0?"Catcube boss defeated!":damage>0?"You dealt -"+damage+" HP!":"The server applied 0 damage. Run the Catcube damage SQL fix in Supabase.");
         if(Number(boss.hp)<=0)hideDefeatedBoss();
-        if(damage>0)recordBossHit(damage);
         animateBossHit();
         try{presenceChannel?.sendEvent(2,{id:playerId,name:cleanName(playerName),hp:Number(boss.hp),damage,appliedDamage:damage,at:Date.now()});}catch(_){};
       }catch(error){setMessage(error.message||"Could not hit the boss.");}
