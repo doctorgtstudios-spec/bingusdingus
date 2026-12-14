@@ -148,6 +148,7 @@
 
   <main>
     <div id="siteStatus" class="site-status"></div>
+    <div id="bdConnectionIndicator" class="bd-connection-indicator" aria-live="polite"><span data-connection="supabase"><i></i>Supabase <b>Checking</b></span><span data-connection="photon"><i></i>Photon <b>Checking</b></span></div>
     <script>
     // Keep the main content tabs independent of the larger application script.
     window.bdSwitchCommunityTab = function(id) {
@@ -174,6 +175,7 @@
       <h2 class="section-title">Announcements</h2>
       <div class="announcement-filters">
         <input id="announcementSearch" type="search" placeholder="Search announcements..." aria-label="Search announcements">
+        <button id="savedAnnouncementsToggle" class="action secondary saved-announcements-toggle" type="button" aria-pressed="false">Saved</button>
         <select id="categoryFilter" aria-label="Filter announcements by category">
           <option value="">All categories</option><option>General</option><option>Updates</option><option>Projects</option><option>News</option>
         </select>
@@ -242,6 +244,7 @@
   <dialog id="globalSearchDialog" class="global-search-dialog" aria-label="Search Bingus Dingus"><div class="global-search-top"><input id="globalSearchInput" type="search" placeholder="Search announcements, polls, files, comments..." autocomplete="off"><button id="globalSearchClose" class="action secondary" type="button">Close</button></div><div id="globalSearchStatus" class="global-search-status" role="status">Type at least 2 characters.</div><div id="globalSearchResults" class="global-search-results"></div></dialog>
   <dialog id="imageLightbox" class="lightbox-dialog"><img id="lightboxImage" alt="Expanded announcement image"><button class="action secondary" id="closeLightbox" type="button">Close</button></dialog>
   <footer>
+    <a class="bd-changelog-link" href="/changelog">Changelog</a>
     Bingus Dingus
     <button id="adminToggle" type="button">Admin</button>
   </footer>
@@ -393,8 +396,8 @@
     })();
   </script>
 
-  <script src="/assets/app.20261211-profile-motion.js?v=restore-gif-picker1" defer></script>
-  <script src="/assets/live-events.20261211.js?v=boss-damage-fix2" defer></script>
+  <script src="/assets/app.20261211-profile-motion.js?v=bookmarks-audio-memory1" defer></script>
+  <script src="/assets/live-events.20261211.js?v=boss-stats-perf1" defer></script>
   <script src="/assets/snow-controls.20261211.js?v=1" defer></script>
   <script src="/assets/global-search.20261211.js?v=1" defer></script>
   <script src="/assets/discord-server-card.js?v=4" defer></script>
