@@ -1172,7 +1172,7 @@
       bouncingCatsExpiryTimer=null;
       if(bouncingCatsFrame)cancelAnimationFrame(bouncingCatsFrame);
       bouncingCatsFrame=null;
-      if(bouncingCatsLayer){if(bouncingCatsLayer._resizeHandler)window.removeEventListener("resize",bouncingCatsLayer._resizeHandler);bouncingCatsLayer.remove();}
+      if(bouncingCatsLayer){if(bouncingCatsLayer._resizeHandler)window.removeEventListener("resize",bouncingCatsLayer._resizeHandler);if(bouncingCatsLayer._visibilityHandler)document.removeEventListener("visibilitychange",bouncingCatsLayer._visibilityHandler);bouncingCatsLayer.remove();}
       bouncingCatsLayer=null;
     }
     function applySiteEvent(raw){
@@ -1231,17 +1231,24 @@
         resize();
         canvas._resizeHandler=resize;
         window.addEventListener("resize",resize,{passive:true});
+        canvas._visibilityHandler=()=>{
+          if(bouncingCatsLayer!==canvas)return;
+          if(document.hidden){if(bouncingCatsFrame)cancelAnimationFrame(bouncingCatsFrame);bouncingCatsFrame=null;}
+          else if(!bouncingCatsFrame){lastFrame=0;bouncingCatsFrame=requestAnimationFrame(bounce);}
+        };
+        document.addEventListener("visibilitychange",canvas._visibilityHandler);
         const bounce=(timestamp)=>{
           if(!bouncingCatsLayer||!activeSiteEvents.has("bouncing-cats"))return;
+          if(document.hidden){bouncingCatsFrame=null;return;}
           bouncingCatsFrame=requestAnimationFrame(bounce);
-          if(document.hidden||timestamp-lastFrame<33)return;
+          if(timestamp-lastFrame<33)return;
           const delta=lastFrame?Math.min(2,(timestamp-lastFrame)/16.67):1;
           lastFrame=timestamp;
           ctx.clearRect(0,0,width,height);
           let bounced=false;
           if(icon.complete&&icon.naturalWidth){
+            const speed=Math.max(0.1,Math.min(10,Number(canvas.dataset.speed)||1));
             for(const cube of cubes){
-              const speed=Math.max(0.1,Math.min(10,Number(canvas.dataset.speed)||1));
               cube.x+=cube.vx*delta*speed;cube.y+=cube.vy*delta*speed;
               if(cube.x<=0){cube.x=0;cube.vx=Math.abs(cube.vx);bounced=true;}
               else if(cube.x+cube.size>=width){cube.x=Math.max(0,width-cube.size);cube.vx=-Math.abs(cube.vx);bounced=true;}
