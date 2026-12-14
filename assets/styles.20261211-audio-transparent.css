@@ -1699,9 +1699,13 @@ body.custom-cursor:has(a:hover) #customCursor,body.custom-cursor:has(button:hove
   display:flex;
   align-items:center;
   gap:11px;
-  border:1px solid rgba(255,255,255,.1);
-  border-radius:12px;
-  background:rgba(17,17,19,.78);
+  border:1px solid var(--bd-glass-border,rgba(255,255,255,.12));
+  border-radius:13px;
+  background:var(--bd-glass,rgba(22,22,22,.58));
+  background-image:none;
+  -webkit-backdrop-filter:var(--bd-glass-blur,blur(16px));
+  backdrop-filter:var(--bd-glass-blur,blur(16px));
+  box-shadow:0 10px 30px rgba(0,0,0,.18);
   color:#f4f4f4;
   text-align:left;
 }
