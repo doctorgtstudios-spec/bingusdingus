@@ -56,7 +56,7 @@
       clearTimeout(timeout);
       request = null;
       clearTimeout(timer);
-      if (!document.hidden) timer = setTimeout(refresh, 60000);
+      if (!document.hidden) timer = setTimeout(refresh, 30000);
     }
   }
 
