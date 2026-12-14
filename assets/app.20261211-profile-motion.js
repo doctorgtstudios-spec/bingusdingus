@@ -267,6 +267,7 @@
     let allAnnouncements = [];
     let searchQuery = "";
     let selectedCategory = "";
+    let showingSavedAnnouncements = false;
     let currentAudioUrl = "";
     let entryWasClicked = false;
     const audioEl = document.getElementById("siteAudio");
@@ -294,7 +295,17 @@
         currentAudioUrl="";audioEl.pause();audioEl.removeAttribute("src");audioEl.load();audioCard.classList.add("hidden");return;
       }
       const changed=url!==currentAudioUrl;currentAudioUrl=url;
-      if(changed){audioEl.pause();audioEl.src=url;audioEl.loop=true;audioEl.load();}
+      const RECENT_AUDIO_KEY="bd_recent_audio_v1";
+      let recentAudio=null;try{recentAudio=JSON.parse(localStorage.getItem(RECENT_AUDIO_KEY)||"null");}catch(_){}
+      if(changed){
+        audioEl.pause();audioEl.src=url;audioEl.loop=true;audioEl.load();
+        if(recentAudio?.url===url&&Number.isFinite(Number(recentAudio.position))){
+          const restore=()=>{try{audioEl.currentTime=Math.max(0,Math.min(Number(recentAudio.position),Number.isFinite(audioEl.duration)?audioEl.duration:Infinity));}catch(_){}};
+          audioEl.addEventListener("loadedmetadata",restore,{once:true});
+        }else{
+          try{localStorage.setItem(RECENT_AUDIO_KEY,JSON.stringify({url,title:name||"Now playing",author:author||"Bingus Dingus",position:0,updatedAt:Date.now()}));}catch(_){}
+        }
+      }
       musicTitle.textContent=(name||"Now playing").replace(/\.[^.]+$/,"");
       musicArtist.textContent=author||"Bingus Dingus";
       if(audioTrackIcon){if(iconUrl){audioTrackIcon.src=iconUrl;audioTrackIcon.hidden=false;}else{audioTrackIcon.removeAttribute("src");audioTrackIcon.hidden=true;}}
@@ -333,6 +344,17 @@
     audioEl.addEventListener("play",updateAudioPlayState);
     audioEl.addEventListener("pause",updateAudioPlayState);
     audioEl.addEventListener("ended",updateAudioPlayState);
+    const RECENT_AUDIO_KEY="bd_recent_audio_v1";
+    let lastAudioSave=0;
+    function saveRecentAudioPosition(){
+      if(!currentAudioUrl||!Number.isFinite(audioEl.currentTime))return;
+      const now=Date.now();if(now-lastAudioSave<1800&& !audioEl.paused)return;lastAudioSave=now;
+      try{localStorage.setItem(RECENT_AUDIO_KEY,JSON.stringify({url:currentAudioUrl,title:musicTitle.textContent,author:musicArtist.textContent,position:audioEl.currentTime,updatedAt:now}));}catch(_){}
+    }
+    audioEl.addEventListener("timeupdate",saveRecentAudioPosition);
+    audioEl.addEventListener("pause",saveRecentAudioPosition);
+    window.addEventListener("pagehide",saveRecentAudioPosition);
+    document.addEventListener("visibilitychange",()=>{if(document.hidden)saveRecentAudioPosition();});
     const audioBackBtn=document.getElementById("audioBackBtn");
     const audioForwardBtn=document.getElementById("audioForwardBtn");
     const audioStopBtn=document.getElementById("audioStopBtn");
@@ -1377,8 +1399,13 @@
           "/rest/v1/announcements?select=id,title,body,image_url,media_urls,is_pinned,scheduled_at,expires_at,created_at,category&and=(or(scheduled_at.is.null,scheduled_at.lte." + encodeURIComponent(new Date().toISOString()) + "),or(expires_at.is.null,expires_at.gt." + encodeURIComponent(new Date().toISOString()) + "))" +
           (searchQuery ? "&or=" + encodeURIComponent("(title.ilike.*" + searchQuery.replace(/[(),]/g," ") + "*,body.ilike.*" + searchQuery.replace(/[(),]/g," ") + "*)") : "") +
           (selectedCategory ? "&category=eq." + encodeURIComponent(selectedCategory) : "") +
-          "&order=is_pinned.desc,created_at.desc&limit="+pageSize+"&offset="+from+"&apikey=" +
+          "&order=is_pinned.desc,created_at.desc&limit="+(showingSavedAnnouncements?Math.max(1,JSON.parse(localStorage.getItem("bd_bookmarks")||"[]").length):pageSize)+"&offset="+from+"&apikey=" +
           encodeURIComponent(SUPABASE_ANON_KEY);
+        if(showingSavedAnnouncements){
+          const savedIds=JSON.parse(localStorage.getItem("bd_bookmarks")||"[]").map(String).filter(Boolean);
+          if(!savedIds.length){posts.innerHTML='<div class="empty">No saved announcements yet.</div>';announcementHasMore=false;return;}
+          url += "&id=in.("+savedIds.map(encodeURIComponent).join(",")+")";
+        }
         const controller = new AbortController();
         const timeout = setTimeout(() => controller.abort(), 15000);
 
@@ -2579,6 +2606,7 @@
       announcementSearchTimer=setTimeout(()=>loadAnnouncements(),250);
     });
     document.getElementById("categoryFilter").addEventListener("change",e=>{selectedCategory=e.target.value;loadAnnouncements();});
+    document.getElementById("savedAnnouncementsToggle")?.addEventListener("click",event=>{showingSavedAnnouncements=!showingSavedAnnouncements;event.currentTarget.setAttribute("aria-pressed",String(showingSavedAnnouncements));event.currentTarget.classList.toggle("active",showingSavedAnnouncements);event.currentTarget.textContent=showingSavedAnnouncements?"Showing saved":"Saved";loadAnnouncements();});
     document.getElementById("previewBtn").addEventListener("click",()=>{
       document.getElementById("previewTitle").textContent=document.getElementById("title").value.trim()||"Untitled announcement";
       document.getElementById("previewBody").textContent=document.getElementById("body").value.trim()||"No message yet.";
