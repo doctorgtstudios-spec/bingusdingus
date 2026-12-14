@@ -5,11 +5,9 @@
   const nameEl = document.getElementById("discordServerName");
   const onlineEl = document.getElementById("discordServerOnline");
   const membersEl = document.getElementById("discordServerMembers");
-  const statusEl = document.getElementById("discordServerStatus");
   const iconEl = document.getElementById("discordServerIcon");
   const fallbackEl = document.getElementById("discordServerIconFallback");
-  const inviteEl = document.getElementById("discordServerInvite");
-  if (!nameEl || !onlineEl || !membersEl || !statusEl || !inviteEl) return;
+  if (!nameEl || !onlineEl || !membersEl) return;
 
   const numberFormat = new Intl.NumberFormat();
   let timer = 0;
@@ -53,10 +51,8 @@
         iconEl.hidden = true;
         fallbackEl.hidden = false;
       }
-      statusEl.textContent = "Approximate live stats · updated just now";
     } catch (error) {
       if (error.name !== "AbortError") {
-        statusEl.textContent = "Server stats unavailable right now";
         console.warn("[Bingus Dingus] Discord invite stats:", error);
       }
     } finally {
