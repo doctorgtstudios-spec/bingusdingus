@@ -9,6 +9,8 @@
     window.__bdMaintenanceAdminCheck = (async () => {
       const root = document.documentElement;
       root.classList.add("bd-maintenance-checking");
+      // Never leave the entire page hidden if the maintenance API stalls.
+      const failOpenTimer = setTimeout(() => root.classList.remove("bd-maintenance-checking"), 7000);
       let isAdmin = false;
       const adminRoute = new URLSearchParams(location.search).get("admin") === "1";
       const apiBase = "https://rpihduffjazxxgzaalvd.supabase.co";
@@ -49,6 +51,7 @@
         if (rows?.[0]?.setting_value === "true" && !isAdmin) root.classList.add("bd-maintenance-active");
       } catch (_) {}
       window.__bdMaintenanceAdminOverride = isAdmin;
+      clearTimeout(failOpenTimer);
       root.classList.remove("bd-maintenance-checking");
       return isAdmin;
     })();
