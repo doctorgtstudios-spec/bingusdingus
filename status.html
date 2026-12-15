@@ -59,17 +59,18 @@
     const SUPABASE_KEY="sb_publishable_PsLg0z4u3y6YHUA20XsB8g_E8zgLQXW";
     const DISCORD_ID="1373579197208985742";
     const checks=[
-      {id:"website",run:()=>fetch("/",{method:"HEAD",cache:"no-store"})},
-      {id:"supabase",run:()=>fetch(SUPABASE_URL+"/rest/v1/site_settings?select=setting_key&limit=1",{headers:{apikey:SUPABASE_KEY},cache:"no-store"})},
-      {id:"discord",run:()=>fetch("https://api.lanyard.rest/v1/users/"+DISCORD_ID,{cache:"no-store"})},
-      {id:"photon",run:()=>fetch("https://cdn.jsdelivr.net/npm/@photonengine/realtime-core@6.0.3/dist/index.js",{method:"HEAD",mode:"cors",cache:"no-store"})}
+      {id:"website",run:signal=>fetch("/",{method:"HEAD",cache:"no-store",signal})},
+      {id:"supabase",run:signal=>fetch(SUPABASE_URL+"/rest/v1/site_settings?select=setting_key&limit=1",{headers:{apikey:SUPABASE_KEY},cache:"no-store",signal})},
+      {id:"discord",run:signal=>fetch("https://api.lanyard.rest/v1/users/"+DISCORD_ID,{cache:"no-store",signal})},
+      {id:"photon",run:signal=>fetch("https://cdn.jsdelivr.net/npm/@photonengine/realtime-core@6.0.3/dist/index.js",{method:"HEAD",mode:"cors",cache:"no-store",signal})}
     ];
     let running=false;
     async function runCheck(item){
       const start=performance.now();
       let timeoutId=0;
       try{
-        const response=await Promise.race([item.run(),new Promise((_,reject)=>{timeoutId=setTimeout(()=>reject(new Error("timeout")),8000);})]);
+        const controller=new AbortController();
+        const response=await Promise.race([item.run(controller.signal),new Promise((_,reject)=>{timeoutId=setTimeout(()=>{controller.abort();reject(new Error("timeout"));},8000);})]);
         if(!response.ok)throw new Error("HTTP "+response.status);
         if(item.id==="discord"){
           const body=await response.json();
