@@ -542,7 +542,8 @@
         document.getElementById("discordStatus").textContent = "Presence unavailable";
         document.getElementById("discordActivity").textContent = "Join the Lanyard Discord server and enable presence sharing to show live status and activity.";
         document.getElementById("discordStatusDot").className = "discord-status-dot offline";
-        document.getElementById("discordLink").href = "https://discord.com/users/" + DISCORD_USER_ID;
+        const discordLink = document.getElementById("discordLink");
+        if (discordLink) discordLink.href = "https://discord.com/users/" + DISCORD_USER_ID;
       }
     }
 
