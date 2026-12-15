@@ -12,7 +12,7 @@ AS $$
     'visits_24h', COUNT(*) FILTER (WHERE created_at >= NOW() - INTERVAL '24 hours')
   )
   FROM public.page_visits;
-$;
+$$;
 
 CREATE INDEX IF NOT EXISTS page_visits_created_at_idx
   ON public.page_visits (created_at DESC);
