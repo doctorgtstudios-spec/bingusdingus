@@ -874,17 +874,28 @@
 
     async function refreshVisitorCount(){
       const output=document.getElementById("visitorCount");
+      const cacheKey="bd_visitor_count_cache_v1";
+      try{
+        const cached=JSON.parse(sessionStorage.getItem(cacheKey)||"null");
+        if(cached&&Date.now()-cached.savedAt<60000&&Number.isFinite(cached.count)){
+          output.textContent=cached.count.toLocaleString();
+          return;
+        }
+      }catch(_){}
       try{
         const response=await fetch(SUPABASE_URL+"/rest/v1/page_visits?select=visitor_id",{headers:{apikey:SUPABASE_ANON_KEY},cache:"no-store"});
         if(!response.ok)throw new Error("Visitor count request failed: "+response.status);
         const rows=await response.json();
-        output.textContent=new Set(rows.map(row=>row.visitor_id).filter(Boolean)).size.toLocaleString();
+        const count=new Set(rows.map(row=>row.visitor_id).filter(Boolean)).size;
+        output.textContent=count.toLocaleString();
+        sessionStorage.setItem(cacheKey,JSON.stringify({count,savedAt:Date.now()}));
       }catch(error){output.textContent="—";console.warn("Visitor counter unavailable:",error);}
     }
     async function trackVisit(){
       try{
         const response=await fetch(SUPABASE_URL+"/rest/v1/page_visits",{method:"POST",headers:{apikey:SUPABASE_ANON_KEY,"Content-Type":"application/json",Prefer:"return=minimal"},body:JSON.stringify({visitor_id:visitorId})});
         if(!response.ok)throw new Error("Visit record request failed: "+response.status);
+        sessionStorage.removeItem("bd_visitor_count_cache_v1");
       }catch(error){console.warn("Could not record visit:",error);}
       await refreshVisitorCount();
     }
@@ -899,7 +910,10 @@
 
     // Online member presence: each browser refreshes its heartbeat, and stale
     // heartbeats expire from the count automatically.
+    let onlineHeartbeatBusy=false;
     async function updateOnlineMembers() {
+      if(onlineHeartbeatBusy)return;
+      onlineHeartbeatBusy=true;
       const count = document.getElementById("liveMemberCount");
       try {
         const heartbeat = await fetch(SUPABASE_URL + "/rest/v1/online_members?on_conflict=visitor_id", {
@@ -922,7 +936,7 @@
       } catch (error) {
         count.textContent = "—";
         console.warn("Live member count unavailable:", error);
-      }
+      } finally { onlineHeartbeatBusy=false; }
     }
     updateOnlineMembers();
     const onlineHeartbeatTimer=setInterval(()=>{
