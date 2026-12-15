@@ -362,27 +362,32 @@
     async function connectPresence(){
       const attempt=++presenceAttempt;
       const list=document.getElementById("bdBossPlayers");
+      const withTimeout=(promise,ms,label)=>{
+        let timer;
+        return Promise.race([promise,new Promise((_,reject)=>{timer=setTimeout(()=>reject(new Error(label+" timed out.")),ms);})])
+          .finally(()=>clearTimeout(timer));
+      };
       try{
         presenceConnected=false;
         window.__bdPhotonConnected=null;window.dispatchEvent(new CustomEvent("bd-photon-status",{detail:{connected:null}}));
         if(list)list.textContent="Connecting to Photon...";
         const connectionStatusStart=document.getElementById("bdBossConnectionStatus");
         if(connectionStatusStart&&!connectionStatusStart.textContent.startsWith("Live player connection failed:"))connectionStatusStart.textContent="Connecting to multiplayer...";
-        const settingsResponse=await fetch(API+"/rest/v1/site_settings?setting_key=eq.photon_app_id&select=setting_value&limit=1",{headers:headers(),cache:"no-store"});
+        const settingsResponse=await withTimeout(fetch(API+"/rest/v1/site_settings?setting_key=eq.photon_app_id&select=setting_value&limit=1",{headers:headers(),cache:"no-store"}),12000,"Photon settings request");
         if(!settingsResponse.ok)throw new Error("Could not read the Photon App ID setting ("+settingsResponse.status+"). Check public read access for site_settings.");
         const settingsRows=await settingsResponse.json();
         const appId=String(settingsRows?.[0]?.setting_value||"").trim();
         if(!appId)throw new Error("Photon App ID is missing. Save it in Admin → Live Events → Photon Realtime.");
         const moduleUrl="https://cdn.jsdelivr.net/npm/@photonengine/realtime-core@6.0.3/dist/index.js";
         const wasmUrl="https://cdn.jsdelivr.net/npm/@photonengine/realtime-core@6.0.3/dist/native/realtimecore.wasm";
-        const photon=await import(moduleUrl);
+        const photon=await withTimeout(import(moduleUrl),20000,"Photon SDK download");
         if(typeof photon.createRealtimeClient!=="function")throw new Error("Photon Realtime SDK from jsDelivr did not expose createRealtimeClient.");
-        const client=await photon.createRealtimeClient({
+        const client=await withTimeout(photon.createRealtimeClient({
           appId,
           appVersion:"bingusdingus-catcube-boss-v1",
           wasm:{url:wasmUrl},
           autoPump:{intervalMs:100}
-        });
+        }),20000,"Photon runtime initialization");
         if(attempt!==presenceAttempt){client.dispose();return;}
         presenceClient=client;
         client.on("disconnected",({cause}={})=>{
@@ -405,9 +410,9 @@
           const amount=clamp(Number(data?.damage??data?.appliedDamage??data?.damage_dealt)||0,0,20);
           setMessage(amount>0?cleanName(data?.name||"Someone")+" dealt -"+amount+" HP!":cleanName(data?.name||"Someone")+" hit the Catcube boss!");
         });
-        await client.connect();
+        await withTimeout(client.connect(),20000,"Photon connection");
         if(attempt!==presenceAttempt){client.dispose();return;}
-        await client.joinOrCreateRoom("bingusdingus-catcube-boss-v1",{maxPlayers:100});
+        await withTimeout(client.joinOrCreateRoom("bingusdingus-catcube-boss-v1",{maxPlayers:100}),15000,"Photon room join");
         if(attempt!==presenceAttempt){client.dispose();return;}
         presenceChannel=client;
         clearTimeout(presenceRetryTimer);presenceRetryTimer=0;
