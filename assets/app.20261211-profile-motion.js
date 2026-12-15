@@ -772,7 +772,6 @@
       stuffLoaded=false;
       if(!document.getElementById("stuffTabPanel").hidden)loadStuffFiles(true);
       const statusInput=document.getElementById("statusMessage");
-      fetch(SUPABASE_URL+"/rest/v1/site_settings?setting_key=eq.status_message&select=setting_value&limit=1",{headers:{apikey:SUPABASE_ANON_KEY}}).then(r=>r.json()).then(rows=>statusInput.value=rows[0]?.setting_value||"").catch(()=>{});
     }
 
 
@@ -912,12 +911,14 @@
         if (!heartbeat.ok) throw new Error("Online member table is not configured");
         const cutoff = new Date(Date.now() - 75000).toISOString();
         const response = await fetch(SUPABASE_URL + "/rest/v1/online_members?select=visitor_id&last_seen=gt." + encodeURIComponent(cutoff), {
-          headers: { apikey: SUPABASE_ANON_KEY, Accept: "application/json" },
+          headers: { apikey: SUPABASE_ANON_KEY, Accept: "application/json", Prefer: "count=exact", Range: "0-0" },
           cache: "no-store"
         });
         if (!response.ok) throw new Error("Could not read online members");
-        const members = await response.json();
-        count.textContent = members.length.toLocaleString();
+        const contentRange = response.headers.get("Content-Range") || "";
+        const total = Number(contentRange.split("/").pop());
+        if (!Number.isFinite(total)) throw new Error("Online member count was unavailable");
+        count.textContent = total.toLocaleString();
       } catch (error) {
         count.textContent = "—";
         console.warn("Live member count unavailable:", error);
@@ -1096,7 +1097,7 @@
       const timeout=new Promise((_,reject)=>setTimeout(()=>reject(new Error("Supabase request timed out after 15 seconds. Check the Supabase project and network connection.")),15000));
       try{
         const results=await Promise.race([Promise.all([
-          supabase.from("page_visits").select("visitor_id,created_at"),
+          supabase.from("page_visits").select("visitor_id,created_at").gte("created_at",new Date(Date.now()-86400000).toISOString()),
           supabase.from("announcements").select("id",{count:"exact",head:true}),
           supabase.from("announcement_views").select("id",{count:"exact",head:true}),
           supabase.from("announcement_comments").select("id",{count:"exact",head:true}),
@@ -1108,7 +1109,7 @@
         const unique=new Set(rows.map(x=>x.visitor_id)).size;
         const today=rows.filter(x=>new Date(x.created_at)>new Date(Date.now()-86400000)).length;
         panel.replaceChildren();
-        [["Unique visitors",unique],["Visits (24h)",today],["Announcements",posts.error?"—":posts.count??0],["Announcement views",views.error?"—":views.count??0],["Comments",comments.error?"—":comments.count??0],["Open reports",reports.error?"—":reports.count??0]].forEach(([label,value])=>{
+        [["Unique visitors (24h)",unique],["Visits (24h)",today],["Announcements",posts.error?"—":posts.count??0],["Announcement views",views.error?"—":views.count??0],["Comments",comments.error?"—":comments.count??0],["Open reports",reports.error?"—":reports.count??0]].forEach(([label,value])=>{
           const m=document.createElement("div");m.className="metric";m.textContent=label;
           const n=document.createElement("strong");n.textContent=value;m.append(n);panel.append(m);
         });
@@ -2191,6 +2192,8 @@
       if(announcementChannel&&supabase){supabase.removeChannel(announcementChannel);announcementChannel=null;}
       if(musicFallbackTimer)clearInterval(musicFallbackTimer);
       if(typeof commentFallbackTimer!=="undefined")clearInterval(commentFallbackTimer);
+      clearInterval(onlineHeartbeatTimer);
+      imageObserver.disconnect();
     },{once:true});
     const imageObserver=new MutationObserver(records=>{
       for(const record of records)for(const node of record.addedNodes){
@@ -2612,24 +2615,25 @@
     (() => {
       if(!("IntersectionObserver" in window)||window.matchMedia("(prefers-reduced-motion: reduce)").matches)return;
       const selector=".discord-card,.audio-player,main>.content-tabs,main>.content-tab-panel>.section-title,.post,.poll-card,.stuff-file-card,.community-suggestion-panel,footer,.admin-wrap .panel,.admin-section-label,.admin-tab-panel";
-      const observer=new IntersectionObserver(entries=>{
+      const revealObserver=new IntersectionObserver(entries=>{
         entries.forEach(entry=>{
           if(entry.isIntersecting){
             entry.target.classList.add("bd-reveal-visible");
-            observer.unobserve(entry.target);
+            revealObserver.unobserve(entry.target);
           }
         });
       },{threshold:0.08,rootMargin:"0px 0px -36px 0px"});
       const observe=node=>{
         if(!(node instanceof Element))return;
-        if(node.matches(selector)&&!node.classList.contains("bd-reveal")){node.classList.add("bd-reveal");observer.observe(node);}
+        if(node.matches(selector)&&!node.classList.contains("bd-reveal")){node.classList.add("bd-reveal");revealObserver.observe(node);}
         node.querySelectorAll?.(selector).forEach(el=>{
-          if(!el.classList.contains("bd-reveal")){el.classList.add("bd-reveal");observer.observe(el);}
+          if(!el.classList.contains("bd-reveal")){el.classList.add("bd-reveal");revealObserver.observe(el);}
         });
       };
       observe(document.body);
-      const mutations=new MutationObserver(records=>records.forEach(record=>record.addedNodes.forEach(observe)));
-      mutations.observe(document.body,{childList:true,subtree:true});
+      const revealMutations=new MutationObserver(records=>records.forEach(record=>record.addedNodes.forEach(observe)));
+      revealMutations.observe(document.body,{childList:true,subtree:true});
+      window.addEventListener("pagehide",()=>{revealObserver.disconnect();revealMutations.disconnect();},{once:true});
     })();
 
 // Supabase Realtime handles normal track changes. A slower fallback is
