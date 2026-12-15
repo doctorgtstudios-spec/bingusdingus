@@ -654,6 +654,8 @@
               detectSessionInUrl: true
             }
           });
+          window.bdSupabaseClient = supabase;
+          window.dispatchEvent(new Event("bd-supabase-client-ready"));
 
           supabase.auth.getSession().then(({ data }) => {
             if (data.session) checkAdmin(data.session);
