@@ -886,10 +886,19 @@
         }
       }catch(_){}
       try{
-        const response=await fetch(SUPABASE_URL+"/rest/v1/page_visits?select=visitor_id",{headers:{apikey:SUPABASE_ANON_KEY},cache:"no-store"});
-        if(!response.ok)throw new Error("Visitor count request failed: "+response.status);
-        const rows=await response.json();
-        const count=new Set(rows.map(row=>row.visitor_id).filter(Boolean)).size;
+        let count=null;
+        const analyticsResponse=await fetch(SUPABASE_URL+"/rest/v1/rpc/get_site_analytics",{method:"POST",headers:{apikey:SUPABASE_ANON_KEY,Authorization:"Bearer "+SUPABASE_ANON_KEY,"Content-Type":"application/json"},body:"{}",cache:"no-store"});
+        if(analyticsResponse.ok){
+          const analytics=await analyticsResponse.json();
+          const total=Number(analytics?.unique_visitors);
+          if(Number.isFinite(total))count=total;
+        }
+        if(count===null){
+          const response=await fetch(SUPABASE_URL+"/rest/v1/page_visits?select=visitor_id",{headers:{apikey:SUPABASE_ANON_KEY},cache:"no-store"});
+          if(!response.ok)throw new Error("Visitor count request failed: "+response.status);
+          const rows=await response.json();
+          count=new Set(rows.map(row=>row.visitor_id).filter(Boolean)).size;
+        }
         output.textContent=count.toLocaleString();
         sessionStorage.setItem(cacheKey,JSON.stringify({count,savedAt:Date.now()}));
       }catch(error){output.textContent="—";console.warn("Visitor counter unavailable:",error);}
@@ -1114,17 +1123,24 @@
       const timeout=new Promise((_,reject)=>setTimeout(()=>reject(new Error("Supabase request timed out after 15 seconds. Check the Supabase project and network connection.")),15000));
       try{
         const results=await Promise.race([Promise.all([
-          supabase.from("page_visits").select("visitor_id,created_at").gte("created_at",new Date(Date.now()-86400000).toISOString()),
+          supabase.rpc("get_site_analytics"),
           supabase.from("announcements").select("id",{count:"exact",head:true}),
           supabase.from("announcement_views").select("id",{count:"exact",head:true}),
           supabase.from("announcement_comments").select("id",{count:"exact",head:true}),
           supabase.from("announcement_comment_reports").select("id",{count:"exact",head:true})
         ]),timeout]);
-        const [visits,posts,views,comments,reports]=results;
-        if(visits.error)throw visits.error;
-        const rows=visits.data||[];
-        const unique=new Set(rows.map(x=>x.visitor_id)).size;
-        const today=rows.filter(x=>new Date(x.created_at)>new Date(Date.now()-86400000)).length;
+        const [analytics,posts,views,comments,reports]=results;
+        let unique=0,today=0;
+        if(!analytics.error&&analytics.data){
+          unique=Number(analytics.data.unique_visitors_24h)||0;
+          today=Number(analytics.data.visits_24h)||0;
+        }else{
+          const visits=await supabase.from("page_visits").select("visitor_id,created_at").gte("created_at",new Date(Date.now()-86400000).toISOString());
+          if(visits.error)throw visits.error;
+          const rows=visits.data||[];
+          unique=new Set(rows.map(x=>x.visitor_id).filter(Boolean)).size;
+          today=rows.length;
+        }
         panel.replaceChildren();
         [["Unique visitors (24h)",unique],["Visits (24h)",today],["Announcements",posts.error?"—":posts.count??0],["Announcement views",views.error?"—":views.count??0],["Comments",comments.error?"—":comments.count??0],["Open reports",reports.error?"—":reports.count??0]].forEach(([label,value])=>{
           const m=document.createElement("div");m.className="metric";m.textContent=label;
