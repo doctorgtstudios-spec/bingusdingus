@@ -340,13 +340,24 @@
       try{presenceChannel.sendEvent(1,state,{reliable:false});}catch(_){}
     }
     function schedulePhotonRetry(text){
+      const retryAttempt=++presenceAttempt;
       const list=document.getElementById("bdBossPlayers");
       const connectionStatus=document.getElementById("bdBossConnectionStatus");
       presenceConnected=false;
+      presenceChannel=null;
+      if(presenceTimer){clearInterval(presenceTimer);presenceTimer=0;}
+      const oldClient=presenceClient;presenceClient=null;
+      remotePlayers={};
+      markerNodes.forEach(node=>node.remove());markerNodes.clear();
       window.__bdPhotonConnected=false;window.dispatchEvent(new CustomEvent("bd-photon-status",{detail:{connected:false}}));
       if(connectionStatus&&text)connectionStatus.textContent=text;
       if(list)list.textContent="Multiplayer unavailable";
-      if(presenceRetryTimer){clearTimeout(presenceRetryTimer);presenceRetryTimer=0;}
+      if(presenceRetryTimer)clearTimeout(presenceRetryTimer);
+      try{oldClient?.dispose();}catch(_){}
+      presenceRetryTimer=setTimeout(()=>{
+        presenceRetryTimer=0;
+        if(retryAttempt===presenceAttempt&&bossHud?.isConnected)connectPresence();
+      },5000);
     }
     async function connectPresence(){
       const attempt=++presenceAttempt;
@@ -381,7 +392,7 @@
         });
         client.on("error",error=>console.warn("[Bingus Dingus] Photon client error:",error));
         client.on("playerJoined",()=>{if(attempt!==presenceAttempt)return;trackPresence(true);renderPlayers();});
-        client.on("playerLeft",({playerNumber}={})=>{delete remotePlayers[String(playerNumber)];renderPlayers();});
+        client.on("playerLeft",({playerNumber}={})=>{if(attempt!==presenceAttempt)return;delete remotePlayers[String(playerNumber)];renderPlayers();});
         client.onEvent(1,({senderNumber,data})=>{
           if(attempt!==presenceAttempt||!data||typeof data!=="object")return;
           if(String(data.id||"")===playerId)return;
