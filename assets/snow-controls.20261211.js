@@ -31,8 +31,10 @@
   }
   async function setupAdmin(){
     try{
-      const mod=await import("https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm");
-      client=mod.createClient(API,KEY,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}});
+      client=window.bdSupabaseClient||await new Promise(resolve=>{
+        window.addEventListener("bd-supabase-client-ready",()=>resolve(window.bdSupabaseClient),{once:true});
+      });
+      if(!client)throw new Error("Shared Supabase client was unavailable");
       const {data}=await client.auth.getSession();
       if(data.session)await verifyAdmin(data.session);
       client.auth.onAuthStateChange((_event,session)=>{if(session)verifyAdmin(session);else{isAdmin=false;setStatus("");}});
