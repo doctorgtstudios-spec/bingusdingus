@@ -1120,7 +1120,8 @@
       if(!panel)return;
       if(!supabase){panel.textContent="Dashboard unavailable: admin connection is not ready.";return;}
       panel.textContent="Loading dashboard...";
-      const timeout=new Promise((_,reject)=>setTimeout(()=>reject(new Error("Supabase request timed out after 15 seconds. Check the Supabase project and network connection.")),15000));
+      let analyticsTimer;
+      const timeout=new Promise((_,reject)=>{analyticsTimer=setTimeout(()=>reject(new Error("Supabase request timed out after 15 seconds. Check the Supabase project and network connection.")),15000);});
       try{
         const results=await Promise.race([Promise.all([
           supabase.rpc("get_site_analytics"),
@@ -1149,7 +1150,7 @@
       }catch(e){
         panel.textContent="Dashboard error: "+(e.message||"Unknown error");
         console.warn("Activity dashboard failed:",e);
-      }
+      }finally{clearTimeout(analyticsTimer);}
     }
 
     function renderAnnouncementText(value){
@@ -2492,10 +2493,11 @@
       const host=document.getElementById("suggestionAdminList");
       if(!host||!supabase||!isSiteAdmin)return;
       host.textContent="Loading suggestions...";
+      let suggestionsTimer;
       try{
         const result=await Promise.race([
           supabase.from("community_suggestions").select("id,display_name,suggestion,status,created_at").order("created_at",{ascending:false}).limit(100),
-          new Promise((_,reject)=>setTimeout(()=>reject(new Error("Request timed out. Check your connection and Supabase.")),12000))
+          new Promise((_,reject)=>{suggestionsTimer=setTimeout(()=>reject(new Error("Request timed out. Check your connection and Supabase.")),12000);})
         ]);
         host.replaceChildren();
         if(result.error)throw result.error;
@@ -2529,6 +2531,7 @@
           controls.append(state,remove);row.append(main,controls);host.append(row);
         });
       }catch(error){host.textContent="Could not load suggestions: "+(error.message||"Unknown error");}
+      finally{clearTimeout(suggestionsTimer);}
     }
 
     document.getElementById("suggestionForm")?.addEventListener("submit",async event=>{
