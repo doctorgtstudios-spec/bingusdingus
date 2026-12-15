@@ -886,19 +886,11 @@
         }
       }catch(_){}
       try{
-        let count=null;
-        const analyticsResponse=await fetch(SUPABASE_URL+"/rest/v1/rpc/get_site_analytics",{method:"POST",headers:{apikey:SUPABASE_ANON_KEY,Authorization:"Bearer "+SUPABASE_ANON_KEY,"Content-Type":"application/json"},body:"{}",cache:"no-store"});
-        if(analyticsResponse.ok){
-          const analytics=await analyticsResponse.json();
-          const total=Number(analytics?.unique_visitors);
-          if(Number.isFinite(total))count=total;
-        }
-        if(count===null){
-          const response=await fetch(SUPABASE_URL+"/rest/v1/page_visits?select=visitor_id",{headers:{apikey:SUPABASE_ANON_KEY},cache:"no-store"});
-          if(!response.ok)throw new Error("Visitor count request failed: "+response.status);
-          const rows=await response.json();
-          count=new Set(rows.map(row=>row.visitor_id).filter(Boolean)).size;
-        }
+        const analyticsResponse=await fetch(SUPABASE_URL+"/rest/v1/rpc/get_site_analytics",{method:"POST",headers:{apikey:SUPABASE_ANON_KEY,"Content-Type":"application/json"},body:"{}",cache:"no-store"});
+        if(!analyticsResponse.ok)throw new Error("Server-side analytics are unavailable. Run supabase/performance-optimization.sql in Supabase.");
+        const analytics=await analyticsResponse.json();
+        const count=Number(analytics?.unique_visitors);
+        if(!Number.isFinite(count))throw new Error("The analytics endpoint returned an invalid visitor count.");
         output.textContent=count.toLocaleString();
         sessionStorage.setItem(cacheKey,JSON.stringify({count,savedAt:Date.now()}));
       }catch(error){output.textContent="—";console.warn("Visitor counter unavailable:",error);}
@@ -1136,11 +1128,7 @@
           unique=Number(analytics.data.unique_visitors_24h)||0;
           today=Number(analytics.data.visits_24h)||0;
         }else{
-          const visits=await supabase.from("page_visits").select("visitor_id,created_at").gte("created_at",new Date(Date.now()-86400000).toISOString());
-          if(visits.error)throw visits.error;
-          const rows=visits.data||[];
-          unique=new Set(rows.map(x=>x.visitor_id).filter(Boolean)).size;
-          today=rows.length;
+          throw new Error("Server-side analytics are unavailable. Run supabase/performance-optimization.sql in Supabase.");
         }
         panel.replaceChildren();
         [["Unique visitors (24h)",unique],["Visits (24h)",today],["Announcements",posts.error?"—":posts.count??0],["Announcement views",views.error?"—":views.count??0],["Comments",comments.error?"—":comments.count??0],["Open reports",reports.error?"—":reports.count??0]].forEach(([label,value])=>{
