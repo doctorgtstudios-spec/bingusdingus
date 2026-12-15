@@ -17,6 +17,15 @@
       resizeSnow();window.addEventListener("resize",resizeSnow,{passive:true});document.addEventListener("visibilitychange",()=>{if(document.hidden){if(snowFrame)cancelAnimationFrame(snowFrame);snowFrame=0;}else if(!snowFrame)snowFrame=requestAnimationFrame(drawSnow);});snowFrame=requestAnimationFrame(drawSnow);
     })();
 
+    // Install the existing offline fallback independently of notification opt-in.
+    if ("serviceWorker" in navigator) {
+      window.addEventListener("load", () => {
+        navigator.serviceWorker.register("/sw.js", {scope:"/"}).catch(error => {
+          console.warn("Offline support could not be initialized:", error);
+        });
+      }, {once:true});
+    }
+
     const VISITOR_ID_KEY = "bd_visitor_id";
     const visitorId = localStorage.getItem(VISITOR_ID_KEY) || crypto.randomUUID();
     localStorage.setItem(VISITOR_ID_KEY, visitorId);
