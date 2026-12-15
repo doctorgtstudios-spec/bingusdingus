@@ -266,6 +266,7 @@
       return visitorBanState;
     })();
     let isSiteAdmin = false;
+    let adminCheckAttempt = 0;
     async function applyVisitorBanState() {
       const state = await visitorBanPromise;
       if (!state.banned) return false;
@@ -674,6 +675,7 @@
           supabase.auth.onAuthStateChange((_event, session) => {
             if (session) checkAdmin(session);
             else {
+              adminCheckAttempt++;
               isSiteAdmin = false;
               adminTabLoaded.clear();
               stuffUploadPanel.classList.add("hidden");
@@ -749,25 +751,44 @@
     }
 
     async function checkAdmin(session) {
+      const attempt = ++adminCheckAttempt;
       if (!session) {
+        isSiteAdmin = false;
+        adminTabLoaded.clear();
+        stuffUploadPanel.classList.add("hidden");
         loginPanel.classList.remove("hidden");
         dashboard.classList.add("hidden");
         return;
       }
 
-      const { data, error } = await supabase
-        .from("admin_users")
-        .select("user_id")
-        .eq("user_id", session.user.id)
-        .maybeSingle();
+      let result;
+      try {
+        result = await supabase
+          .from("admin_users")
+          .select("user_id")
+          .eq("user_id", session.user.id)
+          .maybeSingle();
+      } catch (error) {
+        result = { data: null, error };
+      }
+      if (attempt !== adminCheckAttempt) return;
+      const { data, error } = result;
 
-      if (error || !data) {
-        await supabase.auth.signOut();
+      if (error) {
+        isSiteAdmin = false;
+        stuffUploadPanel.classList.add("hidden");
+        loginPanel.classList.remove("hidden");
+        dashboard.classList.add("hidden");
+        setStatus(loginStatus, "Could not verify admin access. Your session is preserved; try again. " + (error.message || ""));
+        return;
+      }
+      if (!data) {
         isSiteAdmin = false;
         stuffUploadPanel.classList.add("hidden");
         loginPanel.classList.remove("hidden");
         dashboard.classList.add("hidden");
         setStatus(loginStatus, "This account is not an administrator.");
+        await supabase.auth.signOut();
         return;
       }
 
@@ -2085,6 +2106,7 @@
       button.disabled=true;
       try{
         if(!("Notification" in window)||!("serviceWorker" in navigator)||!("PushManager" in window))throw new Error("This browser does not support background push notifications.");
+        const client=await initializeAdminSdk();
         let permission=Notification.permission;
         if(permission==="default")permission=await Notification.requestPermission();
         if(permission!=="granted")throw new Error(permission==="denied"?"Notifications are blocked in browser settings.":"Notification permission wasn't granted.");
@@ -2093,7 +2115,7 @@
         let subscription=await registration.pushManager.getSubscription();
         if(!subscription)subscription=await registration.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:pushKeyBytes(PUSH_VAPID_PUBLIC_KEY)});
         const details=subscription.toJSON();
-        const {error:saveError}=await supabase.from("push_subscriptions").upsert({
+        const {error:saveError}=await client.from("push_subscriptions").upsert({
           visitor_id:visitorId,
           endpoint:details.endpoint,
           p256dh:details.keys.p256dh,
