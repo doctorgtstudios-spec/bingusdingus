@@ -30,7 +30,7 @@ self.addEventListener("fetch",event=>{
   }
   // Versioned first-party JS/CSS bundles are immutable between releases.
   // Cache-first makes repeat visits faster; each new filename naturally refreshes it.
-  if(/^\/assets\/[^/]+\.\d{8}-[a-z0-9-]+\.(?:js|css)$/i.test(url.pathname)){
+  if(url.pathname.startsWith("/assets/")&&/\.(?:js|css)$/i.test(url.pathname)&&(url.searchParams.has("v")||/\.\d{8}(?:-[a-z0-9-]+)?\.(?:js|css)$/i.test(url.pathname))){
     event.respondWith((async()=>{
       const cache=await caches.open(STATIC_CACHE);
       const cached=await cache.match(request);
