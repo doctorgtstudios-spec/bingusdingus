@@ -43,20 +43,27 @@
     document.getElementById("bdGifClose").addEventListener("click", () => gifDialog.close());
     gifDialog.addEventListener("click", event => { if (event.target === gifDialog) gifDialog.close(); });
 
-    async function loadPublicGifProviderKeys() {
-      try {
-        const query = [...Object.values(GIF_SETTING_KEYS), GIF_KLIPY_APPROVAL_KEY].map(encodeURIComponent).join(",");
-        const response = await fetch(SUPABASE_URL + "/rest/v1/site_settings?setting_key=in.(" + query + ")&select=setting_key,setting_value", { headers: { apikey: SUPABASE_ANON_KEY }, cache: "no-store" });
-        if (!response.ok) return;
-        const rows = await response.json();
-        rows.forEach(row => {
-          const provider = Object.keys(GIF_SETTING_KEYS).find(key => GIF_SETTING_KEYS[key] === row.setting_key);
-          if (provider) GIF_PROVIDER_KEYS[provider] = String(row.setting_value || "").trim();
-          if (row.setting_key === GIF_KLIPY_APPROVAL_KEY) GIF_PROVIDER_KEYS.klipyApproved = row.setting_value === "true";
-        });
-      } catch (error) { console.warn("Could not load GIF provider settings:", error); }
+    let gifProviderKeysLoaded = false, gifProviderKeysLoading = null;
+    async function loadPublicGifProviderKeys(force = false) {
+      if (gifProviderKeysLoaded && !force) return;
+      if (gifProviderKeysLoading && !force) return gifProviderKeysLoading;
+      gifProviderKeysLoading = (async () => {
+        try {
+          const query = [...Object.values(GIF_SETTING_KEYS), GIF_KLIPY_APPROVAL_KEY].map(encodeURIComponent).join(",");
+          const response = await fetch(SUPABASE_URL + "/rest/v1/site_settings?setting_key=in.(" + query + ")&select=setting_key,setting_value", { headers: { apikey: SUPABASE_ANON_KEY }, cache: "no-store" });
+          if (!response.ok) return;
+          const rows = await response.json();
+          rows.forEach(row => {
+            const provider = Object.keys(GIF_SETTING_KEYS).find(key => GIF_SETTING_KEYS[key] === row.setting_key);
+            if (provider) GIF_PROVIDER_KEYS[provider] = String(row.setting_value || "").trim();
+            if (row.setting_key === GIF_KLIPY_APPROVAL_KEY) GIF_PROVIDER_KEYS.klipyApproved = row.setting_value === "true";
+          });
+          gifProviderKeysLoaded = true;
+        } catch (error) { console.warn("Could not load GIF provider settings:", error); }
+        finally { gifProviderKeysLoading = null; }
+      })();
+      return gifProviderKeysLoading;
     }
-    loadPublicGifProviderKeys();
 
     function normalizeGifResult(provider, item) {
       if (provider === "giphy") {
@@ -174,10 +181,13 @@
       }
     }
 
-    function openGifPicker(textarea) {
+    async function openGifPicker(textarea) {
       gifTargetTextarea = textarea; document.getElementById("bdGifSearch").value = ""; gifProvider = "giphy"; setGifView("trending");
       document.querySelectorAll("[data-gif-provider]").forEach(button => button.classList.toggle("active", button.dataset.gifProvider === gifProvider));
-      gifDialog.showModal(); searchGifProvider(""); document.getElementById("bdGifSearch").focus();
+      gifDialog.showModal();
+      await loadPublicGifProviderKeys();
+      if (!gifDialog.open || !gifTargetTextarea) return;
+      searchGifProvider(""); document.getElementById("bdGifSearch").focus();
     }
     document.querySelectorAll("[data-gif-provider]").forEach(button => button.addEventListener("click", () => {
       gifProvider = button.dataset.gifProvider;
@@ -240,7 +250,7 @@
       try {
         const { error } = await supabase.from("site_settings").upsert(values, { onConflict: "setting_key" });
         if (error) throw error;
-        await loadPublicGifProviderKeys(); status.textContent = "GIF provider settings saved.";
+        await loadPublicGifProviderKeys(true); status.textContent = "GIF provider settings saved."
       } catch (error) { status.textContent = "Could not save GIF settings: " + error.message; }
       finally { button.disabled = false; }
     });
